@@ -63,6 +63,25 @@ declare namespace GoogleAppsScript {
       Charset: typeof Charset;
     }
   }
+  namespace HTML {
+    interface HtmlOutput {
+      setTitle(title: string): HtmlOutput;
+      addMetaTag(name: string, content: string): HtmlOutput;
+      getContent(): string;
+    }
+    interface HtmlService {
+      createHtmlOutput(html?: string): HtmlOutput;
+      createHtmlOutputFromFile(filename: string): HtmlOutput;
+    }
+  }
+  namespace Events {
+    interface DoGet {
+      queryString?: string;
+      parameter?: Record<string, string>;
+      parameters?: Record<string, string[]>;
+      contentLength?: number;
+    }
+  }
 }
 
 declare const SpreadsheetApp: GoogleAppsScript.Spreadsheet.SpreadsheetApp;
@@ -70,3 +89,4 @@ declare const LockService: GoogleAppsScript.Lock.LockService;
 declare const CacheService: GoogleAppsScript.Cache.CacheService;
 declare const Session: GoogleAppsScript.Base.Session;
 declare const Utilities: GoogleAppsScript.Utilities.Utilities;
+declare const HtmlService: GoogleAppsScript.HTML.HtmlService;
