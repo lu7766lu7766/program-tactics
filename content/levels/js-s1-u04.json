@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u04",
+  "course": "js",
+  "semester": 1,
+  "unit": 4,
+  "title": "史萊姆守門員",
+  "concept": "條件判斷 if / else：比較大小，決定要攻擊還是前進",
+  "teacherNotes": [
+    "if (條件) { ... } else { ... }：條件成立做上面那段，不成立做 else 那段",
+    "比較符號：<= 小於或等於、>= 大於或等於、=== 完全相等（注意是三個等號）；! 表示「不是」",
+    "「射程」白話：武器打得到多遠。距離 <= 射程 才打得到，剛好等於也算（t3 就是這個邊界）",
+    "示範：不寫程式，先用學生當棋子，距離 1 時問「打得到嗎？」、距離 3 時問「打得到嗎？」，歸納出規則",
+    "示範：if (distance(me, enemy) <= me.range) { return true; } 再補 return false",
+    "挑戰題：敵人已陣亡（enemy.alive 為 false）時不能攻擊；!enemy.alive 讀作「敵人不是活的」"
+  ],
+  "starterCode": "// 任務：判斷騎士現在「打得到敵人嗎」。打得到就回傳 true，打不到就回傳 false。\n// 「打得到」的意思是：騎士和敵人的距離，小於或等於騎士的射程（me.range）。\n// distance(me, enemy) 會幫你算出兩個單位之間的距離。\nfunction canAttack(me, enemy) {\n  return false;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "task": {
+    "functionName": "canAttack",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "距離 1、射程 1 → true（打得到）",
+        "args": [
+          {
+            "x": 0,
+            "y": 0,
+            "range": 1
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "alive": true
+          }
+        ],
+        "expected": true,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "距離 3、射程 1 → false（太遠了）",
+        "args": [
+          {
+            "x": 0,
+            "y": 0,
+            "range": 1
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "alive": true
+          }
+        ],
+        "expected": false,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "距離 2、射程 2 → true（剛好等於也算打得到）",
+        "args": [
+          {
+            "x": 0,
+            "y": 0,
+            "range": 2
+          },
+          {
+            "x": 1,
+            "y": 1,
+            "alive": true
+          }
+        ],
+        "expected": true,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "挑戰：敵人已陣亡 → false（不能打倒下的敵人）",
+        "args": [
+          {
+            "x": 0,
+            "y": 0,
+            "range": 1
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "alive": false
+          }
+        ],
+        "expected": false,
+        "tier": "hard"
+      }
+    ]
+  },
+  "hints": {
+    "concept": "「打得到」的意思是：兩者的距離 小於或等於 我的射程（me.range）。符號 <= 就是「小於或等於」。",
+    "pseudo": "如果 distance(me, enemy) <= me.range\n  → 回傳 true\n否則\n  → 回傳 false",
+    "fillIn": "if (distance(me, enemy) <= ____) {\n  return true;\n}\nreturn false;"
+  },
+  "skeleton": {
+    "code": "function canAttack(me, enemy) {\n  if (distance(me, enemy) <= /*__*/) {\n    return true;\n  }\n  return false;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "blankLine": 2,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function canAttack(me, enemy) {\n  if (distance(me, enemy) < me.range) {\n    return true;\n  }\n  return false;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "seed": 42,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 2,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 7,
+        "height": 5,
+        "obstacles": [
+          {
+            "x": 3,
+            "y": 1
+          },
+          {
+            "x": 3,
+            "y": 3
+          }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎士",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 12
+    },
+    "hard": {
+      "board": {
+        "width": 7,
+        "height": 5,
+        "obstacles": [
+          {
+            "x": 3,
+            "y": 1
+          },
+          {
+            "x": 3,
+            "y": 3
+          }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎士",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "archer-01",
+          "name": "弓箭手",
+          "team": "enemy",
+          "hp": 6,
+          "atk": 3,
+          "range": 3,
+          "move": 1,
+          "x": 6,
+          "y": 3
+        },
+        {
+          "id": "slime-01",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15
+    }
+  },
+  "solution": "function canAttack(me, enemy) {\n  if (!enemy.alive) {\n    return false;\n  }\n  return distance(me, enemy) <= me.range;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n"
+}

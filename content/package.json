@@ -1,0 +1,10 @@
+{
+  "name": "@pt/content",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WP4：關卡 JSON（levels/）、示範講稿（slides/）與結構／行為驗證測試",
+  "dependencies": {
+    "@pt/contracts": "*"
+  }
+}

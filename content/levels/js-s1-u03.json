@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u03",
+  "course": "js",
+  "semester": 1,
+  "unit": 3,
+  "title": "要打幾下？",
+  "concept": "變數與算式：用變數存中間結果，計算打倒敵人需要的次數",
+  "teacherNotes": [
+    "複習：變數是盒子；這關要放兩個盒子（敵人血量 hp、我的攻擊力 atk）再算出第三個盒子 rounds",
+    "四則運算符號：+ 加、- 減、* 乘、/ 除（鍵盤上的 * 和 /）",
+    "示範：敵人 10 血、我每下 5 點 → 10 / 5 = 2 下；在黑板畫三個盒子",
+    "用 log(\"hp =\", hp) 一行行印出變數，示範「看不到就印出來」的除錯習慣",
+    "基本題都除得盡，只要 rounds = hp / atk 就能過；挑戰題 10 ÷ 4 = 2.5，打 2.5 下不可能，要用 Math.ceil（無條件進位）",
+    "示範時先不要講 Math.ceil，留到有人卡在挑戰題時，或第 2 層提示解鎖時才揭曉"
+  ],
+  "starterCode": "// 任務：算出要打幾下才能打倒敵人。\n// 例如敵人有 10 點血、我每下打 5 點，就要打 2 下。\n// me.atk 是我的攻擊力，enemy.hp 是敵人的血量。\nfunction roundsToWin(me, enemy) {\n  const hp = enemy.hp;    // 盒子 1：敵人的血量\n  const atk = me.atk;     // 盒子 2：我的攻擊力\n  let rounds = 0;         // 盒子 3：要打幾下（在下一行幫它放進正確的數字）\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"要打倒\", enemy.name, \"需要\", roundsToWin(me, enemy), \"下\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "task": {
+    "functionName": "roundsToWin",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "敵人血量 10、我攻擊力 5 → 要打 2 下",
+        "args": [
+          {
+            "atk": 5
+          },
+          {
+            "hp": 10
+          }
+        ],
+        "expected": 2,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "敵人血量 8、我攻擊力 4 → 要打 2 下",
+        "args": [
+          {
+            "atk": 4
+          },
+          {
+            "hp": 8
+          }
+        ],
+        "expected": 2,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "敵人血量 12、我攻擊力 3 → 要打 4 下",
+        "args": [
+          {
+            "atk": 3
+          },
+          {
+            "hp": 12
+          }
+        ],
+        "expected": 4,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "挑戰：除不盡要進位（血量 10、攻擊力 4 → 3 下）",
+        "args": [
+          {
+            "atk": 4
+          },
+          {
+            "hp": 10
+          }
+        ],
+        "expected": 3,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "挑戰：除不盡要進位（血量 7、攻擊力 3 → 3 下）",
+        "args": [
+          {
+            "atk": 3
+          },
+          {
+            "hp": 7
+          }
+        ],
+        "expected": 3,
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "挑戰：一下就打倒（血量 4、攻擊力 5 → 1 下）",
+        "args": [
+          {
+            "atk": 5
+          },
+          {
+            "hp": 4
+          }
+        ],
+        "expected": 1,
+        "tier": "hard"
+      }
+    ]
+  },
+  "hints": {
+    "concept": "「/」是除法。敵人血量 ÷ 我的攻擊力，就是要打幾下。例如 10 ÷ 5 = 2。算好的答案要放進盒子 rounds，再回傳。",
+    "pseudo": "1. rounds = hp 除以 atk\n2. 回傳 rounds\n（挑戰題：10 ÷ 4 = 2.5，但不能打 2.5 下，要進位成 3。Math.ceil(數字) 可以把數字「無條件進位」）",
+    "fillIn": "rounds = ____ / ____;   // 用盒子 hp 和 atk\nreturn rounds;"
+  },
+  "skeleton": {
+    "code": "function roundsToWin(me, enemy) {\n  const hp = enemy.hp;\n  const atk = me.atk;\n  let rounds = /*__*/;\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"要打倒\", enemy.name, \"需要\", roundsToWin(me, enemy), \"下\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "blankLine": 4,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function roundsToWin(me, enemy) {\n  const hp = enemy.hp;\n  const atk = 3;\n  let rounds = hp / atk;\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"要打倒\", enemy.name, \"需要\", roundsToWin(me, enemy), \"下\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "seed": 103,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 3,
+    "expectedReason": "bad-number"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎士",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 10
+    },
+    "hard": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎士",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 14
+    }
+  },
+  "solution": "function roundsToWin(me, enemy) {\n  const hp = enemy.hp;\n  const atk = me.atk;\n  let rounds = Math.ceil(hp / atk);\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"要打倒\", enemy.name, \"需要\", roundsToWin(me, enemy), \"下\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
+}

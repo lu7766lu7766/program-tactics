@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "levels": [
+    {
+      "id": "js-s1-u01",
+      "course": "js",
+      "semester": 1,
+      "unit": 1,
+      "title": "騎士的第一擊",
+      "file": "js-s1-u01.json",
+      "published": false
+    },
+    {
+      "id": "js-s1-u02",
+      "course": "js",
+      "semester": 1,
+      "unit": 2,
+      "title": "治療藥水",
+      "file": "js-s1-u02.json",
+      "published": false
+    },
+    {
+      "id": "js-s1-u03",
+      "course": "js",
+      "semester": 1,
+      "unit": 3,
+      "title": "要打幾下？",
+      "file": "js-s1-u03.json",
+      "published": false
+    },
+    {
+      "id": "js-s1-u04",
+      "course": "js",
+      "semester": 1,
+      "unit": 4,
+      "title": "史萊姆守門員",
+      "file": "js-s1-u04.json",
+      "published": false
+    }
+  ]
+}
