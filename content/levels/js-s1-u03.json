@@ -106,7 +106,7 @@
   },
   "hints": {
     "concept": "「/」是除法。敵人血量 ÷ 我的攻擊力，就是要打幾下。例如 10 ÷ 5 = 2。算好的答案要放進盒子 rounds，再回傳。",
-    "pseudo": "1. rounds = hp 除以 atk\n2. 回傳 rounds\n（挑戰題：10 ÷ 4 = 2.5，但不能打 2.5 下，要進位成 3。Math.ceil(數字) 可以把數字「無條件進位」）",
+    "pseudo": "1. rounds = hp 除以 atk\n2. 回傳 rounds",
     "fillIn": "rounds = ____ / ____;   // 用盒子 hp 和 atk\nreturn rounds;"
   },
   "skeleton": {
