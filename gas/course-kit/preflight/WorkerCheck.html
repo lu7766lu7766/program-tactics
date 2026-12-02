@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <title>IT 預檢：Web App 與 Blob Web Worker 實測</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+        max-width: 680px;
+        margin: 24px auto;
+        padding: 16px;
+        line-height: 1.6;
+        color: #0f172a;
+        background: #f8fafc;
+      }
+      .card {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 20px;
+      }
+      .status {
+        font-weight: 700;
+        padding: 8px 12px;
+        border-radius: 6px;
+        background: #e2e8f0;
+        margin: 12px 0;
+      }
+      .ok {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .fail {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      pre {
+        background: #f1f5f9;
+        padding: 12px;
+        border-radius: 6px;
+        overflow-x: auto;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h2>GAS 課程 IT 預檢：Web App + Blob Web Worker</h2>
+      <p>本頁面會自動測試兩件事：</p>
+      <ol>
+        <li>學生帳號可開啟 <code>doGet</code> Web App 並執行 <code>google.script.run</code>。</li>
+        <li>在 <code>HtmlService</code> iframe 內透過 <code>Blob</code> + <code>URL.createObjectURL</code> 建立 Web Worker 並正常通訊。</li>
+      </ol>
+      <div id="statusBox" class="status">正在測試 Blob URL Web Worker 與 google.script.run 回報…</div>
+      <pre id="logBox">初始化中...</pre>
+    </div>
+
+    <script>
+      (function () {
+        var statusBox = document.getElementById('statusBox');
+        var logBox = document.getElementById('logBox');
+        var logs = [];
+
+        function appendLog(msg) {
+          logs.push('[' + new Date().toISOString() + '] ' + msg);
+          logBox.textContent = logs.join('\n');
+        }
+
+        function setStatus(ok, text) {
+          statusBox.className = 'status ' + (ok ? 'ok' : 'fail');
+          statusBox.textContent = text;
+        }
+
+        function reportToSheet(workerOk, detail, error) {
+          appendLog('正在呼叫 google.script.run.recordWebAppAndWorkerResult() ...');
+          if (typeof google === 'undefined' || !google.script || !google.script.run) {
+            setStatus(false, '錯誤：找不到 google.script.run（請確認是透過 GAS Web App 網址開啟）');
+            appendLog('google.script.run 不可用');
+            return;
+          }
+          google.script.run
+            .withSuccessHandler(function (res) {
+              appendLog('已成功寫入試算表「預檢結果」分頁：' + JSON.stringify(res));
+              if (workerOk) {
+                setStatus(true, '預檢項目 4（Web App）與項目 5（Blob Web Worker）皆通過，結果已寫入試算表！');
+              } else {
+                setStatus(false, '項目 4（Web App）可連線，但項目 5（Blob Web Worker）被阻擋；降級方案已寫入試算表。');
+              }
+            })
+            .withFailureHandler(function (err) {
+              setStatus(false, 'google.script.run 回報失敗：' + String(err));
+              appendLog('withFailureHandler: ' + String(err));
+            })
+            .recordWebAppAndWorkerResult({
+              workerOk: workerOk,
+              detail: detail,
+              error: error,
+              userAgent: navigator.userAgent,
+            });
+        }
+
+        function runWorkerTest() {
+          var finished = false;
+          var objectUrl = null;
+          var worker = null;
+
+          function finish(ok, detail, error) {
+            if (finished) return;
+            finished = true;
+            if (worker) {
+              try {
+                worker.terminate();
+              } catch (_e) {}
+            }
+            if (objectUrl) {
+              try {
+                URL.revokeObjectURL(objectUrl);
+              } catch (_e) {}
+            }
+            reportToSheet(ok, detail, error);
+          }
+
+          try {
+            if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') {
+              finish(false, '', '瀏覽器不支援 Worker / Blob / URL API');
+              return;
+            }
+            var workerCode =
+              'self.onmessage = function(e) {' +
+              '  var data = e.data || {};' +
+              '  self.postMessage({ ok: true, sum: (data.a || 0) + (data.b || 0), echo: data.tag || "" });' +
+              '};';
+            var blob = new Blob([workerCode], { type: 'application/javascript' });
+            objectUrl = URL.createObjectURL(blob);
+            appendLog('已建立 Blob URL：' + objectUrl);
+
+            worker = new Worker(objectUrl);
+            var timer = setTimeout(function () {
+              appendLog('Worker 回應逾時（5 秒）');
+              finish(false, '', 'Blob Web Worker 回應逾時（可能被瀏覽器或 CSP 阻擋）');
+            }, 5000);
+
+            worker.onmessage = function (e) {
+              clearTimeout(timer);
+              var payload = e.data || {};
+              if (payload.ok && payload.sum === 42) {
+                appendLog('收到 Worker 回應：' + JSON.stringify(payload));
+                finish(true, 'sum=' + payload.sum + ', tag=' + payload.echo, '');
+              } else {
+                finish(false, '', 'Worker 回傳內容異常：' + JSON.stringify(payload));
+              }
+            };
+
+            worker.onerror = function (err) {
+              clearTimeout(timer);
+              var msg = (err && err.message) ? err.message : String(err);
+              appendLog('Worker 觸發 onerror：' + msg);
+              finish(false, '', 'Worker onerror: ' + msg);
+            };
+
+            worker.postMessage({ a: 19, b: 23, tag: 'gas-preflight' });
+          } catch (err) {
+            appendLog('建立 Worker 時發生例外：' + String(err));
+            finish(false, '', String(err));
+          }
+        }
+
+        runWorkerTest();
+      })();
+    </script>
+  </body>
+</html>
