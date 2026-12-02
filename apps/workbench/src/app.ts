@@ -1,0 +1,681 @@
+/**
+ * 學生工作台主程式：把編輯器、測資、對戰、重播、提示、出場單、提交佇列接在一起。
+ * 只透過 contracts 的 Engine / StorageApi 與外界溝通（開發期是 FakeEngine / MockStorage）。
+ */
+
+import type { Difficulty, Engine, ExitTicketReason, Level, StorageApi, Submission, TestReport, Trace } from '@pt/contracts';
+import { CodeEditor } from './editor/code-editor';
+import { PasteCounter } from './editor/paste';
+import { translateError } from './errors/translate';
+import { buildExitTicket, executedLines } from './exit-ticket/verify';
+import {
+  FILL_IN_UNLOCK_MS,
+  elapsedGameMs,
+  formatClock,
+  type DevParams,
+  type HintTier,
+  type RevealedMap,
+} from './hints/hint-state';
+import { ExitPanel, type ExitMode } from './panels/exit-panel';
+import { HintsPanel } from './panels/hints-panel';
+import { renderTestsPanel } from './panels/tests-panel';
+import { Replayer } from './replay/replayer';
+import type { ReplayFrame, ReplayModel } from './replay/replay-model';
+import {
+  buildBattleSubmission,
+  buildExitTicketSubmission,
+  buildTestsSubmission,
+  codeTooLongMessage,
+  type BaseInfo,
+} from './submit/build';
+import { SubmitQueue, type QueueSnapshot } from './submit/queue';
+import { h, setChildren } from './ui/dom';
+import { readJson, writeJson, type KeyValueStore } from './util/kv';
+
+export interface AppDeps {
+  root: HTMLElement;
+  level: Level;
+  engine: Engine;
+  storage: StorageApi;
+  kv: KeyValueStore;
+  dev: DevParams;
+  /** kv 是否真的寫進 localStorage（false 時提醒學生不要關分頁） */
+  persistent: boolean;
+  now?: () => number;
+}
+
+interface SavedState {
+  code: string;
+  lastGood: string;
+  pasteEvents: number;
+  usedSkeleton: boolean;
+  revealed: RevealedMap;
+  completed: boolean;
+  difficulty: Difficulty;
+}
+
+type RightTab = 'tests' | 'battle' | 'hints' | 'exit';
+type LeftView = 'edit' | 'replay';
+type TraceKind = 'battle' | 'sample';
+
+const START_TTL_MS = 3 * 60 * 60 * 1000;
+const RIGHT_TABS: Array<{ id: RightTab; label: string }> = [
+  { id: 'tests', label: '① 測資' },
+  { id: 'battle', label: '② 對戰與重播' },
+  { id: 'hints', label: '③ 提示' },
+  { id: 'exit', label: '④ 出場單' },
+];
+
+export class WorkbenchApp {
+  private readonly level: Level;
+  private readonly now: () => number;
+  private readonly stateKey: string;
+  private readonly startKey: string;
+
+  private saved: SavedState;
+  private startedAt = 0;
+  private classId = 'unknown';
+  private alias = '';
+
+  // 狀態
+  private report: TestReport | null = null;
+  private reportCode = '';
+  private testsRunning = false;
+  private battleRunning = false;
+  private lastBattle: Trace | null = null;
+  private sampleTrace: Trace | null = null;
+  private viewing: TraceKind | null = null;
+  private checkVersion = 0;
+  private checkTimer: ReturnType<typeof setTimeout> | undefined;
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private rightTab: RightTab = 'tests';
+  private leftView: LeftView = 'edit';
+  private paste = new PasteCounter();
+
+  // 元件
+  private editor!: CodeEditor;
+  private replayCode!: CodeEditor;
+  private replayer!: Replayer;
+  private hints!: HintsPanel;
+  private exit!: ExitPanel;
+  private queue!: SubmitQueue;
+
+  // DOM
+  private elTimer = h('span', { class: 'chip chip-timer' });
+  private elAp = h('span', { class: 'chip chip-ap' });
+  private elQueue = h('span', { class: 'chip chip-queue' });
+  private elStatus = h('div', { class: 'status-strip' });
+  private elTestsPane = h('div', { class: 'pane-scroll' });
+  private elBattleControls = h('div', { class: 'battle-controls' });
+  private elBattleMsg = h('div', { class: 'battle-msg' });
+  private elEditorHost = h('div', { class: 'editor-host' });
+  private elReplayHost = h('div', { class: 'editor-host', attrs: { hidden: '' } });
+  private elLeftTabs = h('div', { class: 'seg' });
+  private elRightTabs = h('div', { class: 'tabs', attrs: { role: 'tablist' } });
+  private elPanes: Record<RightTab, HTMLElement> = {
+    tests: h('div', { class: 'tab-pane' }),
+    battle: h('div', { class: 'tab-pane' }),
+    hints: h('div', { class: 'tab-pane' }),
+    exit: h('div', { class: 'tab-pane' }),
+  };
+  private btnRestore!: HTMLButtonElement;
+  private btnRunTests!: HTMLButtonElement;
+  private btnBattle!: HTMLButtonElement;
+  private btnViewMine!: HTMLButtonElement;
+  private btnViewSample!: HTMLButtonElement;
+  private selDifficulty!: HTMLSelectElement;
+  private tickTimer: ReturnType<typeof setInterval> | undefined;
+
+  constructor(private readonly deps: AppDeps) {
+    this.level = deps.level;
+    this.now = deps.now ?? (() => Date.now());
+    this.stateKey = `pt.state.v1.${this.level.id}`;
+    this.startKey = `pt.start.v1.${this.level.id}`;
+    const fresh: SavedState = {
+      code: this.level.starterCode,
+      lastGood: this.level.starterCode,
+      pasteEvents: 0,
+      usedSkeleton: false,
+      revealed: { concept: false, pseudo: false, fillIn: false },
+      completed: false,
+      difficulty: 'normal',
+    };
+    const loaded = readJson<Partial<SavedState>>(deps.kv, this.stateKey, {});
+    this.saved = { ...fresh, ...loaded, revealed: { ...fresh.revealed, ...(loaded.revealed ?? {}) } };
+    this.paste.reset(this.saved.pasteEvents);
+    if (deps.dev.fresh) {
+      deps.kv.remove(this.startKey);
+      deps.kv.remove(this.stateKey);
+      this.saved = fresh;
+      this.paste.reset(0);
+    }
+  }
+
+  // ─────────────────────────── 啟動 ───────────────────────────
+
+  async start(): Promise<void> {
+    const { root, storage, kv } = this.deps;
+    setChildren(root, h('div', { class: 'boot', text: '載入中…' }));
+
+    try {
+      const who = await storage.whoami();
+      this.classId = who.classId;
+      this.alias = who.alias;
+    } catch {
+      this.alias = '（未登入）';
+    }
+
+    // 關卡開始時間（重新整理不會重算，免得學生用重整繞過 18 分鐘）
+    const storedStart = Number(kv.get(this.startKey));
+    const t = this.now();
+    this.startedAt = Number.isFinite(storedStart) && storedStart > 0 && t - storedStart < START_TTL_MS ? storedStart : t;
+    kv.set(this.startKey, String(this.startedAt));
+
+    this.queue = new SubmitQueue({ storage, kv, onChange: (s) => this.renderQueue(s) });
+    this.buildUi();
+    this.queue.start();
+
+    this.tickTimer = setInterval(() => this.tick(), 1000);
+    this.tick();
+    this.scheduleCheck(0);
+  }
+
+  // ─────────────────────────── UI 組裝 ───────────────────────────
+
+  private buildUi(): void {
+    const { root } = this.deps;
+
+    // 編輯器
+    this.editor = new CodeEditor({
+      parent: this.elEditorHost,
+      doc: this.saved.code,
+      onChange: (code) => this.onCodeChange(code),
+      onLargePaste: () => {
+        this.paste.bump();
+        this.persist();
+      },
+    });
+    // 重播用的唯讀程式碼檢視（顯示 trace.code，點行號選出場單關鍵行）
+    this.replayCode = new CodeEditor({
+      parent: this.elReplayHost,
+      doc: '',
+      readOnly: true,
+      onGutterClick: (line) => this.onReplayLineClick(line),
+    });
+
+    // 左側：分頁＋按鈕
+    const segBtn = (id: LeftView, label: string) =>
+      h('button', { class: 'seg-btn', type: 'button', text: label, dataset: { view: id }, on: { click: () => this.setLeftView(id) } });
+    setChildren(this.elLeftTabs, segBtn('edit', '我的程式'), segBtn('replay', '重播程式碼'));
+
+    this.btnRunTests = h('button', { class: 'btn btn-primary', type: 'button', text: '▶ 執行測資', on: { click: () => void this.runTests() } });
+    this.btnRestore = h('button', {
+      class: 'btn',
+      type: 'button',
+      text: '↺ 還原上一個可執行版',
+      title: '回到最後一次通過語法檢查的版本',
+      on: { click: () => this.restoreLastGood() },
+    });
+    const left = h(
+      'section',
+      { class: 'left-pane' },
+      h('div', { class: 'pane-head' }, this.elLeftTabs, h('div', { class: 'pane-actions' }, this.btnRestore, this.btnRunTests)),
+      h('div', { class: 'editor-stack' }, this.elEditorHost, this.elReplayHost),
+      this.elStatus,
+    );
+
+    // 右側：分頁
+    for (const t of RIGHT_TABS) {
+      this.elRightTabs.appendChild(
+        h('button', { class: 'tab', type: 'button', text: t.label, dataset: { tab: t.id }, attrs: { role: 'tab' }, on: { click: () => this.setRightTab(t.id) } }),
+      );
+    }
+    this.replayer = new Replayer({ onFrame: (f, m) => this.onFrame(f, m), onTraceChange: () => this.onTraceChange() });
+
+    this.selDifficulty = h(
+      'select',
+      { class: 'select', title: '難度', on: { change: () => { this.saved.difficulty = this.selDifficulty.value as Difficulty; this.persist(); } } },
+      h('option', { value: 'normal', text: '一般' }),
+      h('option', { value: 'hard', text: '困難（有暴擊）' }),
+    );
+    this.selDifficulty.value = this.saved.difficulty;
+    this.btnBattle = h('button', { class: 'btn btn-primary', type: 'button', text: '⚔ 開始對戰', on: { click: () => void this.startBattle() } });
+    this.btnViewMine = h('button', { class: 'btn btn-sm', type: 'button', text: '看我的對戰', on: { click: () => this.lastBattle && this.showTrace('battle', this.lastBattle) } });
+    this.btnViewSample = h('button', { class: 'btn btn-sm', type: 'button', text: '看診斷範例', on: { click: () => this.sampleTrace && this.showTrace('sample', this.sampleTrace) } });
+    setChildren(this.elBattleControls, this.selDifficulty, this.btnBattle, this.btnViewMine, this.btnViewSample, this.elBattleMsg);
+
+    this.hints = new HintsPanel({
+      level: this.level,
+      getElapsedMs: () => this.elapsed(),
+      getRevealed: () => this.saved.revealed,
+      onReveal: (tier) => this.revealHint(tier),
+      onLoadSkeleton: () => this.loadSkeleton(),
+      usedSkeleton: () => this.saved.usedSkeleton,
+    });
+    this.exit = new ExitPanel({
+      onGoReplay: () => void this.goReplayForExit(),
+      onSubmit: (d) => this.submitExit(d),
+    });
+
+    this.elPanes.tests.appendChild(this.elTestsPane);
+    this.elPanes.battle.append(this.elBattleControls, this.replayer.el);
+    this.elPanes.hints.appendChild(this.hints.el);
+    this.elPanes.exit.appendChild(this.exit.el);
+    const right = h('section', { class: 'right-pane' }, this.elRightTabs, h('div', { class: 'tab-panes' }, ...Object.values(this.elPanes)));
+
+    const header = h(
+      'header',
+      { class: 'app-header' },
+      h('div', { class: 'brand' }, h('strong', { text: '戰棋程式課' }), h('span', { class: 'muted', text: ' 學生工作台' })),
+      h('div', { class: 'level-title' }, h('strong', { text: `第 ${this.level.unit} 關・${this.level.title}` }), h('span', { class: 'muted', text: `　${this.level.concept}` })),
+      h('div', { class: 'header-chips' }, this.elAp, this.elTimer, this.elQueue, h('span', { class: 'chip', text: this.alias, title: `班級 ${this.classId}` })),
+    );
+
+    setChildren(root, header, h('main', { class: 'app-main' }, left, right));
+    this.setRightTab('tests');
+    this.setLeftView('edit');
+    this.renderTests();
+    this.renderQueue(this.queue.snapshot());
+    this.updateBlankMark();
+    this.updateRestoreButton();
+    this.renderBattleMsg();
+    this.syncExitPanel();
+    this.setStatus('info', '寫好程式後按「執行測資」。');
+  }
+
+  private setRightTab(tab: RightTab): void {
+    this.rightTab = tab;
+    this.elRightTabs.querySelectorAll<HTMLElement>('.tab').forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    (Object.keys(this.elPanes) as RightTab[]).forEach((k) => {
+      this.elPanes[k].hidden = k !== tab;
+    });
+    if (tab === 'battle' && this.replayer.replayModel) this.replayer.goto(this.replayer.index);
+  }
+
+  private setLeftView(view: LeftView): void {
+    this.leftView = view;
+    this.elEditorHost.hidden = view !== 'edit';
+    this.elReplayHost.hidden = view !== 'replay';
+    this.elLeftTabs.querySelectorAll<HTMLElement>('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+    this.btnRestore.disabled = view !== 'edit';
+    if (view === 'edit') this.editor.focus();
+  }
+
+  // ─────────────────────────── 時間／狀態列 ───────────────────────────
+
+  private elapsed(): number {
+    return elapsedGameMs({
+      startedAt: this.startedAt,
+      now: this.now(),
+      speed: this.deps.dev.speed,
+      offsetMs: this.deps.dev.offsetMin * 60_000,
+    });
+  }
+
+  private tick(): void {
+    const el = this.elapsed();
+    const remain = FILL_IN_UNLOCK_MS - el;
+    this.elTimer.textContent = `⏱ ${formatClock(el)}${remain > 0 ? `（第 18 分鐘解鎖提示）` : '（提示已全部解鎖）'}`;
+    this.elTimer.classList.toggle('chip-unlocked', remain <= 0);
+    this.hints.refresh();
+  }
+
+  private setStatus(kind: 'ok' | 'error' | 'info' | 'warn', text: string, extra?: Node): void {
+    this.elStatus.className = `status-strip status-${kind}`;
+    setChildren(this.elStatus, h('span', { text }), extra);
+  }
+
+  private renderQueue(s: QueueSnapshot): void {
+    const parts: string[] = [];
+    if (s.failed > 0) parts.push(`✗ ${s.failed} 筆送出失敗`);
+    if (s.pending > 0) parts.push(`⟳ ${s.pending} 筆待送出`);
+    if (parts.length === 0) parts.push(s.sent > 0 ? `✓ 已送出 ${s.sent} 筆` : '○ 尚未送出');
+    this.elQueue.className = `chip chip-queue ${s.failed > 0 ? 'chip-bad' : s.pending > 0 ? 'chip-wait' : 'chip-good'}`;
+    this.elQueue.title = this.deps.persistent ? '成績會自動送出；斷線時會先存在這台電腦，稍後重試。' : '這個瀏覽器無法暫存，請先不要關閉或重新整理分頁。';
+    setChildren(
+      this.elQueue,
+      parts.join('・'),
+      s.failed > 0
+        ? h('button', { class: 'link-btn', type: 'button', text: '重新送出', on: { click: () => this.queue.retryFailed() } })
+        : null,
+      this.deps.persistent ? null : h('span', { class: 'warn', text: ' ⚠' }),
+    );
+  }
+
+  // ─────────────────────────── 編輯器與語法檢查 ───────────────────────────
+
+  private onCodeChange(code: string): void {
+    this.saved.code = code;
+    this.updateBlankMark();
+    this.persist();
+    this.scheduleCheck(350);
+    if (this.report) this.renderTests();
+  }
+
+  private scheduleCheck(delay: number): void {
+    if (this.checkTimer !== undefined) clearTimeout(this.checkTimer);
+    this.checkTimer = setTimeout(() => void this.runCheck(), delay);
+  }
+
+  private async runCheck(): Promise<void> {
+    const code = this.editor.getCode();
+    const version = ++this.checkVersion;
+    let res;
+    try {
+      res = await this.deps.engine.check(code);
+    } catch {
+      return;
+    }
+    if (version !== this.checkVersion || code !== this.editor.getCode()) return; // 已經又改過了
+    if (res.ok) {
+      this.editor.setError(null);
+      this.saved.lastGood = code;
+      this.persist();
+      this.updateRestoreButton();
+      this.setStatus('ok', '✓ 語法沒問題');
+    } else {
+      const t = translateError(res.raw, res.line, { code, column: res.column });
+      this.editor.setError({ line: res.line, column: res.column, message: t.text });
+      this.updateRestoreButton();
+      this.setStatus('error', t.text);
+    }
+  }
+
+  private updateRestoreButton(): void {
+    const differs = this.saved.lastGood !== this.editor.getCode();
+    this.btnRestore.disabled = !differs || this.leftView !== 'edit';
+  }
+
+  private restoreLastGood(): void {
+    this.editor.setCode(this.saved.lastGood);
+    this.setStatus('info', '已還原到上一個可執行的版本。');
+    this.editor.focus();
+  }
+
+  private updateBlankMark(): void {
+    if (!this.saved.usedSkeleton) {
+      this.editor.setMarks('blank', []);
+      return;
+    }
+    const lines = this.editor.getCode().split('\n');
+    const blanks = lines.flatMap((l, i) => (l.includes('/*__*/') ? [i + 1] : []));
+    this.editor.setMarks('blank', blanks);
+  }
+
+  private persist(): void {
+    this.saved.pasteEvents = this.paste.count;
+    if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => writeJson(this.deps.kv, this.stateKey, this.saved), 250);
+  }
+
+  // ─────────────────────────── 提示與骨架 ───────────────────────────
+
+  private revealHint(tier: HintTier): void {
+    this.saved.revealed[tier] = true;
+    this.persist();
+    this.hints.refresh();
+  }
+
+  private loadSkeleton(): void {
+    const ok =
+      this.editor.getCode() === this.saved.lastGood ||
+      confirm('載入保底骨架會取代目前編輯器裡的程式。\n（之後可以按「還原上一個可執行版」或 Ctrl+Z 回來。）\n\n要載入嗎？');
+    if (!ok) return;
+    this.saved.usedSkeleton = true;
+    this.persist();
+    this.setLeftView('edit');
+    this.editor.setCode(this.level.skeleton.code);
+    this.editor.setMarks('blank', [this.level.skeleton.blankLine]);
+    this.editor.scrollToLine(this.level.skeleton.blankLine);
+    this.setStatus('warn', `已載入保底骨架：請把第 ${this.level.skeleton.blankLine} 行的空格 /*__*/ 填上，基本題全過可換 1 AP。`);
+    this.hints.refresh();
+    this.renderTests();
+  }
+
+  // ─────────────────────────── 測資 ───────────────────────────
+
+  private renderTests(): void {
+    const stale = this.report !== null && this.reportCode !== this.editor.getCode();
+    renderTestsPanel(this.elTestsPane, this.level, { report: this.report, reportCode: this.reportCode, running: this.testsRunning, stale });
+    this.elAp.textContent = this.report ? `AP ${this.report.actionPoints}` : 'AP —';
+    this.elAp.title = '每回合可以行動的次數（跑測資後決定）';
+    this.elAp.classList.toggle('chip-good', (this.report?.actionPoints ?? 0) > 0);
+  }
+
+  private baseInfo(difficulty: Difficulty, code: string): BaseInfo {
+    return { classId: this.classId, levelId: this.level.id, difficulty, code, pasteEvents: this.paste.count };
+  }
+
+  private enqueue(sub: Submission): void {
+    this.queue.enqueue(sub);
+  }
+
+  async runTests(): Promise<void> {
+    if (this.testsRunning) return;
+    const code = this.editor.getCode();
+    const tooLong = codeTooLongMessage(code);
+    if (tooLong) {
+      this.setStatus('error', tooLong);
+      return;
+    }
+    this.testsRunning = true;
+    this.btnRunTests.disabled = true;
+    this.btnRunTests.textContent = '執行中…';
+    this.setRightTab('tests');
+    this.renderTests();
+    try {
+      const report = await this.deps.engine.runTests({ level: this.level, code, usedSkeleton: this.saved.usedSkeleton });
+      this.report = report;
+      this.reportCode = code;
+      this.enqueue(buildTestsSubmission(this.baseInfo(this.saved.difficulty, code), report));
+      const msg =
+        report.actionPoints > 0
+          ? `測資完成：換到 ${report.actionPoints} 點行動點，可以去「對戰」了。`
+          : '這次沒有換到行動點。看看哪幾題沒過，修改後再執行一次。';
+      this.setStatus(report.actionPoints > 0 ? 'ok' : 'warn', msg);
+    } catch (e) {
+      this.setStatus('error', `測資執行失敗：${e instanceof Error ? e.message : String(e)}。請再試一次，還是不行就舉手問老師。`);
+    } finally {
+      this.testsRunning = false;
+      this.btnRunTests.disabled = false;
+      this.btnRunTests.textContent = '▶ 執行測資';
+      this.renderTests();
+      this.renderBattleMsg();
+    }
+  }
+
+  // ─────────────────────────── 對戰 ───────────────────────────
+
+  private renderBattleMsg(): void {
+    const ap = this.report?.actionPoints ?? 0;
+    this.elBattleMsg.className = `battle-msg ${ap > 0 ? '' : 'warn'}`;
+    this.elBattleMsg.textContent = !this.report
+      ? '先到「① 測資」按「執行測資」換行動點。'
+      : ap === 0
+        ? '目前沒有行動點（AP 0），單位不能行動。回去讓更多測資通過吧。'
+        : `每回合 ${ap} 點行動點（AP）`;
+    this.btnBattle.disabled = this.battleRunning || ap === 0;
+  }
+
+  newSeed(): number {
+    return Math.floor(Math.random() * 0x7fffffff);
+  }
+
+  async startBattle(): Promise<void> {
+    const ap = this.report?.actionPoints ?? 0;
+    if (this.battleRunning || ap === 0) return;
+    const code = this.editor.getCode();
+    const difficulty = this.saved.difficulty;
+    this.battleRunning = true;
+    this.btnBattle.textContent = '對戰中…';
+    this.renderBattleMsg();
+    try {
+      const trace = await this.deps.engine.runBattle({ level: this.level, difficulty, code, actionPointsPerTurn: ap, seed: this.newSeed() });
+      this.lastBattle = trace;
+      this.enqueue(buildBattleSubmission(this.baseInfo(difficulty, code), trace));
+      if (trace.result.outcome === 'win' && !this.saved.completed) {
+        this.saved.completed = true;
+        this.persist();
+      }
+      this.showTrace('battle', trace);
+      const errStep = trace.steps.find((s) => s.kind === 'error');
+      if (errStep && errStep.kind === 'error') {
+        this.setStatus('error', translateError(errStep.raw, errStep.line, { code: trace.code }).text);
+      } else {
+        this.setStatus(trace.result.outcome === 'win' ? 'ok' : 'info', `對戰結束：${trace.result.reason}。拖曳時間軸看看每一步發生什麼事。`);
+      }
+    } catch (e) {
+      this.setStatus('error', `對戰執行失敗：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      this.battleRunning = false;
+      this.btnBattle.textContent = '⚔ 開始對戰';
+      this.renderBattleMsg();
+      this.syncExitPanel();
+    }
+  }
+
+  // ─────────────────────────── 重播 ───────────────────────────
+
+  private showTrace(kind: TraceKind, trace: Trace): void {
+    this.viewing = kind;
+    this.exit.setSelection(null);
+    this.replayCode.setCode(trace.code);
+    this.replayCode.setMarks('selected', []);
+    this.replayCode.setMarks('exec', []);
+    this.replayer.setTrace(trace);
+    this.setRightTab('battle');
+    this.setLeftView('replay');
+  }
+
+  private onTraceChange(): void {
+    if (this.btnViewMine) {
+      this.btnViewMine.hidden = this.lastBattle === null;
+      this.btnViewSample.hidden = this.sampleTrace === null;
+      this.btnViewMine.classList.toggle('active', this.viewing === 'battle');
+      this.btnViewSample.classList.toggle('active', this.viewing === 'sample');
+    }
+    this.syncExitPanel();
+  }
+
+  private onFrame(frame: ReplayFrame, _model: ReplayModel): void {
+    this.replayCode.setMarks('exec', frame.line !== null ? [frame.line] : []);
+    if (frame.line !== null) this.replayCode.scrollToLine(frame.line);
+  }
+
+  /** 學生在重播程式碼點行號：跳到最近執行該行的那一步，並記成出場單的關鍵行 */
+  private onReplayLineClick(line: number): void {
+    const model = this.replayer.replayModel;
+    const trace = this.replayer.trace;
+    if (!model || !trace) return;
+    const hit = model.nearestFrameOnLine(this.replayer.index, line);
+    if (hit !== null) this.replayer.goto(hit);
+    const frame = model.frame(hit ?? this.replayer.index);
+    const stepSeq = frame.step?.seq ?? trace.steps[0]?.seq ?? 0;
+    this.replayCode.setMarks('selected', [line]);
+    this.exit.setSelection({
+      line,
+      stepSeq,
+      lineText: this.replayCode.lineText(line),
+      executed: executedLines(trace).has(line),
+    });
+    this.setStatus(
+      'info',
+      `已選第 ${line} 行當作出場單的關鍵行。`,
+      h('button', { class: 'link-btn', type: 'button', text: '→ 前往填出場單', on: { click: () => this.setRightTab('exit') } }),
+    );
+  }
+
+  // ─────────────────────────── 出場單 ───────────────────────────
+
+  private exitMode(): ExitMode {
+    return this.saved.completed ? 'battle' : 'sample';
+  }
+
+  private syncExitPanel(): void {
+    if (!this.exit) return;
+    const mode = this.exitMode();
+    this.exit.setMode(mode, this.viewing === mode && this.replayer.trace !== null);
+  }
+
+  private async goReplayForExit(): Promise<void> {
+    const mode = this.exitMode();
+    if (mode === 'battle') {
+      if (!this.lastBattle) {
+        this.setRightTab('tests');
+        this.setStatus('warn', '還沒有對戰紀錄：先執行測資、再打一場對戰，才能回頭看重播。');
+        return;
+      }
+      if (this.viewing !== 'battle') this.showTrace('battle', this.lastBattle);
+      else {
+        this.setRightTab('battle');
+        this.setLeftView('replay');
+      }
+      this.setStatus('info', '在左邊的「重播程式碼」點一下行號，選出最關鍵的那一行。');
+      return;
+    }
+    // 診斷範例：用 sampleBug 的重現參數跑出同一份 trace
+    const sb = this.level.sampleBug;
+    if (!this.sampleTrace) {
+      try {
+        this.sampleTrace = await this.deps.engine.runBattle({
+          level: this.level,
+          difficulty: sb.difficulty,
+          code: sb.code,
+          actionPointsPerTurn: sb.actionPointsPerTurn,
+          seed: sb.seed,
+        });
+      } catch (e) {
+        this.setStatus('error', `範例載入失敗：${e instanceof Error ? e.message : String(e)}`);
+        return;
+      }
+    }
+    if (this.viewing !== 'sample') this.showTrace('sample', this.sampleTrace);
+    else {
+      this.setRightTab('battle');
+      this.setLeftView('replay');
+    }
+    this.setStatus('info', '這是一段有 bug 的範例。播放重播，在左邊點一下你覺得出錯的那一行行號。');
+  }
+
+  private submitExit(d: { line: number; stepSeq: number; reason: ExitTicketReason; note: string }): void {
+    const mode = this.exitMode();
+    const trace = mode === 'battle' ? this.lastBattle : this.sampleTrace;
+    if (!trace || this.viewing !== mode) {
+      this.exit.fail('請先按「前往重播」，在重播裡選行號再送出。');
+      return;
+    }
+    const ticket = buildExitTicket({
+      level: this.level,
+      trace,
+      line: d.line,
+      stepSeq: d.stepSeq,
+      reason: d.reason,
+      note: d.note,
+      diagnosedSample: mode === 'sample',
+    });
+    const codeForSubmission = trace.code;
+    const tooLong = codeTooLongMessage(codeForSubmission);
+    if (tooLong) {
+      this.exit.fail(tooLong);
+      return;
+    }
+    this.enqueue(buildExitTicketSubmission(this.baseInfo(trace.difficulty, codeForSubmission), ticket));
+    this.exit.setSubmitResult('出場單已送出，謝謝！');
+    this.setStatus('ok', '出場單已送出。');
+  }
+
+  dispose(): void {
+    if (this.tickTimer !== undefined) clearInterval(this.tickTimer);
+    this.queue?.dispose();
+    this.replayer?.pause();
+  }
+
+  /** 開發模式除錯用 */
+  get debug(): { queue: SubmitQueue } {
+    return { queue: this.queue };
+  }
+}

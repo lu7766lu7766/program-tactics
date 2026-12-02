@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { MemoryKv, SafeLocalKv, readJson, writeJson } from './kv';
+import { sha256Hex } from './sha256';
+import { uuidv4 } from './uuid';
+
+describe('sha256Hex', () => {
+  it('與 Web Crypto 結果一致（含中文、空字串、跨區塊長度）', async () => {
+    const ref = async (s: string): Promise<string> =>
+      Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) =>
+        b.toString(16).padStart(2, '0'),
+      ).join('');
+    for (const s of ['', 'abc', '史萊姆守門員', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'if (a) {\n}'.repeat(500)]) {
+      expect(sha256Hex(s)).toBe(await ref(s));
+    }
+    expect(sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  });
+});
+
+describe('uuidv4', () => {
+  it('符合 v4 格式且不重複', () => {
+    const re = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    const ids = new Set(Array.from({ length: 50 }, () => uuidv4()));
+    expect(ids.size).toBe(50);
+    for (const id of ids) expect(id).toMatch(re);
+  });
+});
+
+describe('SafeLocalKv', () => {
+  it('localStorage 丟例外時退回記憶體、不拋錯', () => {
+    const broken = {
+      getItem() {
+        throw new Error('blocked');
+      },
+      setItem() {
+        throw new Error('quota');
+      },
+      removeItem() {
+        throw new Error('blocked');
+      },
+    } as unknown as Storage;
+    const kv = new SafeLocalKv(broken);
+    expect(kv.set('a', '1')).toBe(false);
+    expect(kv.get('a')).toBe('1'); // 讀取失敗時退回記憶體副本
+    expect(() => kv.remove('a')).not.toThrow();
+    expect(kv.get('a')).toBeNull();
+  });
+
+  it('readJson 遇到壞 JSON 回 fallback；writeJson 可往返', () => {
+    const kv = new MemoryKv();
+    kv.set('bad', '{oops');
+    expect(readJson(kv, 'bad', 7)).toBe(7);
+    expect(writeJson(kv, 'good', { a: 1 })).toBe(true);
+    expect(readJson(kv, 'good', null)).toEqual({ a: 1 });
+  });
+});
