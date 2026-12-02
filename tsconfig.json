@@ -9,6 +9,9 @@
     },
     {
       "path": "content"
+    },
+    {
+      "path": "gas/course-kit"
     }
   ]
 }

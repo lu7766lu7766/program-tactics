@@ -5,7 +5,8 @@
     "packages/*",
     "apps/*",
     "gas/storage",
-    "content"
+    "content",
+    "gas/course-kit"
   ],
   "scripts": {
     "typecheck": "tsc -b",
