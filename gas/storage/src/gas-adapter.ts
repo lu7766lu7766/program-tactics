@@ -54,6 +54,16 @@ function wrapGasSheet(sheet: GoogleAppsScript.Spreadsheet.Sheet): SheetHandle {
       const values = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
       return values.map((row) => row.map(normalizeCell));
     },
+    getColumnValues(colIndex: number): CellValue[] {
+      const lastRow = sheet.getLastRow();
+      if (lastRow <= 1) {
+        return [];
+      }
+      return sheet
+        .getRange(2, colIndex + 1, lastRow - 1, 1)
+        .getValues()
+        .map((row) => normalizeCell(row[0]));
+    },
     appendRow(row: CellValue[]): void {
       writeRows([row]);
     },

@@ -3,6 +3,8 @@ export type CellValue = string | number | boolean;
 export interface SheetHandle {
   /** Returns all rows after the header row. */
   getDataRows(): CellValue[][];
+  /** Returns one column (0-based index) of all rows after the header row; avoids reading large columns. */
+  getColumnValues(colIndex: number): CellValue[];
   appendRow(row: CellValue[]): void;
   appendRows(rows: CellValue[][]): void;
 }

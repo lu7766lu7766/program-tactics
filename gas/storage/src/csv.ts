@@ -34,7 +34,11 @@ export function computeExitTicketLevel(ticket: ExitTicket | undefined): ExitTick
 }
 
 export function escapeCsvCell(value: string | number | boolean): string {
-  const str = String(value);
+  let str = String(value);
+  // 防止 CSV 公式注入：以 = + - @ 或 tab 開頭的文字前面加單引號
+  if (typeof value === 'string' && /^[=+\-@\t]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replaceAll('"', '""')}"`;
   }

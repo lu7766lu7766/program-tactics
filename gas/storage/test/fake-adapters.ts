@@ -62,6 +62,9 @@ export function createFakeAdapters(initialEmail = 'student01@example.edu'): Fake
           sheetReadCounts.set(name, (sheetReadCounts.get(name) ?? 0) + 1);
           return sheetData.rows.map((row) => [...row]);
         },
+        getColumnValues(colIndex: number): CellValue[] {
+          return sheetData.rows.map((row) => row[colIndex] ?? '');
+        },
         appendRow(row: CellValue[]): void {
           sheetData.rows.push([...row]);
         },

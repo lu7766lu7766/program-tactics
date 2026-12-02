@@ -67,8 +67,8 @@ function aliasCacheKey(email: string): string {
   return `alias:${email}`;
 }
 
-function ghostsCacheKey(levelId: string): string {
-  return `ghosts:${levelId}`;
+function ghostsCacheKey(classId: string, levelId: string): string {
+  return `ghosts:${classId}:${levelId}`;
 }
 
 function leaderboardCacheKey(classId: string): string {
@@ -111,6 +111,8 @@ function writeCacheJson(
   adapters.cache.put(key, json, ttlSec);
 }
 
+const LEVEL_ID_PATTERN = /^(js|gas)-s[12]-u\d{2}$/;
+
 function validateSubmission(s: Submission): string | null {
   if (!s || typeof s !== 'object') {
     return '提交資料格式錯誤';
@@ -121,8 +123,8 @@ function validateSubmission(s: Submission): string | null {
   if (typeof s.classId !== 'string' || s.classId.trim().length === 0) {
     return '缺少 classId';
   }
-  if (typeof s.levelId !== 'string' || s.levelId.trim().length === 0) {
-    return '缺少 levelId';
+  if (typeof s.levelId !== 'string' || !LEVEL_ID_PATTERN.test(s.levelId)) {
+    return 'levelId 格式錯誤';
   }
   if (typeof s.code !== 'string') {
     return '缺少程式碼欄位';
@@ -297,7 +299,7 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
     }
   };
 
-  return {
+  const api: SyncStorageApi = {
     whoami(): { alias: string; classId: string; role: Role } {
       const email = requireEmail();
       const role = resolveRole(email);
@@ -342,9 +344,10 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
         }
 
         const submissionsSheet = getSubmissionsSheet();
-        const rows = submissionsSheet.getDataRows();
-        for (const row of rows) {
-          if (cellString(row[SUB_COL.submissionId]) === s.submissionId) {
+        // 只讀 submissionId 一欄，避免在鎖內讀出整張表（含大段程式碼）
+        const ids = submissionsSheet.getColumnValues(SUB_COL.submissionId);
+        for (const id of ids) {
+          if (cellString(id) === s.submissionId) {
             adapters.cache.put(
               subDedupCacheKey(s.submissionId),
               '1',
@@ -381,7 +384,7 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
           SUBMISSION_DEDUP_CACHE_TTL_SEC,
         );
         if (s.kind === 'ai') {
-          adapters.cache.remove(ghostsCacheKey(s.levelId));
+          adapters.cache.remove(ghostsCacheKey(s.classId, s.levelId));
           adapters.cache.remove(classAIsCacheKey(s.classId, s.levelId));
         }
 
@@ -395,7 +398,10 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
     },
 
     listGhosts(levelId: string, limit?: number): GhostEntry[] {
-      const cached = readCacheJson<GhostEntry[]>(adapters, ghostsCacheKey(levelId));
+      // 幽靈只取呼叫者自己班上的提交，避免跨班讀取程式碼
+      const callerClassId = api.whoami().classId;
+      const cacheKey = ghostsCacheKey(callerClassId, levelId);
+      const cached = readCacheJson<GhostEntry[]>(adapters, cacheKey);
       if (cached) {
         return limit !== undefined ? cached.slice(0, Math.max(0, limit)) : cached;
       }
@@ -405,6 +411,7 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
 
       for (const row of rows) {
         if (
+          cellString(row[SUB_COL.classId]) !== callerClassId ||
           cellString(row[SUB_COL.levelId]) !== levelId ||
           cellString(row[SUB_COL.kind]) !== 'ai'
         ) {
@@ -421,11 +428,16 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
       }
 
       const entries = Array.from(latestByAlias.values()).reverse();
-      writeCacheJson(adapters, ghostsCacheKey(levelId), entries, READ_CACHE_TTL_SEC);
+      writeCacheJson(adapters, cacheKey, entries, READ_CACHE_TTL_SEC);
       return limit !== undefined ? entries.slice(0, Math.max(0, limit)) : entries;
     },
 
     leaderboard(classId: string): LeaderboardRow[] {
+      // 學生只能看自己班的排行；老師不受限
+      const me = api.whoami();
+      if (me.role !== 'teacher' && me.classId !== classId) {
+        throw new Error('只能查看自己班級的排行榜');
+      }
       const cached = readCacheJson<LeaderboardRow[]>(adapters, leaderboardCacheKey(classId));
       if (cached) {
         return cached;
@@ -649,6 +661,7 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
       return formatGradesCsv(csvRows);
     },
   };
+  return api;
 }
 
 /**
