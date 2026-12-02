@@ -857,3 +857,36 @@ body {
 .lb-empty {
   margin: 12px 0;
 }
+
+/* ── 引擎狀態：頁首提示（相容模式）與頁尾小字 ── */
+.engine-notice {
+  flex: 0 0 auto;
+  padding: 3px 14px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 12px;
+  border-bottom: 1px solid #ecd9a0;
+}
+.app-footer {
+  flex: 0 0 auto;
+  padding: 2px 14px 4px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+}
+.level-select {
+  max-width: 100%;
+  font-weight: 700;
+}
+
+/* ── 特殊值（undefined、NaN、函式、…）：灰色斜體，和字串 "undefined"（有引號）區分 ── */
+.val-special {
+  color: #7a8699;
+  font-style: italic;
+}
+.replay-note {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}

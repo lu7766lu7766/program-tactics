@@ -1,7 +1,7 @@
 import type { Trace } from '@pt/contracts';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { FakeEngine } from '../engine/fake-engine';
-import { level } from '../level-source';
+import { fakeEngineLevel as level } from '../engine/fake-level';
 import { ReplayModel, describeStep, formatVarValue } from './replay-model';
 
 let trace: Trace;

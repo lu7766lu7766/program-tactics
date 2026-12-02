@@ -1,7 +1,8 @@
 /** 測資面板：每題測資的 label、通過／失敗、中文訊息，以及換到的 AP。 */
 
-import type { Level, TestReport } from '@pt/contracts';
+import type { Level, TestReport, VarValue } from '@pt/contracts';
 import { translateError } from '../errors/translate';
+import { renderVarValue } from '../replay/var-view';
 import { h, setChildren } from '../ui/dom';
 
 export interface TestsPanelState {
@@ -65,17 +66,20 @@ export function renderTestsPanel(root: HTMLElement, level: Level, st: TestsPanel
         'div',
         { class: 'error-box' },
         h('strong', { text: '程式無法執行' }),
-        h('p', { text: translateError(commonError.raw, commonError.line, { mode: 'task', code: st.reportCode }).text }),
+        h('p', { text: translateError(commonError.raw, commonError.line, { mode: 'task', code: st.reportCode, column: commonError.column }).text }),
         h('div', { class: 'log-raw', text: commonError.raw }),
       )
     : null;
 
   const rows = r.results.map((x) => {
     const t = tierOf.get(x.id);
-    let msg: string;
+    let msg: string | HTMLElement;
     if (x.passed) msg = '通過';
-    else if (x.error) msg = commonError ? '未執行' : translateError(x.error.raw, x.error.line, { mode: 'task', code: st.reportCode }).text;
-    else msg = x.message || '未通過';
+    else if (x.error) msg = commonError ? '未執行' : translateError(x.error.raw, x.error.line, { mode: 'task', code: st.reportCode, column: x.error.column }).text;
+    else if (t && x.actual !== undefined) {
+      // 用結構化的值自己組句：undefined、NaN、函式等特殊值要和字串（有引號）看得出差別
+      msg = h('span', {}, '期望 ', renderVarValue(t.expected as VarValue), '，得到 ', renderVarValue(x.actual));
+    } else msg = x.message || '未通過';
     return h(
       'li',
       { class: `test-row ${x.passed ? 'pass' : 'fail'}` },
@@ -89,7 +93,7 @@ export function renderTestsPanel(root: HTMLElement, level: Level, st: TestsPanel
           h('span', { class: `tier tier-${t?.tier ?? 'basic'}`, text: t?.tier === 'hard' ? '挑戰' : '基本' }),
           t?.label ?? x.id,
         ),
-        h('div', { class: 'test-msg', text: msg }),
+        h('div', { class: 'test-msg' }, msg),
       ),
     );
   });

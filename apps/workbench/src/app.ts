@@ -1,11 +1,13 @@
 /**
  * 學生工作台主程式：把編輯器、測資、對戰、重播、提示、出場單、提交佇列接在一起。
- * 只透過 contracts 的 Engine / StorageApi 與外界溝通（開發期是 FakeEngine / MockStorage）。
+ * 只透過 contracts 的 Engine / StorageApi 與外界溝通（引擎是真引擎，?engine=fake 才用 FakeEngine；本機儲存層是 MockStorage）。
  */
 
 import type { Difficulty, Engine, ExitTicketReason, Level, Role, StorageApi, Submission, TestReport, Trace } from '@pt/contracts';
 import { CodeEditor } from './editor/code-editor';
 import { PasteCounter } from './editor/paste';
+import { COMPAT_NOTICE, type EngineStatus } from './engine/workbench-engine';
+import type { LevelEntry } from './level-source';
 import { translateError } from './errors/translate';
 import { buildExitTicket, executedLines } from './exit-ticket/verify';
 import {
@@ -46,6 +48,11 @@ export interface AppDeps {
   identity?: { alias: string; classId: string; role: Role };
   /** 老師身分時，頂列顯示「老師批次結算」入口；按下去呼叫這個函式 */
   onOpenTeacher?: () => void;
+  /** 引擎模式（頁尾小字）與「相容模式」提示；沒給就不顯示 */
+  engineStatus?: EngineStatus;
+  /** 關卡選單：可選的關卡（只列 U1–U4）與切換時的回呼；少於兩關時不顯示選單 */
+  levels?: LevelEntry[];
+  onSelectLevel?: (id: string) => void;
   now?: () => number;
 }
 
@@ -112,6 +119,9 @@ export class WorkbenchApp {
   private queue!: SubmitQueue;
 
   // DOM
+  private elEngineNotice = h('div', { class: 'engine-notice', attrs: { role: 'status', hidden: '' } });
+  private elFooter = h('footer', { class: 'app-footer' });
+  private unsubEngine: (() => void) | undefined;
   private elTimer = h('span', { class: 'chip chip-timer' });
   private elAp = h('span', { class: 'chip chip-ap' });
   private elQueue = h('span', { class: 'chip chip-queue' });
@@ -288,7 +298,7 @@ export class WorkbenchApp {
       'header',
       { class: 'app-header' },
       h('div', { class: 'brand' }, h('strong', { text: '戰棋程式課' }), h('span', { class: 'muted', text: ' 學生工作台' })),
-      h('div', { class: 'level-title' }, h('strong', { text: `第 ${this.level.unit} 關・${this.level.title}` }), h('span', { class: 'muted', text: `　${this.level.concept}` })),
+      h('div', { class: 'level-title' }, this.buildLevelMenu(), h('span', { class: 'muted', text: `　${this.level.concept}` })),
       h(
         'div',
         { class: 'header-chips' },
@@ -302,7 +312,9 @@ export class WorkbenchApp {
       ),
     );
 
-    setChildren(root, header, h('main', { class: 'app-main' }, left, right));
+    setChildren(root, header, this.elEngineNotice, h('main', { class: 'app-main' }, left, right), this.elFooter);
+    this.renderEngineStatus();
+    this.unsubEngine = this.deps.engineStatus?.subscribe(() => this.renderEngineStatus());
     this.setRightTab('tests');
     this.setLeftView('edit');
     this.renderTests();
@@ -312,6 +324,46 @@ export class WorkbenchApp {
     this.renderBattleMsg();
     this.syncExitPanel();
     this.setStatus('info', '寫好程式後按「執行測資」。');
+  }
+
+  /** 關卡選單；只有一關（或沒有提供清單）時退回純文字標題 */
+  private buildLevelMenu(): HTMLElement {
+    const entries = this.deps.levels ?? [];
+    const label = `第 ${this.level.unit} 關・${this.level.title}`;
+    if (entries.length < 2 || !this.deps.onSelectLevel) return h('strong', { text: label });
+    const select = h(
+      'select',
+      {
+        class: 'select level-select',
+        title: '選擇關卡',
+        attrs: { 'aria-label': '選擇關卡' },
+        on: { change: () => select.value !== this.level.id && this.deps.onSelectLevel?.(select.value) },
+      },
+      ...entries.map((e) => h('option', { value: e.id, text: `第 ${e.unit} 關・${e.title}${e.published ? '' : '（未公開）'}` })),
+    );
+    select.value = this.level.id;
+    return select;
+  }
+
+  /** 相容模式提示（頁首，不打擾）與頁尾的引擎模式小字 */
+  private renderEngineStatus(): void {
+    const st = this.deps.engineStatus;
+    if (!st) {
+      this.elEngineNotice.hidden = true;
+      this.elFooter.hidden = true;
+      return;
+    }
+    this.elEngineNotice.hidden = !st.compat;
+    this.elEngineNotice.textContent = st.compat ? COMPAT_NOTICE : '';
+    this.elFooter.hidden = false;
+    this.elFooter.dataset.engineMode = st.mode;
+    this.elFooter.textContent = `引擎模式：${st.mode}`;
+    this.elFooter.title =
+      st.mode === 'worker'
+        ? 'worker＝程式在獨立的背景執行緒跑（安全模式）'
+        : st.mode === 'inline'
+          ? 'inline＝程式在頁面本身跑（相容模式，沒有逾時保護）'
+          : 'fake＝開發用假引擎，不是真的執行程式';
   }
 
   private setRightTab(tab: RightTab): void {
@@ -563,7 +615,7 @@ export class WorkbenchApp {
       this.showTrace('battle', trace);
       const errStep = trace.steps.find((s) => s.kind === 'error');
       if (errStep && errStep.kind === 'error') {
-        this.setStatus('error', translateError(errStep.raw, errStep.line, { code: trace.code }).text);
+        this.setStatus('error', translateError(errStep.raw, errStep.line, { code: trace.code, column: errStep.column }).text);
       } else {
         this.setStatus(trace.result.outcome === 'win' ? 'ok' : 'info', `對戰結束：${trace.result.reason}。拖曳時間軸看看每一步發生什麼事。`);
       }
@@ -708,6 +760,15 @@ export class WorkbenchApp {
   }
 
   dispose(): void {
+    // 切換關卡前，把還沒存的程式寫進去
+    if (this.saveTimer !== undefined) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = undefined;
+      writeJson(this.deps.kv, this.stateKey, this.saved);
+    }
+    if (this.checkTimer !== undefined) clearTimeout(this.checkTimer);
+    this.checkVersion += 1;
+    this.unsubEngine?.();
     if (this.tickTimer !== undefined) clearInterval(this.tickTimer);
     this.queue?.dispose();
     this.replayer?.pause();

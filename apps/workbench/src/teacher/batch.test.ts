@@ -2,6 +2,7 @@ import type { BatchResultRow, ClassAIEntry, Engine, Outcome, RunBattleInput, Sto
 import { GRADE_CSV_COLUMNS } from '@pt/contracts';
 import { describe, expect, it } from 'vitest';
 import { FakeEngine } from '../engine/fake-engine';
+import { fakeEngineLevel } from '../engine/fake-level';
 import { level } from '../level-source';
 import { demoClassAIs } from '../storage/demo-data';
 import { MockStorage } from '../storage/mock-storage';
@@ -180,10 +181,12 @@ describe('runBatch', () => {
   });
 
   it('接真的 FakeEngine：6 份示範 AI → 30 列，同一 batchId 重跑結果相同', async () => {
+    // FakeEngine 是照契約範例關卡寫的，勝負分布要用同一份關卡才有意義（正式關卡的跑法見 e2e-smoke.test.ts）
     const engine = new FakeEngine();
     const ais = demoClassAIs();
-    const a = await runBatch({ ...base, engine, ais, batchId: 'fake-run' });
-    const b = await runBatch({ ...base, engine, ais, batchId: 'fake-run' });
+    const fakeBase = { ...base, level: fakeEngineLevel };
+    const a = await runBatch({ ...fakeBase, engine, ais, batchId: 'fake-run' });
+    const b = await runBatch({ ...fakeBase, engine, ais, batchId: 'fake-run' });
     expect(a.rows).toHaveLength(30);
     expect(a.failures).toEqual([]);
     expect(b.rows).toEqual(a.rows);

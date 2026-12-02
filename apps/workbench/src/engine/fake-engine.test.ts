@@ -1,7 +1,7 @@
 import type { Level, Trace } from '@pt/contracts';
 import { EXIT_TICKET_REASONS } from '@pt/contracts';
 import { describe, expect, it } from 'vitest';
-import { level } from '../level-source';
+import { fakeEngineLevel as level } from './fake-level';
 import { MockStorage } from '../storage/mock-storage';
 import { translateError } from '../errors/translate';
 import { executedLines } from '../exit-ticket/verify';

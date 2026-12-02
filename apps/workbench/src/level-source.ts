@@ -1,20 +1,73 @@
 /**
- * 關卡來源。開發期直接用 contracts 附的範例關卡；
- * 正式內容（WP4 的 content/levels/*.json）接上後在這裡換成載入器。
+ * 關卡來源：content/levels/index.json 與各關 JSON（打包時一起 inline 進單一 HTML）。
+ *
+ * 顯示規則：
+ *  - 只列出 JS 上學期 U1–U4；
+ *  - 正式模式只列 published=true 的關卡；
+ *  - 網址加 `?all=1`（或本機 `npm run dev`）時列出全部，方便試教前自己走一遍。
  */
-import example from '@pt/contracts/examples/js-s1-u04.json';
-import type { Level } from '@pt/contracts';
+import type { Level, LevelIndex } from '@pt/contracts';
 
-export const level: Level = example as unknown as Level;
+type IndexEntry = LevelIndex['levels'][number];
 
-export function loadLevel(id: string | null): Level {
-  if (id !== null && id !== level.id) {
-    console.warn(`找不到關卡 ${id}，改用 ${level.id}`);
-  }
-  return level;
+const rawIndex = import.meta.glob<LevelIndex>('../../../content/levels/index.json', { eager: true, import: 'default' });
+const rawLevels = import.meta.glob<Level>('../../../content/levels/js-*.json', { eager: true, import: 'default' });
+
+const levelByFile = new Map<string, Level>(
+  Object.entries(rawLevels).map(([path, lv]) => [path.split('/').pop() as string, lv]),
+);
+
+/** 工作台負責的關卡範圍（上學期 JS 的前四單元） */
+export const MAX_UNIT = 4;
+
+const indexJson: LevelIndex | undefined = Object.values(rawIndex)[0];
+
+export interface LevelEntry {
+  id: string;
+  unit: number;
+  title: string;
+  published: boolean;
 }
 
-/** 老師批次結算可選的關卡。正式內容（WP4）接上後，在這裡換成 content/levels/index.json 的載入器。 */
-export function listLevels(): Level[] {
-  return [level];
+/** 純函式：由 index 篩出清單（測試用）。 */
+export function selectEntries(index: LevelIndex | undefined, opts: { all: boolean }): LevelEntry[] {
+  return (index?.levels ?? [])
+    .filter((e: IndexEntry) => e.course === 'js' && e.semester === 1 && e.unit >= 1 && e.unit <= MAX_UNIT)
+    .filter((e) => opts.all || e.published)
+    .sort((a, b) => a.unit - b.unit)
+    .map((e) => ({ id: e.id, unit: e.unit, title: e.title, published: e.published }));
+}
+
+export function listLevelEntries(opts: { all: boolean }): LevelEntry[] {
+  return selectEntries(indexJson, opts);
+}
+
+/** 依 index 的檔名取得關卡內容；找不到回 undefined。 */
+export function getLevel(id: string): Level | undefined {
+  const entry = indexJson?.levels.find((e) => e.id === id);
+  return entry ? levelByFile.get(entry.file) : undefined;
+}
+
+/** 開發與測試用的預設關卡（U4）。 */
+export const level: Level = getLevel('js-s1-u04') as Level;
+
+/** 是否顯示全部關卡：`?all=1` 或本機開發模式。 */
+export function showAllLevels(query: URLSearchParams, isDev: boolean): boolean {
+  return query.get('all') === '1' || isDev;
+}
+
+/**
+ * 決定要開哪一關：網址 ?level= 若在清單裡就用它，否則用清單第一關；清單是空的回 null。
+ */
+export function pickLevel(entries: LevelEntry[], wanted: string | null): Level | null {
+  const entry = entries.find((e) => e.id === wanted) ?? entries[0];
+  if (!entry) return null;
+  return getLevel(entry.id) ?? null;
+}
+
+/** 老師批次結算可選的關卡（與學生選單同一份清單）。 */
+export function listLevels(opts: { all: boolean }): Level[] {
+  return listLevelEntries(opts)
+    .map((e) => getLevel(e.id))
+    .filter((l): l is Level => l !== undefined);
 }

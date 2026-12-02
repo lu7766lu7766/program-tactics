@@ -1,8 +1,8 @@
 import './styles.css';
 import { WorkbenchApp } from './app';
-import { FakeEngine } from './engine/fake-engine';
+import { createWorkbenchEngine } from './engine/workbench-engine';
 import { parseDevParams } from './hints/hint-state';
-import { listLevels, loadLevel } from './level-source';
+import { listLevelEntries, listLevels, pickLevel, showAllLevels } from './level-source';
 import { readQuery, viewFromQuery } from './route';
 import { MockStorage } from './storage/mock-storage';
 import { selectStorage } from './storage/select-storage';
@@ -35,9 +35,16 @@ async function main(): Promise<void> {
       }),
   );
 
-  // 引擎：真引擎（WP1）完成前一律用假引擎。
-  const engine = new FakeEngine({ latencyMs: 150 });
-  const teacherEngine = new FakeEngine({ latencyMs: 30 });
+  // 引擎：預設是真引擎 createEngine()（Blob Worker）；Worker 壞掉時自動改用 inline 並在頁首提示。
+  // ?engine=fake 是除錯用的假引擎。學生頁與老師批次結算共用同一個（相容模式的判斷是整頁一次）。
+  const engine = createWorkbenchEngine({ fake: query.get('engine') === 'fake' });
+
+  // 關卡：只列 U1–U4；正式模式只列 published=true，?all=1（或本機 dev）列全部
+  const all = showAllLevels(query, import.meta.env.DEV);
+  const entries = listLevelEntries({ all });
+  const lastLevelKey = 'pt.lastLevel.v1';
+  /** 目前的關卡：網址 ?level= 優先，其次是上次選的，最後是清單第一關 */
+  let currentLevelId: string | null = dev.level ?? kv.get(lastLevelKey);
 
   let who: Identity;
   try {
@@ -48,11 +55,23 @@ async function main(): Promise<void> {
 
   let student: WorkbenchApp | null = null;
 
-  const showStudent = async (): Promise<void> => {
+  const showStudent = async (levelId?: string): Promise<void> => {
+    student?.dispose();
+    student = null;
+    const level = pickLevel(entries, levelId ?? currentLevelId);
+    if (!level) {
+      setChildren(root, h('div', { class: 'boot' }, h('p', { text: '目前沒有開放的關卡。' }), h('p', { class: 'muted', text: '請等老師通知，或舉手問老師。' })));
+      return;
+    }
+    currentLevelId = level.id;
+    kv.set(lastLevelKey, level.id);
     const app = new WorkbenchApp({
       root,
-      level: loadLevel(dev.level),
+      level,
       engine,
+      engineStatus: engine,
+      levels: entries,
+      onSelectLevel: (id) => void showStudent(id),
       storage,
       kv,
       dev,
@@ -83,8 +102,8 @@ async function main(): Promise<void> {
     new TeacherPage({
       root,
       storage,
-      engine: teacherEngine,
-      levels: listLevels(),
+      engine,
+      levels: listLevels({ all }),
       kv,
       defaultClassId: who.classId === 'unknown' ? '' : who.classId,
       alias: who.alias,
