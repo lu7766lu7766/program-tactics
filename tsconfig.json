@@ -12,6 +12,9 @@
     },
     {
       "path": "gas/course-kit"
+    },
+    {
+      "path": "apps/workbench"
     }
   ]
 }

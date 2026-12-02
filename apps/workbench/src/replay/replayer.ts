@@ -1,0 +1,240 @@
+/**
+ * 重播器 UI：棋盤、時間軸（拖曳＋上一步／下一步＋播放）、變數表、紀錄面板。
+ * 程式碼行高亮由外部（app）在 onFrame 回呼裡做，這裡只負責「現在在第幾格」。
+ */
+
+import type { Trace } from '@pt/contracts';
+import { translateError } from '../errors/translate';
+import { h, setChildren } from '../ui/dom';
+import { drawBoard, fitCell } from './board-canvas';
+import { ReplayModel, describeStep, formatVarValue, type ReplayFrame } from './replay-model';
+
+export interface ReplayerHooks {
+  onFrame(frame: ReplayFrame, model: ReplayModel): void;
+  onTraceChange?(trace: Trace | null): void;
+}
+
+const OUTCOME_LABEL: Record<Trace['result']['outcome'], string> = {
+  win: '勝利',
+  lose: '失敗',
+  draw: '平手',
+  error: '程式出錯',
+  timeout: '執行太久',
+};
+
+export class Replayer {
+  readonly el: HTMLElement;
+  private model: ReplayModel | null = null;
+  private idx = 0;
+  private timer: ReturnType<typeof setInterval> | undefined;
+
+  private readonly empty: HTMLElement;
+  private readonly body: HTMLElement;
+  private readonly canvas = h('canvas', { class: 'board-canvas', attrs: { 'aria-label': '戰場棋盤' } });
+  private readonly canvasWrap = h('div', { class: 'board-wrap' }, this.canvas);
+  private readonly caption = h('div', { class: 'replay-caption' });
+  private readonly resultBanner = h('div', { class: 'replay-result' });
+  private readonly slider = h('input', { type: 'range', min: 0, max: 0, step: 1, value: '0', class: 'timeline', attrs: { 'aria-label': '時間軸' } });
+  private readonly posLabel = h('span', { class: 'replay-pos' });
+  private readonly varsBox = h('div', { class: 'vars-box' });
+  private readonly logBox = h('div', { class: 'log-box' });
+  private readonly btnPlay: HTMLButtonElement;
+  private readonly btns: HTMLButtonElement[] = [];
+
+  constructor(private readonly hooks: ReplayerHooks) {
+    const mk = (text: string, title: string, fn: () => void): HTMLButtonElement => {
+      const b = h('button', { class: 'btn btn-sm', text, title, type: 'button', on: { click: fn } });
+      this.btns.push(b);
+      return b;
+    };
+    this.btnPlay = mk('▶ 播放', '自動播放（再按一次暫停）', () => this.togglePlay());
+    const controls = h(
+      'div',
+      { class: 'replay-controls' },
+      mk('⏮', '回到開頭', () => this.goto(0)),
+      mk('◀ 上一個行動', '跳到上一個移動或攻擊', () => this.jumpAction(-1)),
+      mk('◀ 上一步', '往前一步（鍵盤 ←）', () => this.step(-1)),
+      mk('下一步 ▶', '往後一步（鍵盤 →）', () => this.step(1)),
+      mk('下一個行動 ▶', '跳到下一個移動或攻擊', () => this.jumpAction(1)),
+      mk('⏭', '跳到最後', () => this.goto(this.model ? this.model.length - 1 : 0)),
+      this.btnPlay,
+    );
+    this.slider.addEventListener('input', () => {
+      this.pause();
+      this.goto(Number(this.slider.value));
+    });
+
+    this.body = h(
+      'div',
+      { class: 'replay-body' },
+      this.resultBanner,
+      h('div', { class: 'replay-stage' }, this.canvasWrap, this.caption),
+      h('div', { class: 'replay-timeline' }, this.slider, this.posLabel),
+      controls,
+      h(
+        'div',
+        { class: 'replay-info' },
+        h('section', { class: 'info-card' }, h('h4', { text: '變數（執行這一行之前）' }), this.varsBox),
+        h('section', { class: 'info-card' }, h('h4', { text: '紀錄' }), this.logBox),
+      ),
+    );
+    this.empty = h(
+      'div',
+      { class: 'empty-state' },
+      h('p', { text: '還沒有對戰紀錄。' }),
+      h('p', { class: 'muted', text: '先在左邊寫程式、按「執行測資」換行動點，再按「開始對戰」。' }),
+    );
+    this.el = h('div', { class: 'replayer', attrs: { tabindex: '0' } }, this.empty, this.body);
+    this.el.addEventListener('keydown', (e) => {
+      if (!this.model || (e.target as HTMLElement).tagName === 'INPUT') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.step(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        this.step(-1);
+      }
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => this.render()).observe(this.canvasWrap);
+    }
+    this.setTrace(null);
+  }
+
+  get trace(): Trace | null {
+    return this.model?.trace ?? null;
+  }
+  get replayModel(): ReplayModel | null {
+    return this.model;
+  }
+  get index(): number {
+    return this.idx;
+  }
+
+  setTrace(trace: Trace | null): void {
+    this.pause();
+    this.model = trace ? new ReplayModel(trace) : null;
+    this.idx = 0;
+    this.empty.hidden = this.model !== null;
+    this.body.hidden = this.model === null;
+    this.slider.max = String(Math.max(0, (this.model?.length ?? 1) - 1));
+    if (trace) {
+      const r = trace.result;
+      this.resultBanner.className = `replay-result outcome-${r.outcome}`;
+      setChildren(
+        this.resultBanner,
+        h('strong', { text: `${OUTCOME_LABEL[r.outcome]}：` }),
+        r.reason,
+        trace.truncated ? h('span', { class: 'muted', text: '（紀錄太長，後半段省略了逐行資訊）' }) : null,
+      );
+    }
+    this.hooks.onTraceChange?.(trace);
+    this.render();
+  }
+
+  goto(i: number): void {
+    if (!this.model) return;
+    this.idx = Math.min(Math.max(i, 0), this.model.length - 1);
+    this.render();
+  }
+
+  step(d: 1 | -1): void {
+    this.pause();
+    this.goto(this.idx + d);
+  }
+
+  jumpAction(d: 1 | -1): void {
+    if (!this.model) return;
+    this.pause();
+    const t = this.model.nextAction(this.idx, d);
+    this.goto(t ?? (d === 1 ? this.model.length - 1 : 0));
+  }
+
+  togglePlay(): void {
+    if (this.timer !== undefined) return this.pause();
+    if (!this.model) return;
+    if (this.idx >= this.model.length - 1) this.goto(0);
+    this.btnPlay.textContent = '⏸ 暫停';
+    this.timer = setInterval(() => {
+      if (!this.model || this.idx >= this.model.length - 1) return this.pause();
+      this.goto(this.idx + 1);
+    }, 350);
+  }
+
+  pause(): void {
+    if (this.timer !== undefined) clearInterval(this.timer);
+    this.timer = undefined;
+    this.btnPlay.textContent = '▶ 播放';
+  }
+
+  private render(): void {
+    const model = this.model;
+    if (!model) return;
+    const frame = model.frame(this.idx);
+    const { board } = model.trace.initial;
+
+    const wrapW = this.canvasWrap.clientWidth || 420;
+    const cell = fitCell(board, wrapW - 4, 250);
+    drawBoard(this.canvas, {
+      board,
+      units: frame.units,
+      actingUnitId: frame.actingUnitId,
+      damage: frame.damage,
+      cell,
+    });
+
+    const turnText = frame.step ? `第 ${frame.turn} 回合` : '開戰前';
+    this.caption.textContent = `${turnText}・${describeStep(model.trace, frame.step)}`;
+    this.slider.value = String(this.idx);
+    this.posLabel.textContent = `${this.idx} / ${model.length - 1}`;
+    this.btns.forEach((b) => {
+      if (b !== this.btnPlay) b.disabled = false;
+    });
+
+    // 變數
+    const names = Object.keys(frame.vars);
+    if (names.length === 0) {
+      setChildren(this.varsBox, h('p', { class: 'muted', text: '這個時間點還沒有變數。' }));
+    } else {
+      setChildren(
+        this.varsBox,
+        h(
+          'table',
+          { class: 'vars-table' },
+          ...names.map((n) =>
+            h(
+              'tr',
+              { class: frame.changedVars.includes(n) ? 'var-changed' : '' },
+              h('th', { text: n }),
+              h('td', { text: formatVarValue(frame.vars[n]) }),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 紀錄
+    const logs = model.logsUpTo(this.idx);
+    if (logs.length === 0) {
+      setChildren(this.logBox, h('p', { class: 'muted', text: '還沒有紀錄。' }));
+    } else {
+      setChildren(
+        this.logBox,
+        ...logs.map((l) =>
+          l.kind === 'log'
+            ? h('div', { class: 'log-item' }, h('span', { class: 'log-meta', text: `回合 ${l.turn}・第 ${l.line} 行` }), l.text)
+            : h(
+                'div',
+                { class: 'log-item log-error' },
+                h('span', { class: 'log-meta', text: `回合 ${l.turn}` }),
+                translateError(l.raw, l.line, { code: model.trace.code }).text,
+                h('div', { class: 'log-raw', text: l.raw }),
+              ),
+        ),
+      );
+      this.logBox.scrollTop = this.logBox.scrollHeight;
+    }
+
+    this.hooks.onFrame(frame, model);
+  }
+}
