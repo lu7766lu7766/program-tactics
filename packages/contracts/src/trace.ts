@@ -1,18 +1,33 @@
 /**
- * Trace JSON：一場對戰的完整紀錄（WP1 產出、WP2 重播、WP3 儲存）。
- * 也包含測資結果的型別。
+ * Trace JSON：一場對戰的完整紀錄（WP1 產出、WP2 重播）。
+ * Trace 只存在瀏覽器記憶體與本機；儲存層只收摘要（BattleSummary），
+ * 需要重播時以 code + seed + level 重新執行即可得到相同 trace（引擎必須可重現）。
  */
 
-import type { BattleState } from './board';
+import type { BattleState, UnitState } from './board';
 import type { ActionResult } from './student-api';
 
 export const TRACE_SCHEMA_VERSION = 1;
 
-/** 可序列化的變數值；物件／陣列最多 3 層、陣列最多 20 項，超過以 "…" 截斷 */
+/** 可序列化的變數值；物件／陣列最多 3 層、陣列最多 20 項，超過以字串 "…" 截斷 */
 export type VarValue = null | boolean | number | string | VarValue[] | { [k: string]: VarValue };
 
+export interface ActionInfo {
+  type: 'moveTo' | 'attack';
+  args: VarValue[];
+}
+
+export interface ActionOutcome {
+  result: ActionResult;
+  /** attack 成功時的實際傷害 */
+  damage?: number;
+  crit?: boolean;
+  /** 行動後所有單位的狀態（棋盤不變，只存在 Trace.initial） */
+  units: UnitState[];
+}
+
 export type TraceStep =
-  /** 學生程式執行到某一行（由 AST 插樁在每個陳述式前發出，含 if/for 條件） */
+  /** 學生程式執行到某一行（AST 插樁在每個陳述式與 if/for/while 條件前發出） */
   | {
       seq: number;
       turn: number;
@@ -21,38 +36,19 @@ export type TraceStep =
       /** 該行執行前，可見範圍內的區域變數快照 */
       vars: Record<string, VarValue>;
     }
-  /** 呼叫行動 API */
-  | {
-      seq: number;
-      turn: number;
-      kind: 'action';
-      line: number;
-      unitId: string;
-      action: { type: 'moveTo' | 'attack'; args: VarValue[] };
-      result: ActionResult;
-      /** 行動後的完整戰場狀態（重播用快照） */
-      state: BattleState;
-    }
-  /** 敵方 AI 的行動（沒有行號） */
-  | {
-      seq: number;
-      turn: number;
-      kind: 'enemy';
-      unitId: string;
-      action: { type: 'moveTo' | 'attack'; args: VarValue[] };
-      result: ActionResult;
-      state: BattleState;
-    }
+  /** 學生單位呼叫行動 API */
+  | ({ seq: number; turn: number; kind: 'action'; line: number; unitId: string; action: ActionInfo } & ActionOutcome)
+  /** 敵方單位的行動；enemyAI 為 code 或 opponentCode 時附行號 */
+  | ({ seq: number; turn: number; kind: 'enemy'; line: number | null; unitId: string; action: ActionInfo } & ActionOutcome)
   | { seq: number; turn: number; kind: 'log'; line: number; text: string }
   | {
       seq: number;
       turn: number;
       kind: 'error';
       line: number | null;
-      /** 原始錯誤（英文） */
+      column: number | null;
+      /** 原始錯誤（英文）；中文轉譯一律由 WP2 負責 */
       raw: string;
-      /** 中文轉譯（WP2 的錯誤轉譯器補上；引擎可留空字串） */
-      zh: string;
     };
 
 export type Outcome = 'win' | 'lose' | 'draw' | 'error' | 'timeout';
@@ -67,6 +63,8 @@ export interface Trace {
   code: string;
   initial: BattleState;
   steps: TraceStep[];
+  /** 步數超過 SandboxLimits.maxTraceSteps 時為 true，之後只記 action／enemy／error，不記 exec */
+  truncated: boolean;
   result: {
     outcome: Outcome;
     turns: number;
@@ -79,19 +77,19 @@ export interface TestCaseResult {
   id: string;
   passed: boolean;
   actual?: VarValue;
-  /** 中文訊息，例如「期望 true，得到 false」或錯誤轉譯 */
+  /** 中文訊息，例如「期望 true，得到 false」；執行錯誤時留空，由 WP2 依 error 轉譯 */
   message: string;
+  error?: { raw: string; line: number | null; column: number | null };
 }
 
 export interface TestReport {
   levelId: string;
-  difficulty: 'normal' | 'hard';
   usedSkeleton: boolean;
   results: TestCaseResult[];
   basicPassed: number;
   basicTotal: number;
   hardPassed: number;
   hardTotal: number;
-  /** 依 LevelTask 規則換算的 AP（0–4；用骨架時最多 1） */
+  /** 依 level.ts 的 AP 換算規則算出（0–4；用骨架時 0 或 1） */
   actionPoints: number;
 }

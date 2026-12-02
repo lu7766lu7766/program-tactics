@@ -12,60 +12,55 @@
     "示範：敵人在射程內就攻擊，否則往前走"
   ],
   "starterCode": "function canAttack(me, enemy) {\n  // 敵人在射程內就回傳 true，否則回傳 false\n  return false;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "task": {
+    "functionName": "canAttack",
+    "tests": [
+      { "id": "t1", "label": "距離 1、射程 1 → true", "args": [{ "x": 0, "y": 0, "range": 1 }, { "x": 1, "y": 0, "alive": true }], "expected": true, "tier": "basic" },
+      { "id": "t2", "label": "距離 3、射程 1 → false", "args": [{ "x": 0, "y": 0, "range": 1 }, { "x": 3, "y": 0, "alive": true }], "expected": false, "tier": "basic" },
+      { "id": "t3", "label": "距離 2、射程 2 → true（剛好等於也算）", "args": [{ "x": 0, "y": 0, "range": 2 }, { "x": 1, "y": 1, "alive": true }], "expected": true, "tier": "basic" },
+      { "id": "h1", "label": "敵人已陣亡 → false", "args": [{ "x": 0, "y": 0, "range": 1 }, { "x": 1, "y": 0, "alive": false }], "expected": false, "tier": "hard" }
+    ]
+  },
   "hints": {
     "concept": "射程內的意思是：兩者距離 <= 我的射程（me.range）。",
     "pseudo": "如果 距離(me, enemy) <= me.range → 回傳 true；否則 → 回傳 false",
-    "fillIn": "function canAttack(me, enemy) {\n  if (distance(me, enemy) <= ____) {\n    return true;\n  }\n  return false;\n}"
+    "fillIn": "if (distance(me, enemy) <= ____) {\n  return true;\n}\nreturn false;"
   },
   "skeleton": {
-    "code": "function canAttack(me, enemy) {\n  if (distance(me, enemy) <= /*__*/) {\n    return true;\n  }\n  return false;\n}\n",
+    "code": "function canAttack(me, enemy) {\n  if (distance(me, enemy) <= /*__*/) {\n    return true;\n  }\n  return false;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
     "blankLine": 2,
     "actionPoints": 1
   },
-  "variants": {
+  "sampleBug": {
+    "code": "function canAttack(me, enemy) {\n  if (distance(me, enemy) < me.range) {\n    return true;\n  }\n  return false;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "seed": 42,
+    "bugLine": 2,
+    "expectedReason": "condition"
+  },
+  "battles": {
     "normal": {
-      "task": {
-        "functionName": "canAttack",
-        "tests": [
-          { "id": "t1", "label": "距離 1、射程 1 → true", "args": [{ "x": 0, "y": 0, "range": 1 }, { "x": 1, "y": 0, "alive": true }], "expected": true, "tier": "basic" },
-          { "id": "t2", "label": "距離 3、射程 1 → false", "args": [{ "x": 0, "y": 0, "range": 1 }, { "x": 3, "y": 0, "alive": true }], "expected": false, "tier": "basic" },
-          { "id": "t3", "label": "距離 2、射程 2 → true（剛好等於也算）", "args": [{ "x": 0, "y": 0, "range": 2 }, { "x": 1, "y": 1, "alive": true }], "expected": true, "tier": "basic" },
-          { "id": "h1", "label": "敵人已陣亡 → false", "args": [{ "x": 0, "y": 0, "range": 1 }, { "x": 1, "y": 0, "alive": false }], "expected": false, "tier": "hard" }
-        ]
-      },
-      "battle": {
-        "board": { "width": 7, "height": 5, "obstacles": [{ "x": 3, "y": 1 }, { "x": 3, "y": 3 }] },
-        "units": [
-          { "id": "knight", "name": "騎士", "team": "player", "hp": 12, "atk": 4, "range": 1, "move": 2, "x": 0, "y": 2, "controlledByStudent": true },
-          { "id": "slime-1", "name": "史萊姆", "team": "enemy", "hp": 10, "atk": 2, "range": 1, "move": 1, "x": 6, "y": 2 }
-        ],
-        "enemyAI": { "builtin": "chaser" },
-        "winCondition": { "type": "eliminate" },
-        "maxTurns": 12
-      }
+      "board": { "width": 7, "height": 5, "obstacles": [{ "x": 3, "y": 1 }, { "x": 3, "y": 3 }] },
+      "units": [
+        { "id": "knight-01", "name": "騎士", "team": "player", "hp": 12, "atk": 4, "range": 1, "move": 2, "x": 0, "y": 2, "controlledByStudent": true },
+        { "id": "slime-01", "name": "史萊姆", "team": "enemy", "hp": 10, "atk": 2, "range": 1, "move": 1, "x": 6, "y": 2 }
+      ],
+      "enemyAI": { "builtin": "chaser" },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": { "type": "eliminate" },
+      "maxTurns": 12
     },
     "hard": {
-      "task": {
-        "functionName": "canAttack",
-        "tests": [
-          { "id": "t1", "label": "距離 1、射程 1 → true", "args": [{ "x": 0, "y": 0, "range": 1 }, { "x": 1, "y": 0, "alive": true }], "expected": true, "tier": "basic" },
-          { "id": "t2", "label": "距離 3、射程 1 → false", "args": [{ "x": 0, "y": 0, "range": 1 }, { "x": 3, "y": 0, "alive": true }], "expected": false, "tier": "basic" },
-          { "id": "t3", "label": "距離 2、射程 2 → true", "args": [{ "x": 0, "y": 0, "range": 2 }, { "x": 1, "y": 1, "alive": true }], "expected": true, "tier": "basic" },
-          { "id": "h1", "label": "敵人已陣亡 → false", "args": [{ "x": 0, "y": 0, "range": 1 }, { "x": 1, "y": 0, "alive": false }], "expected": false, "tier": "hard" }
-        ]
-      },
-      "battle": {
-        "board": { "width": 7, "height": 5, "obstacles": [{ "x": 3, "y": 1 }, { "x": 3, "y": 3 }] },
-        "units": [
-          { "id": "knight", "name": "騎士", "team": "player", "hp": 12, "atk": 4, "range": 1, "move": 2, "x": 0, "y": 2, "controlledByStudent": true },
-          { "id": "slime-1", "name": "史萊姆", "team": "enemy", "hp": 10, "atk": 2, "range": 1, "move": 1, "x": 6, "y": 1 },
-          { "id": "archer-1", "name": "弓箭手", "team": "enemy", "hp": 6, "atk": 3, "range": 3, "move": 1, "x": 6, "y": 3 }
-        ],
-        "enemyAI": { "builtin": "kiter" },
-        "winCondition": { "type": "eliminate" },
-        "maxTurns": 15,
-        "rules": { "crit": { "chance": 0.2, "multiplier": 2 } }
-      }
+      "board": { "width": 7, "height": 5, "obstacles": [{ "x": 3, "y": 1 }, { "x": 3, "y": 3 }] },
+      "units": [
+        { "id": "knight-01", "name": "騎士", "team": "player", "hp": 12, "atk": 4, "range": 1, "move": 2, "x": 0, "y": 2, "controlledByStudent": true },
+        { "id": "archer-01", "name": "弓箭手", "team": "enemy", "hp": 6, "atk": 3, "range": 3, "move": 1, "x": 6, "y": 3 },
+        { "id": "slime-01", "name": "史萊姆", "team": "enemy", "hp": 10, "atk": 2, "range": 1, "move": 1, "x": 6, "y": 1 }
+      ],
+      "enemyAI": { "builtin": "kiter" },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": { "type": "eliminate" },
+      "maxTurns": 15,
+      "rules": { "crit": { "chance": 0.2, "multiplier": 2 } }
     }
   },
   "solution": "function canAttack(me, enemy) {\n  if (!enemy.alive) {\n    return false;\n  }\n  return distance(me, enemy) <= me.range;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n"

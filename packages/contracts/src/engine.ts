@@ -7,15 +7,22 @@ import type { Difficulty, Level } from './level';
 import type { TestReport, Trace } from './trace';
 
 export interface SandboxLimits {
-  /** 單次執行的最大陳述式步數（插樁計數），預設 200_000 */
+  /** 單次 onTurn／單題測資的最大陳述式步數（插樁計數），預設 200_000 */
   maxSteps: number;
-  /** 牆鐘時間上限（毫秒），預設 2000；超過則終止 Worker */
+  /** 整場的牆鐘時間上限（毫秒），預設 2000；超過則終止 Worker，outcome = 'timeout' */
   timeoutMs: number;
+  /** Trace 最多記錄幾步，預設 5000；超過後 truncated = true */
+  maxTraceSteps: number;
 }
+
+export const DEFAULT_LIMITS: SandboxLimits = {
+  maxSteps: 200_000,
+  timeoutMs: 2000,
+  maxTraceSteps: 5000,
+};
 
 export interface RunTestsInput {
   level: Level;
-  difficulty: Difficulty;
   code: string;
   usedSkeleton: boolean;
   limits?: Partial<SandboxLimits>;
@@ -26,16 +33,22 @@ export interface RunBattleInput {
   difficulty: Difficulty;
   code: string;
   actionPointsPerTurn: number;
-  /** 相同 seed + 相同程式 = 相同結果（可重現） */
+  /** 相同 level + code + seed + opponent = 相同結果（可重現） */
   seed: number;
   /** 幽靈對戰／PvP：用另一份學生程式取代關卡的 enemyAI */
   opponentCode?: string;
+  /** 對手每回合 AP；預設沿用關卡的 enemyActionPointsPerTurn */
+  opponentActionPointsPerTurn?: number;
   limits?: Partial<SandboxLimits>;
 }
+
+export type CheckResult =
+  | { ok: true }
+  | { ok: false; line: number | null; column: number | null; raw: string };
 
 export interface Engine {
   runTests(input: RunTestsInput): Promise<TestReport>;
   runBattle(input: RunBattleInput): Promise<Trace>;
   /** 語法檢查（不執行），給編輯器即時提示用 */
-  check(code: string): Promise<{ ok: true } | { ok: false; line: number | null; raw: string }>;
+  check(code: string): Promise<CheckResult>;
 }

@@ -1,10 +1,12 @@
 /**
  * 關卡設定檔（WP4 產出、WP1 讀取、WP2 顯示）。
- * 一個檔案 = 一個單位的一個關卡，含一般與困難兩種難度。
- * 檔名慣例：content/levels/<course>-s<semester>-u<unit>.json，例如 js-s1-u04.json
+ * 一個檔案 = 一個單位的一個關卡；測資共用，一般／困難只差戰場。
+ * 檔名慣例：content/levels/<course>-s<semester>-u<unit 兩位數>.json，例如 js-s1-u04.json
+ * 關卡索引：content/levels/index.json（型別見 LevelIndex）。
  */
 
 import type { BoardSpec, UnitSpec } from './board';
+import type { ExitTicketReason } from './storage';
 
 export const LEVEL_SCHEMA_VERSION = 1;
 
@@ -12,7 +14,7 @@ export type Course = 'js' | 'gas';
 export type Difficulty = 'normal' | 'hard';
 
 export interface TestCase {
-  id: string;                 // 關卡內唯一，例如 "t1"
+  id: string;                 // 關卡內唯一，例如 "t1"、"h1"
   /** 給學生看的中文描述，例如「敵人距離 1 時應該回傳 true」 */
   label: string;
   /** 呼叫 functionName 的參數（JSON 可序列化） */
@@ -23,31 +25,48 @@ export interface TestCase {
   tier: 'basic' | 'hard';
 }
 
+/**
+ * AP 換算（WP1 實作，WP2 顯示）：
+ *   basicAP = round(basicPassed / basicTotal * 3)，範圍 0–3（basicTotal 必須 ≥ 1）。
+ *   bonusAP = (hardTotal > 0 且 hardPassed === hardTotal) ? 1 : 0。
+ *   AP = basicAP + bonusAP，上限 4。
+ *   使用保底骨架（usedSkeleton）時：AP = basicPassed === basicTotal ? 1 : 0。
+ */
 export interface LevelTask {
   /** 學生要實作的函式名稱，例如 "canAttack" */
   functionName: string;
   tests: TestCase[];
-  /**
-   * AP 換算：基本 AP = round(basicPassed / basicTotal * 3)，最低 0、最高 3。
-   * 全部困難測資通過再 +1（上限 4）。
-   * 使用保底骨架時，AP 上限固定為 1。
-   */
 }
 
+/** 三層提示，只是「顯示給學生看的文字」，不能直接載入執行 */
 export interface Hints {
   concept: string;   // 第一層：概念提示
   pseudo: string;    // 第二層：虛擬碼
-  fillIn: string;    // 第三層：填空版程式（第 18 分鐘解鎖）
+  fillIn: string;    // 第三層：填空版片段（第 18 分鐘解鎖）
 }
 
-/** 保底骨架：第 18 分鐘解鎖，學生只需填一個關鍵行 */
+/**
+ * 保底骨架：第 18 分鐘解鎖、可「載入到編輯器」的完整程式（含 task 函式與 onTurn），
+ * 只留一個關鍵空格。填對且通過全部 basic 測資才得 1 AP。
+ */
 export interface Skeleton {
-  /** 完整骨架程式，關鍵行以 `/*__*\/` 標記空格 */
+  /** 完整骨架程式，關鍵空格以 `/*__*\/` 標記；必須包含 onTurn() */
   code: string;
   /** 空格所在行號（1-based），供前端高亮 */
   blankLine: number;
-  /** 填空正確才給的 AP（固定 1） */
   actionPoints: 1;
+}
+
+/**
+ * 出場單的「範例錯誤」：未完成關卡的學生改診斷這段程式。
+ * code 是可執行的錯誤版本，WP2 以固定 seed 跑出 trace 讓學生點行號。
+ */
+export interface SampleBug {
+  code: string;
+  seed: number;
+  /** 錯誤所在行（1-based），作為三級制批改依據 */
+  bugLine: number;
+  expectedReason: ExitTicketReason;
 }
 
 export type WinCondition =
@@ -56,23 +75,30 @@ export type WinCondition =
   | { type: 'reach'; x: number; y: number };               // 走到指定格
 
 export interface LevelRules {
-  /** 暴擊：機率 0–1、倍率；引擎以 seed 決定，可重現 */
+  /**
+   * 暴擊：對雙方所有攻擊都適用。PRNG 一律用 mulberry32(seed)，
+   * 每次 attack 成功時抽一次 r ∈ [0,1)，r < chance 即暴擊，傷害 = floor(atk * multiplier)。
+   */
   crit?: { chance: number; multiplier: number };
 }
 
+export type EnemyAI =
+  /** idle 不動；chaser 追最近 player 並攻擊；kiter 保持射程距離攻擊；guard 待在原地、進射程才攻擊 */
+  | { builtin: 'idle' | 'chaser' | 'kiter' | 'guard' }
+  /** 一段 JS，規則見 student-api.ts 的敵方程式說明 */
+  | { code: string };
+
 export interface BattleSpec {
   board: BoardSpec;
+  /** 單位 id 編號一律補零，例如 slime-01 */
   units: UnitSpec[];
-  /** 敵方 AI：內建名稱，或一段 JS（同樣在沙箱跑） */
-  enemyAI: { builtin: 'idle' | 'chaser' | 'kiter' | 'guard' } | { code: string };
+  enemyAI: EnemyAI;
+  /** 每個敵方單位每回合的 AP */
+  enemyActionPointsPerTurn: number;
   winCondition: WinCondition;
+  /** 到達 maxTurns 仍未分勝負 → draw（survive 條件則為 win） */
   maxTurns: number;
   rules?: LevelRules;
-}
-
-export interface LevelVariant {
-  task: LevelTask;
-  battle: BattleSpec;
 }
 
 export interface Level {
@@ -86,9 +112,27 @@ export interface Level {
   /** 7 分鐘示範用的重點（老師簡報大綱），條列 */
   teacherNotes: string[];
   starterCode: string;
+  task: LevelTask;
   hints: Hints;
   skeleton: Skeleton;
-  variants: Record<Difficulty, LevelVariant>;
+  sampleBug: SampleBug;
+  battles: Record<Difficulty, BattleSpec>;
   /** 標準解（老師版）；缺課學生可在下一關載入 */
   solution: string;
+}
+
+/** content/levels/index.json */
+export interface LevelIndex {
+  schemaVersion: typeof LEVEL_SCHEMA_VERSION;
+  levels: Array<{
+    id: string;
+    course: Course;
+    semester: 1 | 2;
+    unit: number;
+    title: string;
+    /** 相對於 content/levels/ 的檔名 */
+    file: string;
+    /** 試教校準後才設為 true */
+    published: boolean;
+  }>;
 }
