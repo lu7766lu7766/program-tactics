@@ -34,12 +34,33 @@ export interface UtilitiesAdapter {
   sha256Hex(input: string): string;
 }
 
+export interface HtmlOutputHandle {
+  setTitle(title: string): HtmlOutputHandle;
+  addMetaTag(name: string, content: string): HtmlOutputHandle;
+}
+
+export interface HtmlServiceAdapter {
+  createHtmlOutputFromFile(filename: string): HtmlOutputHandle;
+  createHtmlOutput(html: string): HtmlOutputHandle;
+}
+
+export interface DoGetEvent {
+  parameter?: Record<string, string | undefined>;
+}
+
+export interface DoGetAdapters {
+  html: HtmlServiceAdapter;
+  spreadsheet: SpreadsheetAdapter;
+  session: SessionAdapter;
+}
+
 export interface StorageAdapters {
   spreadsheet: SpreadsheetAdapter;
   lock: LockAdapter;
   cache: CacheAdapter;
   session: SessionAdapter;
   utilities: UtilitiesAdapter;
+  html?: HtmlServiceAdapter;
   defaultClassId?: string;
   retryAfterMs?: number;
 }

@@ -239,6 +239,18 @@ describe('whoami 匿名代號與角色判定', () => {
     const student = await api.whoami();
     expect(student.role).toBe('student');
   });
+
+  it('whoami 失敗時回傳對學生友善的繁體中文訊息', async () => {
+    const ctx = createFakeAdapters('');
+    const api = createStorageApi(ctx.adapters);
+
+    await expect(api.whoami()).rejects.toThrow(/學校 Google 帳號|無痕視窗|通知老師/);
+
+    const busyCtx = createFakeAdapters('student01@example.edu');
+    busyCtx.setLockBusy(true);
+    const busyApi = createStorageApi(busyCtx.adapters);
+    await expect(busyApi.whoami()).rejects.toThrow(/排隊|重新整理/);
+  });
 });
 
 describe('幽靈名單、批次結算與排行榜', () => {

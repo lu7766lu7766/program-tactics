@@ -11,7 +11,7 @@ import type {
   SubmitResponse,
   TestReport,
 } from '@pt/contracts';
-import type { CellValue, SheetHandle, StorageAdapters } from './adapters';
+import type { CellValue, SheetHandle, SpreadsheetAdapter, StorageAdapters } from './adapters';
 import { generateUniqueAlias } from './alias';
 import { computeExitTicketLevel, formatGradesCsv, type GradeCsvRow } from './csv';
 import {
@@ -44,13 +44,36 @@ interface CachedAlias {
   classId: string;
 }
 
-function normalizeEmail(raw: string): string {
+export const NO_EMAIL_ERROR_MESSAGE =
+  '無法辨識你的學校帳號，請確認已用學校 Google 帳號登入（若瀏覽器同時登入多個帳號，請登出個人帳號或改用無痕視窗只登入學校帳號後重新整理）。若仍無法進入，請舉手通知老師。';
+
+export const WHOAMI_BUSY_ERROR_MESSAGE =
+  '目前同時登入的同學較多，系統正在排隊建立你的代號，請等幾秒後重新整理頁面再試一次！';
+
+export function normalizeEmail(raw: string): string {
   return raw.trim().toLowerCase();
 }
 
 function cellString(cell: CellValue | undefined): string {
   if (cell === undefined || cell === null) return '';
   return String(cell);
+}
+
+/**
+ * Look up a normalized email in the teachers whitelist sheet.
+ */
+export function findTeacherEntry(
+  spreadsheet: SpreadsheetAdapter,
+  normalizedEmail: string,
+): { classId: string } | null {
+  if (!normalizedEmail) return null;
+  const rows = spreadsheet.ensureSheet(SHEET_NAMES.teachers, TEACHERS_HEADERS).getDataRows();
+  for (const row of rows) {
+    if (normalizeEmail(cellString(row[TEACHER_COL.email])) === normalizedEmail) {
+      return { classId: cellString(row[TEACHER_COL.classId]).trim() };
+    }
+  }
+  return null;
 }
 
 function cellNumber(cell: CellValue | undefined): number {
@@ -189,29 +212,17 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
     adapters.spreadsheet.ensureSheet(SHEET_NAMES.aliases, ALIASES_HEADERS);
   const getBatchResultsSheet = (): SheetHandle =>
     adapters.spreadsheet.ensureSheet(SHEET_NAMES.batchResults, BATCH_RESULTS_HEADERS);
-  const getTeachersSheet = (): SheetHandle =>
-    adapters.spreadsheet.ensureSheet(SHEET_NAMES.teachers, TEACHERS_HEADERS);
 
   const requireEmail = (): string => {
     const email = normalizeEmail(adapters.session.getActiveUserEmail());
     if (!email) {
-      throw new Error('無法取得使用者 email');
+      throw new Error(NO_EMAIL_ERROR_MESSAGE);
     }
     return email;
   };
 
-  const findTeacherEntry = (email: string): { classId: string } | null => {
-    const rows = getTeachersSheet().getDataRows();
-    for (const row of rows) {
-      if (normalizeEmail(cellString(row[TEACHER_COL.email])) === email) {
-        return { classId: cellString(row[TEACHER_COL.classId]).trim() };
-      }
-    }
-    return null;
-  };
-
   const resolveRole = (email: string): Role =>
-    findTeacherEntry(email) !== null ? 'teacher' : 'student';
+    findTeacherEntry(adapters.spreadsheet, email) !== null ? 'teacher' : 'student';
 
   const assertTeacher = (): string => {
     const email = requireEmail();
@@ -273,7 +284,7 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
       }
     }
     if (!targetClassId) {
-      const teacherEntry = findTeacherEntry(email);
+      const teacherEntry = findTeacherEntry(adapters.spreadsheet, email);
       targetClassId = teacherEntry?.classId || defaultClassId;
     }
 
@@ -317,7 +328,7 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
 
       const locked = withLock(() => ensureAliasUnderLock(email));
       if (!locked.acquired) {
-        throw new Error('系統忙碌中，請稍後再試');
+        throw new Error(WHOAMI_BUSY_ERROR_MESSAGE);
       }
       writeCacheJson(adapters, aliasCacheKey(email), locked.value, READ_CACHE_TTL_SEC);
       return { alias: locked.value.alias, classId: locked.value.classId, role };
@@ -326,7 +337,7 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
     submit(s: Submission): SubmitResponse {
       const email = normalizeEmail(adapters.session.getActiveUserEmail());
       if (!email) {
-        return { ok: false, error: '無法取得使用者 email' };
+        return { ok: false, error: NO_EMAIL_ERROR_MESSAGE };
       }
 
       const validationError = validateSubmission(s);

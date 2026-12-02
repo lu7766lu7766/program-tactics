@@ -1,4 +1,10 @@
-import type { CellValue, SheetHandle, StorageAdapters } from './adapters';
+import type {
+  CellValue,
+  HtmlOutputHandle,
+  HtmlServiceAdapter,
+  SheetHandle,
+  StorageAdapters,
+} from './adapters';
 import { MAX_CACHE_VALUE_BYTES } from './schema';
 
 function normalizeCell(value: unknown): CellValue {
@@ -74,18 +80,54 @@ function wrapGasSheet(sheet: GoogleAppsScript.Spreadsheet.Sheet): SheetHandle {
 }
 
 /**
+ * Create an HtmlServiceAdapter backed by real Google Apps Script HtmlService.
+ * Returns native HtmlOutput objects directly so GAS doGet receives a valid return value.
+ */
+export function createGasHtmlAdapter(): HtmlServiceAdapter {
+  return {
+    createHtmlOutputFromFile(filename: string): HtmlOutputHandle {
+      return HtmlService.createHtmlOutputFromFile(filename);
+    },
+    createHtmlOutput(html: string): HtmlOutputHandle {
+      return HtmlService.createHtmlOutput(html);
+    },
+  };
+}
+
+/**
  * Create StorageAdapters backed by real Google Apps Script globals.
+ * Services are resolved lazily so lightweight routes (like default doGet) avoid extra RPCs.
  */
 export function createGasAdapters(spreadsheetId?: string): StorageAdapters {
-  const spreadsheet = spreadsheetId
-    ? SpreadsheetApp.openById(spreadsheetId)
-    : SpreadsheetApp.getActiveSpreadsheet();
-  const lock = LockService.getScriptLock();
-  const cache = CacheService.getScriptCache();
+  let spreadsheetCache: GoogleAppsScript.Spreadsheet.Spreadsheet | null = null;
+  let lockCache: GoogleAppsScript.Lock.Lock | null = null;
+  let scriptCache: GoogleAppsScript.Cache.Cache | null = null;
+
+  const getSpreadsheet = (): GoogleAppsScript.Spreadsheet.Spreadsheet => {
+    if (!spreadsheetCache) {
+      spreadsheetCache = spreadsheetId
+        ? SpreadsheetApp.openById(spreadsheetId)
+        : SpreadsheetApp.getActiveSpreadsheet();
+    }
+    return spreadsheetCache;
+  };
+  const getLock = (): GoogleAppsScript.Lock.Lock => {
+    if (!lockCache) {
+      lockCache = LockService.getScriptLock();
+    }
+    return lockCache;
+  };
+  const getCache = (): GoogleAppsScript.Cache.Cache => {
+    if (!scriptCache) {
+      scriptCache = CacheService.getScriptCache();
+    }
+    return scriptCache;
+  };
 
   return {
     spreadsheet: {
       ensureSheet(name: string, headers: readonly string[]): SheetHandle {
+        const spreadsheet = getSpreadsheet();
         let sheet = spreadsheet.getSheetByName(name);
         if (!sheet) {
           sheet = spreadsheet.insertSheet(name);
@@ -99,20 +141,21 @@ export function createGasAdapters(spreadsheetId?: string): StorageAdapters {
     },
     lock: {
       tryLock(timeoutMs: number): boolean {
-        return lock.tryLock(timeoutMs);
+        return getLock().tryLock(timeoutMs);
       },
       releaseLock(): void {
-        lock.releaseLock();
+        getLock().releaseLock();
       },
     },
     cache: {
       get(key: string): string | null {
-        return cache.get(key);
+        return getCache().get(key);
       },
       put(key: string, value: string, expirationInSeconds?: number): void {
         if (utf8ByteLength(value) > MAX_CACHE_VALUE_BYTES) {
           return;
         }
+        const cache = getCache();
         if (expirationInSeconds !== undefined) {
           cache.put(key, value, expirationInSeconds);
         } else {
@@ -120,7 +163,7 @@ export function createGasAdapters(spreadsheetId?: string): StorageAdapters {
         }
       },
       remove(key: string): void {
-        cache.remove(key);
+        getCache().remove(key);
       },
     },
     session: {
@@ -128,6 +171,7 @@ export function createGasAdapters(spreadsheetId?: string): StorageAdapters {
         return Session.getActiveUser().getEmail();
       },
     },
+    html: createGasHtmlAdapter(),
     utilities: {
       nowIso(): string {
         return new Date().toISOString();

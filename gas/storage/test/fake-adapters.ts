@@ -1,6 +1,8 @@
 import type {
   CacheAdapter,
   CellValue,
+  HtmlOutputHandle,
+  HtmlServiceAdapter,
   LockAdapter,
   SessionAdapter,
   SheetHandle,
@@ -8,6 +10,49 @@ import type {
   StorageAdapters,
   UtilitiesAdapter,
 } from '../src';
+
+export interface FakeHtmlOutputRecord {
+  kind: 'file' | 'html';
+  source: string;
+  title?: string;
+  metaTags: Array<{ name: string; content: string }>;
+}
+
+export interface FakeHtmlService extends HtmlServiceAdapter {
+  outputs: FakeHtmlOutputRecord[];
+}
+
+export function createFakeHtmlService(): FakeHtmlService {
+  const outputs: FakeHtmlOutputRecord[] = [];
+
+  const makeHandle = (record: FakeHtmlOutputRecord): HtmlOutputHandle => {
+    const handle: HtmlOutputHandle = {
+      setTitle(title: string): HtmlOutputHandle {
+        record.title = title;
+        return handle;
+      },
+      addMetaTag(name: string, content: string): HtmlOutputHandle {
+        record.metaTags.push({ name, content });
+        return handle;
+      },
+    };
+    return handle;
+  };
+
+  return {
+    outputs,
+    createHtmlOutputFromFile(filename: string): HtmlOutputHandle {
+      const record: FakeHtmlOutputRecord = { kind: 'file', source: filename, metaTags: [] };
+      outputs.push(record);
+      return makeHandle(record);
+    },
+    createHtmlOutput(html: string): HtmlOutputHandle {
+      const record: FakeHtmlOutputRecord = { kind: 'html', source: html, metaTags: [] };
+      outputs.push(record);
+      return makeHandle(record);
+    },
+  };
+}
 
 export interface FakeSheetData {
   headers: string[];

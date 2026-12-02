@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <title>併發壓測工具 — 戰棋程式課</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --border: #cbd5e1;
+        --text: #0f172a;
+        --muted: #475569;
+        --primary: #2563eb;
+        --primary-hover: #1d4ed8;
+        --ok-bg: #dcfce7;
+        --ok-fg: #166534;
+        --warn-bg: #fef3c7;
+        --warn-fg: #92400e;
+        --err-bg: #fee2e2;
+        --err-fg: #991b1b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+        max-width: 960px;
+        margin: 24px auto;
+        padding: 0 16px 40px;
+        line-height: 1.6;
+        color: var(--text);
+        background: var(--bg);
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 22px;
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: 16px;
+      }
+      .sub {
+        margin: 0 0 12px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .banner {
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        background: #e2e8f0;
+      }
+      .banner.ok {
+        background: var(--ok-bg);
+        color: var(--ok-fg);
+      }
+      .banner.warn {
+        background: var(--warn-bg);
+        color: var(--warn-fg);
+      }
+      .banner.err {
+        background: var(--err-bg);
+        color: var(--err-fg);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      input,
+      select {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 14px;
+        background: #ffffff;
+        color: var(--text);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      button {
+        padding: 9px 16px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        background: var(--primary);
+        color: #ffffff;
+      }
+      button:hover:not(:disabled) {
+        background: var(--primary-hover);
+      }
+      button.secondary {
+        background: #ffffff;
+        color: var(--text);
+        border-color: var(--border);
+      }
+      button.secondary:hover:not(:disabled) {
+        background: #f1f5f9;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+      }
+      .stat {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        background: #f8fafc;
+      }
+      .stat .label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .stat .value {
+        font-size: 24px;
+        font-weight: 700;
+        margin-top: 2px;
+      }
+      .stat.ok .value {
+        color: var(--ok-fg);
+      }
+      .stat.err .value {
+        color: var(--err-fg);
+      }
+      .dist-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 6px 0;
+        font-size: 13px;
+      }
+      .dist-label {
+        width: 84px;
+        flex-shrink: 0;
+      }
+      .dist-bar-wrap {
+        flex: 1;
+        height: 14px;
+        background: #e2e8f0;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .dist-bar {
+        height: 100%;
+        background: var(--primary);
+        width: 0%;
+        transition: width 0.2s ease;
+      }
+      .dist-count {
+        width: 72px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid #e2e8f0;
+        vertical-align: top;
+      }
+      th {
+        background: #f1f5f9;
+        font-weight: 600;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .pill {
+        display: inline-block;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 11px;
+        background: #e2e8f0;
+      }
+      .pill.ok {
+        background: var(--ok-bg);
+        color: var(--ok-fg);
+      }
+      .pill.dup {
+        background: var(--warn-bg);
+        color: var(--warn-fg);
+      }
+      .pill.err {
+        background: var(--err-bg);
+        color: var(--err-fg);
+      }
+      .table-wrap {
+        max-height: 360px;
+        overflow: auto;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>WP3 儲存層併發壓測工具</h1>
+      <p class="sub">
+        模擬全班同時送出作業：同時發出 N 筆帶有 <code>submissionId</code> 冪等鍵的
+        <code>submit</code>，遇伺服器忙碌或暫時失敗時以
+        <code>retryAfterMs × 2^(retry-1) × (1 + 0~0.5 抖動)</code> 指數退避重試（預設最多 6 次）。
+      </p>
+      <div id="identityBanner" class="banner">正在確認老師身分（whoami）…</div>
+    </div>
+
+    <div class="card">
+      <h2>壓測參數</h2>
+      <div class="grid">
+        <div>
+          <label for="inputCount">同時送出筆數（N）</label>
+          <input id="inputCount" type="number" min="1" max="120" value="40" />
+        </div>
+        <div>
+          <label for="inputMaxRetries">最多重試次數</label>
+          <input id="inputMaxRetries" type="number" min="0" max="10" value="6" />
+        </div>
+        <div>
+          <label for="inputDefaultRetryMs">失敗預設退避基準 (ms)</label>
+          <input id="inputDefaultRetryMs" type="number" min="200" max="10000" value="1500" />
+        </div>
+        <div>
+          <label for="inputClassId">測試班級 classId</label>
+          <input id="inputClassId" type="text" value="loadtest" />
+        </div>
+        <div>
+          <label for="inputLevelId">關卡 levelId</label>
+          <input id="inputLevelId" type="text" value="js-s1-u01" />
+        </div>
+        <div>
+          <label for="inputKind">提交類型 kind</label>
+          <select id="inputKind">
+            <option value="tests" selected>tests（測資報告）</option>
+            <option value="ai">ai（對戰 AI）</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btnStart" type="button">開始併發壓測（送出 40 筆）</button>
+        <button id="btnReplayDup" type="button" class="secondary" disabled>
+          重送已成功項目（驗證 duplicate 去重）
+        </button>
+        <button id="btnClearStorage" type="button" class="secondary">清除本機暫存佇列</button>
+        <span id="progressText" class="sub" style="margin: 0"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>壓測統計結果</h2>
+      <div class="stats">
+        <div class="stat ok">
+          <div class="label">成功數（含首次＋去重）</div>
+          <div id="statSuccess" class="value">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">duplicate 數</div>
+          <div id="statDuplicate" class="value">0</div>
+        </div>
+        <div class="stat err">
+          <div class="label">最終遺失數</div>
+          <div id="statLost" class="value">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">最慢完成時間</div>
+          <div id="statMaxMs" class="value">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">平均完成時間</div>
+          <div id="statAvgMs" class="value">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">進行中 / 等待重試</div>
+          <div id="statPending" class="value">0</div>
+        </div>
+      </div>
+
+      <h2 style="margin-top: 18px">重試次數分布</h2>
+      <div id="retryDistContainer"></div>
+    </div>
+
+    <div class="card">
+      <h2>逐筆執行明細</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>submissionId</th>
+              <th>狀態</th>
+              <th>重試次數</th>
+              <th>耗時 (ms)</th>
+              <th>最近回應 / 訊息</th>
+            </tr>
+          </thead>
+          <tbody id="detailBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var STORAGE_KEY = 'pt.loadtest.pending.v1';
+        var MAX_DELAY_MS = 60000;
+        var LEVEL_ID_RE = /^(js|gas)-s[12]-u\d{2}$/;
+
+        var identityBanner = document.getElementById('identityBanner');
+        var inputCount = document.getElementById('inputCount');
+        var inputMaxRetries = document.getElementById('inputMaxRetries');
+        var inputDefaultRetryMs = document.getElementById('inputDefaultRetryMs');
+        var inputClassId = document.getElementById('inputClassId');
+        var inputLevelId = document.getElementById('inputLevelId');
+        var inputKind = document.getElementById('inputKind');
+        var btnStart = document.getElementById('btnStart');
+        var btnReplayDup = document.getElementById('btnReplayDup');
+        var btnClearStorage = document.getElementById('btnClearStorage');
+        var progressText = document.getElementById('progressText');
+
+        var statSuccess = document.getElementById('statSuccess');
+        var statDuplicate = document.getElementById('statDuplicate');
+        var statLost = document.getElementById('statLost');
+        var statMaxMs = document.getElementById('statMaxMs');
+        var statAvgMs = document.getElementById('statAvgMs');
+        var statPending = document.getElementById('statPending');
+        var retryDistContainer = document.getElementById('retryDistContainer');
+        var detailBody = document.getElementById('detailBody');
+
+        var activeTimers = [];
+        var currentRun = null;
+
+        function hasGasRuntime() {
+          return typeof google !== 'undefined' && google.script && google.script.run;
+        }
+
+        function setBanner(kind, text) {
+          identityBanner.className = 'banner' + (kind ? ' ' + kind : '');
+          identityBanner.textContent = text;
+        }
+
+        function uuidV4() {
+          if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+            return crypto.randomUUID();
+          }
+          return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            var r = (Math.random() * 16) | 0;
+            var v = c === 'x' ? r : (r & 0x3) | 0x8;
+            return v.toString(16);
+          });
+        }
+
+        function computeBackoffMs(retryAfterMs, retryNumber) {
+          var base = Math.min(
+            Math.max(retryAfterMs, 1) * Math.pow(2, Math.max(retryNumber - 1, 0)),
+            MAX_DELAY_MS
+          );
+          var jitter = Math.random() * 0.5;
+          return Math.round(base * (1 + jitter));
+        }
+
+        function savePendingToLocalStorage(items) {
+          try {
+            var pending = items
+              .filter(function (it) {
+                return it.state === 'running' || it.state === 'retrying';
+              })
+              .map(function (it) {
+                return {
+                  submission: it.submission,
+                  retries: it.retries,
+                };
+              });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(pending));
+          } catch (_err) {
+            // HtmlService iframe or private browsing may restrict localStorage.
+          }
+        }
+
+        function clearLocalStorage() {
+          try {
+            localStorage.removeItem(STORAGE_KEY);
+          } catch (_err) {}
+        }
+
+        function computePseudoSha256(text) {
+          if (
+            typeof crypto !== 'undefined' &&
+            crypto.subtle &&
+            typeof TextEncoder !== 'undefined'
+          ) {
+            return crypto.subtle
+              .digest('SHA-256', new TextEncoder().encode(text))
+              .then(function (buf) {
+                var bytes = new Uint8Array(buf);
+                var hex = '';
+                for (var i = 0; i < bytes.length; i++) {
+                  hex += bytes[i].toString(16).padStart(2, '0');
+                }
+                return hex;
+              })
+              .catch(function () {
+                return fallbackHex64(text);
+              });
+          }
+          return Promise.resolve(fallbackHex64(text));
+        }
+
+        function fallbackHex64(input) {
+          var h1 = 0x811c9dc5;
+          var h2 = 0x12345678;
+          for (var i = 0; i < input.length; i++) {
+            var ch = input.charCodeAt(i);
+            h1 = Math.imul(h1 ^ ch, 16777619);
+            h2 = Math.imul(h2 ^ ch, 2654435761);
+          }
+          var part = (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+          return (part + part + part + part).slice(0, 64);
+        }
+
+        function createSubmission(idx, classId, levelId, kind, code, codeHash) {
+          var base = {
+            submissionId: uuidV4(),
+            classId: classId,
+            levelId: levelId,
+            difficulty: 'normal',
+            code: code,
+            codeHash: codeHash,
+            clientCreatedAt: new Date().toISOString(),
+            clientVersion: 'loadtest-1.0.0',
+            pasteEvents: 0,
+          };
+          if (kind === 'ai') {
+            base.kind = 'ai';
+            return base;
+          }
+          base.kind = 'tests';
+          base.report = {
+            levelId: levelId,
+            usedSkeleton: false,
+            results: [],
+            basicPassed: 1,
+            basicTotal: 1,
+            hardPassed: 0,
+            hardTotal: 0,
+            actionPoints: idx % 5,
+          };
+          return base;
+        }
+
+        function renderAll() {
+          if (!currentRun) return;
+          var items = currentRun.items;
+          var maxRetries = currentRun.maxRetries;
+
+          var successCount = 0;
+          var duplicateCount = 0;
+          var lostCount = 0;
+          var pendingCount = 0;
+          var finishedElapsed = [];
+          var dist = {};
+          for (var r = 0; r <= maxRetries; r++) {
+            dist[r] = 0;
+          }
+
+          for (var i = 0; i < items.length; i++) {
+            var it = items[i];
+            if (it.state === 'ok') {
+              successCount += 1;
+              if (it.duplicate) duplicateCount += 1;
+              finishedElapsed.push(it.elapsedMs);
+              dist[it.retries] = (dist[it.retries] || 0) + 1;
+            } else if (it.state === 'lost') {
+              lostCount += 1;
+              finishedElapsed.push(it.elapsedMs);
+              dist[it.retries] = (dist[it.retries] || 0) + 1;
+            } else {
+              pendingCount += 1;
+            }
+          }
+
+          statSuccess.textContent = String(successCount);
+          statDuplicate.textContent = String(duplicateCount);
+          statLost.textContent = String(lostCount);
+          statPending.textContent = String(pendingCount);
+
+          if (finishedElapsed.length > 0) {
+            var maxMs = Math.max.apply(null, finishedElapsed);
+            var sumMs = finishedElapsed.reduce(function (a, b) {
+              return a + b;
+            }, 0);
+            statMaxMs.textContent = maxMs + ' ms (' + (maxMs / 1000).toFixed(2) + 's)';
+            statAvgMs.textContent = Math.round(sumMs / finishedElapsed.length) + ' ms';
+          } else {
+            statMaxMs.textContent = '—';
+            statAvgMs.textContent = '—';
+          }
+
+          var doneTotal = successCount + lostCount;
+          progressText.textContent =
+            '進度：' + doneTotal + ' / ' + items.length + (pendingCount === 0 ? '（已完成）' : '（執行中…）');
+
+          // Render retry distribution bars safely
+          while (retryDistContainer.firstChild) {
+            retryDistContainer.removeChild(retryDistContainer.firstChild);
+          }
+          var total = Math.max(items.length, 1);
+          for (var k = 0; k <= maxRetries; k++) {
+            var count = dist[k] || 0;
+            var row = document.createElement('div');
+            row.className = 'dist-row';
+
+            var lbl = document.createElement('div');
+            lbl.className = 'dist-label';
+            lbl.textContent = k + ' 次重試';
+
+            var wrap = document.createElement('div');
+            wrap.className = 'dist-bar-wrap';
+
+            var bar = document.createElement('div');
+            bar.className = 'dist-bar';
+            bar.style.width = Math.round((count / total) * 100) + '%';
+            wrap.appendChild(bar);
+
+            var cnt = document.createElement('div');
+            cnt.className = 'dist-count';
+            cnt.textContent = count + ' 筆';
+
+            row.appendChild(lbl);
+            row.appendChild(wrap);
+            row.appendChild(cnt);
+            retryDistContainer.appendChild(row);
+          }
+
+          // Render table rows
+          while (detailBody.firstChild) {
+            detailBody.removeChild(detailBody.firstChild);
+          }
+          for (var j = 0; j < items.length; j++) {
+            var item = items[j];
+            var tr = document.createElement('tr');
+
+            var tdIdx = document.createElement('td');
+            tdIdx.textContent = String(item.index + 1);
+
+            var tdId = document.createElement('td');
+            tdId.className = 'mono';
+            tdId.textContent = item.submission.submissionId.slice(0, 12) + '…';
+            tdId.title = item.submission.submissionId;
+
+            var tdState = document.createElement('td');
+            var pill = document.createElement('span');
+            if (item.state === 'ok') {
+              pill.className = item.duplicate ? 'pill dup' : 'pill ok';
+              pill.textContent = item.duplicate ? 'duplicate' : '成功';
+            } else if (item.state === 'lost') {
+              pill.className = 'pill err';
+              pill.textContent = '遺失';
+            } else if (item.state === 'retrying') {
+              pill.className = 'pill';
+              pill.textContent = '退避重試中';
+            } else {
+              pill.className = 'pill';
+              pill.textContent = '傳送中';
+            }
+            tdState.appendChild(pill);
+
+            var tdRetries = document.createElement('td');
+            tdRetries.textContent = String(item.retries);
+
+            var tdElapsed = document.createElement('td');
+            tdElapsed.textContent = item.elapsedMs > 0 ? String(item.elapsedMs) : '—';
+
+            var tdMsg = document.createElement('td');
+            tdMsg.textContent = item.message || '';
+
+            tr.appendChild(tdIdx);
+            tr.appendChild(tdId);
+            tr.appendChild(tdState);
+            tr.appendChild(tdRetries);
+            tr.appendChild(tdElapsed);
+            tr.appendChild(tdMsg);
+            detailBody.appendChild(tr);
+          }
+
+          if (pendingCount === 0) {
+            btnStart.disabled = false;
+            btnReplayDup.disabled = successCount === 0;
+          }
+        }
+
+        function sendAttempt(item, run) {
+          if (run.cancelled) return;
+          item.state = 'running';
+          savePendingToLocalStorage(run.items);
+          renderAll();
+
+          google.script.run
+            .withSuccessHandler(function (res) {
+              if (run.cancelled) return;
+              if (res && res.ok) {
+                item.state = 'ok';
+                item.duplicate = Boolean(res.duplicate);
+                item.elapsedMs = Date.now() - item.startedAt;
+                item.message = item.duplicate ? 'ok:true, duplicate:true（已去重）' : 'ok:true（寫入成功）';
+                savePendingToLocalStorage(run.items);
+                renderAll();
+                return;
+              }
+
+              var retryAfter = res && typeof res.retryAfterMs === 'number' ? res.retryAfterMs : 0;
+              var errText = res && res.error ? res.error : '伺服器忙碌';
+              if (retryAfter > 0 && item.retries < run.maxRetries) {
+                scheduleRetry(item, run, retryAfter, errText);
+              } else {
+                item.state = 'lost';
+                item.elapsedMs = Date.now() - item.startedAt;
+                item.message =
+                  retryAfter > 0
+                    ? '已達重試上限（' + run.maxRetries + ' 次）：' + errText
+                    : '伺服器拒絕：' + errText;
+                savePendingToLocalStorage(run.items);
+                renderAll();
+              }
+            })
+            .withFailureHandler(function (err) {
+              if (run.cancelled) return;
+              var msg = err && err.message ? err.message : String(err);
+              if (item.retries < run.maxRetries) {
+                scheduleRetry(item, run, run.defaultRetryMs, 'RPC 失敗：' + msg);
+              } else {
+                item.state = 'lost';
+                item.elapsedMs = Date.now() - item.startedAt;
+                item.message = '已達重試上限（' + run.maxRetries + ' 次）：' + msg;
+                savePendingToLocalStorage(run.items);
+                renderAll();
+              }
+            })
+            .submit(item.submission);
+        }
+
+        function scheduleRetry(item, run, baseMs, reason) {
+          item.retries += 1;
+          var delayMs = computeBackoffMs(baseMs, item.retries);
+          item.state = 'retrying';
+          item.message = reason + '，將於 ' + delayMs + 'ms 後進行第 ' + item.retries + ' 次重試';
+          savePendingToLocalStorage(run.items);
+          renderAll();
+
+          var timerId = setTimeout(function () {
+            sendAttempt(item, run);
+          }, delayMs);
+          activeTimers.push(timerId);
+        }
+
+        function cancelActiveRun() {
+          if (currentRun) {
+            currentRun.cancelled = true;
+          }
+          while (activeTimers.length > 0) {
+            clearTimeout(activeTimers.pop());
+          }
+        }
+
+        function startRun(customSubmissions) {
+          if (!hasGasRuntime()) {
+            setBanner('err', '錯誤：找不到 google.script.run，請透過 GAS Web App（?mode=loadtest）開啟本頁面。');
+            return;
+          }
+
+          var count = Math.min(Math.max(parseInt(inputCount.value, 10) || 40, 1), 120);
+          var maxRetries = Math.min(Math.max(parseInt(inputMaxRetries.value, 10) || 0, 0), 10);
+          var defaultRetryMs = Math.min(Math.max(parseInt(inputDefaultRetryMs.value, 10) || 1500, 200), 10000);
+          var classId = (inputClassId.value || '').trim();
+          var levelId = (inputLevelId.value || '').trim();
+          var kind = inputKind.value === 'ai' ? 'ai' : 'tests';
+
+          if (!classId) {
+            alert('請填入測試班級 classId');
+            return;
+          }
+          if (!LEVEL_ID_RE.test(levelId)) {
+            alert('levelId 格式須符合 (js|gas)-s[12]-u兩位數字，例如 js-s1-u01');
+            return;
+          }
+
+          cancelActiveRun();
+          btnStart.disabled = true;
+          btnReplayDup.disabled = true;
+
+          var prepare = customSubmissions
+            ? Promise.resolve(customSubmissions)
+            : Promise.all(
+                Array.from({ length: count }, function (_v, i) {
+                  var code = '// loadtest #' + (i + 1) + '\nfunction onTurn(api) { return; }';
+                  return computePseudoSha256(code).then(function (hash) {
+                    return createSubmission(i, classId, levelId, kind, code, hash);
+                  });
+                })
+              );
+
+          prepare.then(function (submissions) {
+            var now = Date.now();
+            var run = {
+              cancelled: false,
+              maxRetries: maxRetries,
+              defaultRetryMs: defaultRetryMs,
+              items: submissions.map(function (sub, i) {
+                return {
+                  index: i,
+                  submission: sub,
+                  state: 'running',
+                  retries: 0,
+                  duplicate: false,
+                  startedAt: now,
+                  elapsedMs: 0,
+                  message: '已送出',
+                };
+              }),
+            };
+            currentRun = run;
+            savePendingToLocalStorage(run.items);
+            renderAll();
+
+            for (var i = 0; i < run.items.length; i++) {
+              sendAttempt(run.items[i], run);
+            }
+          });
+        }
+
+        inputCount.addEventListener('input', function () {
+          var n = parseInt(inputCount.value, 10) || 40;
+          btnStart.textContent = '開始併發壓測（送出 ' + n + ' 筆）';
+        });
+
+        btnStart.addEventListener('click', function () {
+          startRun(null);
+        });
+
+        btnReplayDup.addEventListener('click', function () {
+          if (!currentRun) return;
+          var succeededSubs = currentRun.items
+            .filter(function (it) {
+              return it.state === 'ok';
+            })
+            .map(function (it) {
+              return it.submission;
+            });
+          if (succeededSubs.length === 0) return;
+          startRun(succeededSubs);
+        });
+
+        btnClearStorage.addEventListener('click', function () {
+          clearLocalStorage();
+          progressText.textContent = '已清除 localStorage 暫存佇列。';
+        });
+
+        // Initial teacher check
+        if (!hasGasRuntime()) {
+          setBanner('warn', '本機預覽模式：未偵測到 google.script.run，請部署至 GAS 後開啟 ?mode=loadtest 實測。');
+        } else {
+          google.script.run
+            .withSuccessHandler(function (me) {
+              if (me && me.role === 'teacher') {
+                setBanner(
+                  'ok',
+                  '老師身分確認成功：' + me.alias + '（預設班級：' + me.classId + '，角色：teacher）'
+                );
+              } else {
+                setBanner('err', '警告：目前身分不是老師（role=' + (me && me.role) + '），請改用老師帳號登入。');
+              }
+            })
+            .withFailureHandler(function (err) {
+              setBanner('err', 'whoami 檢查失敗：' + (err && err.message ? err.message : String(err)));
+            })
+            .whoami();
+        }
+      })();
+    </script>
+  </body>
+</html>
