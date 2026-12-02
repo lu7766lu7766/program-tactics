@@ -95,8 +95,8 @@ describe('AST 插樁：exec 步驟', () => {
     const big = ex?.vars.big as unknown[];
     expect(big).toHaveLength(21);
     expect(big[19]).toBe(19);
-    expect(big[20]).toBe('…');
-    expect(ex?.vars.deep).toEqual({ a: { b: { c: '…' } } });
+    expect(big[20]).toEqual({ $special: 'truncated' });
+    expect(ex?.vars.deep).toEqual({ a: { b: { c: { $special: 'truncated' } } } });
   });
 
   it('單位視圖（getSelf）在快照中是完整物件', () => {

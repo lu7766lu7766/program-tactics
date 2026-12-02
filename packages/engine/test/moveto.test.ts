@@ -71,7 +71,7 @@ describe('moveTo 邊界情況', () => {
     for (const a of acts) expect(a.result).toMatchObject({ ok: false, reason: 'INVALID_ARGUMENT', apSpent: 0 });
     expect(acts[0]?.action.args).toEqual([1.5, 2]);
     expect(acts[1]?.action.args).toEqual(['1', 2]);
-    expect(acts[2]?.action.args).toEqual(['NaN', 2]);
+    expect(acts[2]?.action.args).toEqual([{ $special: 'NaN' }, 2]);
   });
 
   it('路徑先走 x 軸再走 y 軸，不換軸：x 軸路徑被擋就是被擋（即使先走 y 軸能通）', () => {
