@@ -26,12 +26,13 @@ export type VarValue = null | boolean | number | string | SpecialValue | VarValu
  * 引擎錯誤原文（raw）的固定前綴，WP2 的中文轉譯以此判斷：
  * - 超過 maxSteps：raw 以 "StepLimitError:" 開頭
  * - 超過 timeoutMs（Worker 被終止）：raw 以 "TimeoutError:" 開頭
- * - 敵方程式（enemyAI.code／opponentCode）出錯：raw 以 "[enemy <unitId>] " 開頭，之後接原始錯誤
+ * - 敵方程式（enemyAI.code／opponentCode）出錯：raw 以 "[enemy" 開頭——
+ *   編譯錯為 "[enemy] <原始錯誤>"，執行錯為 "[enemy <unitId>] <原始錯誤>"
  */
 export const ENGINE_ERROR_PREFIX = {
   stepLimit: 'StepLimitError:',
   timeout: 'TimeoutError:',
-  enemy: '[enemy ',
+  enemy: '[enemy',
 } as const;
 
 export interface ActionInfo {
