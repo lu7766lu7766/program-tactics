@@ -1,34 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Level, Point, TestCase } from '@pt/contracts';
+import { BLANK_ANSWERS, NAIVE_ANSWERS } from './fixtures';
 import { BLANK, levelFiles } from './load';
 
 /**
- * 行為驗證：不借助 WP1 引擎，直接用 Node 的 new Function 執行 task 函式。
+ * 行為驗證（獨立對照組）：不借助 WP1 引擎，直接用 Node 的 new Function 執行 task 函式。
+ * 與 engine.test.ts（用正式引擎）互相印證；兩邊結論不一致就代表引擎或內容有問題。
  * task 模式只注入純函式 distance、log（見 student-api.ts TASK_MODE_GLOBALS），
  * distance 為曼哈頓距離。
  */
-
-/** 骨架空格的「正解填空字串」不在 Level 型別裡，放在這張對照表（換關卡要補一列）。 */
-const BLANK_ANSWERS: Record<string, string> = {
-  'js-s1-u01': '4',
-  'js-s1-u02': 'unit.potion',
-  'js-s1-u03': 'hp / atk',
-  'js-s1-u04': 'me.range',
-};
-
-/**
- * 「天真解」：通過全部 basic、但故意漏掉挑戰題考的重點。
- * 用來證明 hard 測資真的有鑑別力（單位 1 的挑戰題只是送分的型別檢查，所以沒有天真解）。
- */
-const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHard: string[] } | null> = {
-  'js-s1-u01': null,
-  'js-s1-u02': { replace: ['hp = hp + unit.potion;', 'hp = hp + 3;'], failsHard: ['h1', 'h2'] },
-  'js-s1-u03': { replace: ['Math.ceil(hp / atk)', 'hp / atk'], failsHard: ['h1', 'h2', 'h3'] },
-  'js-s1-u04': {
-    replace: ['  if (!enemy.alive) {\n    return false;\n  }\n', ''],
-    failsHard: ['h1'],
-  },
-};
 
 function manhattan(a: Point, b: Point): number {
   if (!a || !b) return Infinity;
@@ -114,9 +94,10 @@ describe('行為驗證：直接執行各關程式', () => {
       expect(level.solution.split('\n')).not.toContain(bugLine);
     });
 
-    it('起始碼（學生還沒動手）不會直接通過所有 basic', () => {
+    it('起始碼（學生還沒動手）一題 basic 都不會通過（契約 v1.3 內容規則）', () => {
       const rs = runTests(level.starterCode, level);
-      expect(failedOf(level, rs, 'basic').length).toBeGreaterThanOrEqual(1);
+      const basicTotal = level.task.tests.filter((t) => t.tier === 'basic').length;
+      expect(failedOf(level, rs, 'basic').length, JSON.stringify(rs)).toBe(basicTotal);
     });
 
     it('起始碼不含骨架空格標記', () => {
