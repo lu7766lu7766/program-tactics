@@ -4,6 +4,7 @@
  */
 import {
   DEFAULT_LIMITS,
+  ENGINE_ERROR_PREFIX,
   TRACE_SCHEMA_VERSION,
   STUDENT_ENTRY_POINT,
   type ActionFailReason,
@@ -102,6 +103,22 @@ class BattleSim implements AiHost {
 
   run(): Trace {
     this.runInner();
+    return this.buildTrace();
+  }
+
+  /**
+   * 牆鐘超時（Worker 被終止）時的 Trace：只有初始狀態與一個 TimeoutError 步驟。
+   * 學生程式的執行過程已隨 Worker 一起丟棄，所以沒有 exec／action 步驟。
+   */
+  timeoutTrace(timeoutMs: number): Trace {
+    this.steps = [];
+    this.truncated = false;
+    this.pushError(`${ENGINE_ERROR_PREFIX.timeout} Execution exceeded ${timeoutMs} ms; possible infinite loop`, null, null);
+    this.over = {
+      outcome: 'timeout',
+      reason: `程式執行超過 ${timeoutMs / 1000} 秒仍未結束（可能有無窮迴圈），已強制停止`,
+      turns: 0,
+    };
     return this.buildTrace();
   }
 
@@ -561,4 +578,9 @@ function targetId(t: unknown): string | undefined {
 
 export function runBattleSync(input: RunBattleInput): Trace {
   return new BattleSim(input).run();
+}
+
+/** 超時（Worker 被 terminate）時由主執行緒呼叫：不執行任何學生程式，只組出 outcome='timeout' 的 Trace。 */
+export function buildTimeoutTrace(input: RunBattleInput, timeoutMs: number): Trace {
+  return new BattleSim(input).timeoutTrace(timeoutMs);
 }

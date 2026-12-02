@@ -84,10 +84,10 @@ describe('runTests：task 模式', () => {
     expect(arg.list).toEqual([1]); // 原始測資沒被改到
   });
 
-  it('不符時的中文訊息與 actual（特殊值轉字串）', () => {
+  it('不符時的中文訊息與 actual（特殊值用 $special 標記）', () => {
     const level = lvl('f', [tc('a', [], true), tc('b', [], 'x'), tc('c', [], 1)]);
     const r = runTestsSync({ level, code: 'function f() { return undefined; }', usedSkeleton: false });
-    expect(r.results[0]).toMatchObject({ passed: false, message: '期望 true，得到 undefined', actual: 'undefined' });
+    expect(r.results[0]).toMatchObject({ passed: false, message: '期望 true，得到 undefined', actual: { $special: 'undefined' } });
     expect(r.results[1]?.message).toBe('期望 "x"，得到 undefined');
   });
 

@@ -4,11 +4,13 @@
  */
 import {
   DEFAULT_LIMITS,
+  ENGINE_ERROR_PREFIX,
+  type Level,
   type RunTestsInput,
   type TestCaseResult,
   type TestReport,
 } from '@pt/contracts';
-import { compileProgram } from './compile';
+import { compileProgram, type CompiledProgram } from './compile';
 import { describeError, type RawError } from './errors';
 import { ProgramRuntime, TASK_API_NAMES, distanceBetween, makeSeededMath } from './sandbox';
 import { deepEqual, formatValue, toVarValue } from './serialize';
@@ -31,7 +33,7 @@ export function computeActionPoints(r: {
   return Math.min(4, basicAP + bonusAP);
 }
 
-export function runTestsSync(input: RunTestsInput): TestReport {
+export function runTestsSync(input: RunTestsInput, onResult?: (index: number, result: TestCaseResult) => void): TestReport {
   const { level, code, usedSkeleton } = input;
   const limits = { ...DEFAULT_LIMITS, ...input.limits };
   const tests = level.task.tests;
@@ -44,35 +46,52 @@ export function runTestsSync(input: RunTestsInput): TestReport {
   if (!compiled.ok) {
     results = tests.map((t) => errorResult(t.id, compiled.error));
   } else {
-    results = tests.map((t) => {
-      const rt = new ProgramRuntime(limits.maxSteps);
-      const env = { distance: distanceBetween, log: () => undefined, Math: makeSeededMath(TASK_MATH_SEED) };
-      let fn: unknown;
-      try {
-        fn = compiled.program.instantiate(rt.hooks, env);
-      } catch (e) {
-        return errorResult(t.id, { raw: describeError(e), line: rt.lastLine || null, column: null });
-      }
-      if (typeof fn !== 'function') {
-        return errorResult(t.id, { raw: `ReferenceError: ${fnName} is not defined`, line: null, column: null });
-      }
-      let actual: unknown;
-      try {
-        rt.resetSteps();
-        actual = (fn as (...a: unknown[]) => unknown)(...(structuredClone(t.args) as unknown[]));
-      } catch (e) {
-        return errorResult(t.id, { raw: describeError(e), line: rt.lastLine || null, column: null });
-      }
-      const passed = deepEqual(actual, t.expected);
-      return {
-        id: t.id,
-        passed,
-        actual: toVarValue(actual),
-        message: passed ? '通過' : `期望 ${formatValue(t.expected)}，得到 ${formatValue(actual)}`,
-      };
+    results = tests.map((t, index) => {
+      const r = runOneTest(compiled.program, t, fnName, limits.maxSteps, errorResult);
+      onResult?.(index, r);
+      return r;
     });
   }
+  return assembleReport(level, usedSkeleton, results);
+}
 
+function runOneTest(
+  program: CompiledProgram,
+  t: Level['task']['tests'][number],
+  fnName: string,
+  maxSteps: number,
+  errorResult: (id: string, error: RawError) => TestCaseResult,
+): TestCaseResult {
+  const rt = new ProgramRuntime(maxSteps);
+  const env = { distance: distanceBetween, log: () => undefined, Math: makeSeededMath(TASK_MATH_SEED) };
+  let fn: unknown;
+  try {
+    fn = program.instantiate(rt.hooks, env);
+  } catch (e) {
+    return errorResult(t.id, { raw: describeError(e), line: rt.lastLine || null, column: null });
+  }
+  if (typeof fn !== 'function') {
+    return errorResult(t.id, { raw: `ReferenceError: ${fnName} is not defined`, line: null, column: null });
+  }
+  let actual: unknown;
+  try {
+    rt.resetSteps();
+    actual = (fn as (...a: unknown[]) => unknown)(...(structuredClone(t.args) as unknown[]));
+  } catch (e) {
+    return errorResult(t.id, { raw: describeError(e), line: rt.lastLine || null, column: null });
+  }
+  const passed = deepEqual(actual, t.expected);
+  return {
+    id: t.id,
+    passed,
+    actual: toVarValue(actual),
+    message: passed ? '通過' : `期望 ${formatValue(t.expected)}，得到 ${formatValue(actual)}`,
+  };
+}
+
+/** 由各題結果組成報表（計分與 AP 換算）。 */
+export function assembleReport(level: Level, usedSkeleton: boolean, results: TestCaseResult[]): TestReport {
+  const tests = level.task.tests;
   let basicPassed = 0;
   let basicTotal = 0;
   let hardPassed = 0;
@@ -100,3 +119,20 @@ export function runTestsSync(input: RunTestsInput): TestReport {
   };
 }
 
+/**
+ * 牆鐘超時（Worker 被終止）時的報表：已跑完的題照原結果，卡住的那一題與之後沒跑到的題一律記為失敗，
+ * error.raw 以 "TimeoutError:" 開頭。
+ */
+export function buildTimeoutReport(input: RunTestsInput, completed: TestCaseResult[], timeoutMs: number): TestReport {
+  const tests = input.level.task.tests;
+  const results = tests.map((t, i): TestCaseResult => {
+    const done = completed[i];
+    if (done) return done;
+    const raw =
+      i === completed.length
+        ? `${ENGINE_ERROR_PREFIX.timeout} Execution exceeded ${timeoutMs} ms; possible infinite loop`
+        : `${ENGINE_ERROR_PREFIX.timeout} Not run because an earlier test timed out`;
+    return { id: t.id, passed: false, message: '', error: { raw, line: null, column: null } };
+  });
+  return assembleReport(input.level, input.usedSkeleton, results);
+}
