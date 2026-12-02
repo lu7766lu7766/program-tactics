@@ -2,8 +2,8 @@
 
 ## 第一層：概念提示
 在試算表上移動一個棋子，其實分成「擦掉舊位置 → 畫上新位置 → 記錄新座標」三件事：
-1. `sheet.getRange('D2').getValue()`：用 A1 位置讀出儲存格裡的值。
-2. `sheet.getRange(row, col).setValue('...')`：用列號 `row`、欄號 `col` 寫入文字。
+1. `sheet.getRange('D2').getValue()`：用 A1 位置讀出儲存格裡的值；`sheet.getRange('D2').setValue(新值)` 則可把新座標寫回儲存格。
+2. `sheet.getRange(row, col).setValue('...')`：用列號 `row`、欄號 `col` 寫入文字（寫入空字串 `''` 即清空）。
 3. 我們棋盤的 `(x, y)` 是從 `0` 開始算的，而且棋盤左上角從 **`B2`（第 2 列、第 2 欄）** 開始，所以：
    - 目前位置：`row = y + 2`、`col = x + 2`
    - 右邊一格：`x` 多 1，所以 `col = (x + 1) + 2 = x + 3`

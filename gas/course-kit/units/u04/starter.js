@@ -6,11 +6,11 @@
  * - dy: 垂直位移（往下為 +1，往上為 -1，不動為 0）
  *
  * 任務目標：
- * 1. 讀取勇者目前座標 (x, y)（單位資料 D2 與 E2）
- * 2. 算出新座標 nextX = x + dx、nextY = y + dy
- * 3. 在寫入 '勇者' 之前，先用 getValue() 讀取目標格的內容 targetValue
- * 4. 清空原格、在新格寫入 '勇者'，並更新 D2 與 E2
- * 5. 回傳 targetValue === '★'（是否踩到目標格）
+ * 1. 讀取勇者目前的座標 x、y（在「單位資料」分頁的 D2 與 E2）
+ * 2. 依據位移 dx、dy 算出移動後的新座標
+ * 3. 在覆蓋目標格之前，先讀取「棋盤」目標格原本的內容
+ * 4. 清空原本的格子、在新格寫入 '勇者'，並更新 D2 與 E2 為新座標
+ * 5. 回傳是否踩到目標格 '★'（布林值 true 或 false）
  */
 function moveHeroBy(dx, dy, ss) {
   const book = ss || SpreadsheetApp.getActiveSpreadsheet();
