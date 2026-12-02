@@ -14,7 +14,7 @@
     "示範：if (distance(me, enemy) <= me.range) { return true; } 再補 return false",
     "挑戰題：敵人已陣亡（enemy.alive 為 false）時不能攻擊；!enemy.alive 讀作「敵人不是活的」"
   ],
-  "starterCode": "// 任務：判斷騎士現在「打得到敵人嗎」。打得到就回傳 true，打不到就回傳 false。\n// 「打得到」的意思是：騎士和敵人的距離，小於或等於騎士的射程（me.range）。\n// distance(me, enemy) 會幫你算出兩個單位之間的距離。\nfunction canAttack(me, enemy) {\n  return false;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "starterCode": "// 任務：判斷騎士現在「打得到敵人嗎」。打得到就回傳 true，打不到就回傳 false。\n// 「打得到」的意思是：騎士和敵人的距離，小於或等於騎士的射程（me.range）。\n// distance(me, enemy) 會幫你算出兩個單位之間的距離。\nfunction canAttack(me, enemy) {\n  // 在這裡寫你的判斷：打得到就 return true，打不到就 return false\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
   "task": {
     "functionName": "canAttack",
     "tests": [
@@ -144,7 +144,7 @@
           "name": "史萊姆",
           "team": "enemy",
           "hp": 10,
-          "atk": 2,
+          "atk": 3,
           "range": 1,
           "move": 1,
           "x": 6,
