@@ -19,6 +19,8 @@ export type SpecialValue = { $special: 'undefined' | 'NaN' | 'Infinity' | '-Infi
  * 可序列化的變數值；物件／陣列最多 3 層、陣列最多 20 項，
  * 超過的部分以 { $special: 'truncated' } 表示。
  * 學生物件的鍵名不會是 "$special"（引擎遇到時改名為 "$special_"）。
+ * 物件超過 20 個鍵時，只保留前 20 個，另加一個鍵 "…"，值為 { $special: 'truncated' }。
+ * bigint 與 symbol 以字串表示（例如 "10n"、"Symbol(x)"）。
  */
 export type VarValue = null | boolean | number | string | SpecialValue | VarValue[] | { [k: string]: VarValue };
 

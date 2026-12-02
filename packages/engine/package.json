@@ -15,6 +15,6 @@
     "astring": "^1.9.0"
   },
   "devDependencies": {
-    "esbuild": "^0.21.5"
+    "esbuild": "^0.25.12"
   }
 }
