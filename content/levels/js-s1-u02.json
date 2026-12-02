@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u02",
+  "course": "js",
+  "semester": 1,
+  "unit": 2,
+  "title": "治療藥水",
+  "concept": "變數：讀取並修改單位的數值（let、= 重新指定）",
+  "teacherNotes": [
+    "變數 = 貼了名字的盒子：let hp = 10 是「做一個叫 hp 的盒子，放進 10」",
+    "讀取：unit.hp 是「單位資料裡的 hp 欄位」，用 . 取出來",
+    "修改：hp = hp + 3 的意思是「把盒子裡的數字拿出來加 3，再放回盒子」。強調這不是數學的等號",
+    "示範：在黑板畫一個盒子 hp=10，一步一步執行 hp = hp + 3，盒子變 13",
+    "示範：log(\"喝藥水後\", hp) 讓學生在紀錄面板看到變數的值",
+    "重要伏筆：基本題的藥水都是 3，寫死 3 也能過；挑戰題藥水量不同，才會逼出 unit.potion"
+  ],
+  "starterCode": "// 任務：騎士喝下治療藥水後，血量變成多少？\n// unit 是騎士的資料：unit.hp 是目前的血量，unit.potion 是藥水能回復的點數。\n// 請算出「喝完藥水後的血量」並回傳。\nfunction drinkPotion(unit) {\n  let hp = unit.hp;     // 先把目前血量放進盒子 hp\n  // 在這裡讓盒子 hp 的數字變大（加上藥水回復的點數）\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"喝藥水後的血量\", drinkPotion({ hp: me.hp, potion: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "task": {
+    "functionName": "drinkPotion",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "血量 10、藥水回復 3 → 血量變 13",
+        "args": [
+          {
+            "hp": 10,
+            "potion": 3
+          }
+        ],
+        "expected": 13,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "血量 5、藥水回復 3 → 血量變 8",
+        "args": [
+          {
+            "hp": 5,
+            "potion": 3
+          }
+        ],
+        "expected": 8,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "血量 1、藥水回復 3 → 血量變 4",
+        "args": [
+          {
+            "hp": 1,
+            "potion": 3
+          }
+        ],
+        "expected": 4,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "挑戰：藥水回復量不一定是 3（血量 4、回復 6 → 10）",
+        "args": [
+          {
+            "hp": 4,
+            "potion": 6
+          }
+        ],
+        "expected": 10,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "挑戰：大瓶藥水（血量 20、回復 12 → 32）",
+        "args": [
+          {
+            "hp": 20,
+            "potion": 12
+          }
+        ],
+        "expected": 32,
+        "tier": "hard"
+      }
+    ]
+  },
+  "hints": {
+    "concept": "變數就像貼了名字的盒子。let hp = unit.hp 是把目前血量放進名叫 hp 的盒子。要換掉盒子裡的數字，就寫 hp = 新的數字（不用再寫 let）。",
+    "pseudo": "1. 把 unit.hp 放進盒子 hp（程式裡已經有了）\n2. 讓 hp 變成「原本的 hp 加上藥水回復的點數」\n3. 把 hp 回傳（交回去）",
+    "fillIn": "let hp = unit.hp;\nhp = hp + ____;   // 藥水回復的點數放在 unit.potion\nreturn hp;"
+  },
+  "skeleton": {
+    "code": "function drinkPotion(unit) {\n  let hp = unit.hp;\n  hp = hp + /*__*/;\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"喝藥水後的血量\", drinkPotion({ hp: me.hp, potion: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "blankLine": 3,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function drinkPotion(unit) {\n  let hp = unit.hp;\n  hp + unit.potion;\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"喝藥水後的血量\", drinkPotion({ hp: me.hp, potion: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "seed": 102,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 3,
+    "expectedReason": "stale-variable"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎士",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 10
+    },
+    "hard": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎士",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 6,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 6,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 12
+    }
+  },
+  "solution": "function drinkPotion(unit) {\n  let hp = unit.hp;\n  hp = hp + unit.potion;\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"喝藥水後的血量\", drinkPotion({ hp: me.hp, potion: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
+}

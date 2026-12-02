@@ -4,7 +4,8 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "gas/storage"
+    "gas/storage",
+    "content"
   ],
   "scripts": {
     "typecheck": "tsc -b",

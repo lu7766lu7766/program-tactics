@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u01",
+  "course": "js",
+  "semester": 1,
+  "unit": 1,
+  "title": "騎士的第一擊",
+  "concept": "第一次執行：函式用 return 回傳數字，並看重播",
+  "teacherNotes": [
+    "目標不是教語法，而是讓每位學生完成一次「改程式 → 按執行 → 看重播」的循環",
+    "示範：打開工作台，指出左邊是程式、右邊是戰場；把 return 0 改成 return 4，按「執行」",
+    "先故意改錯（return 3）按一次執行，讓學生看到「沒通過」長什麼樣子，再改對",
+    "return 的白話：「把答案交回去」。函式就像一台機器，return 後面是它吐出來的東西",
+    "通過後換到 AP，按「對戰」，一起看重播：騎士走過去、攻擊；打開「紀錄」面板找到「騎士的攻擊力是 4」",
+    "常見狀況：把 4 打成全形「４」、寫成 \"4\"（文字）、或刪掉 return；巡堂時先看這三種"
+  ],
+  "starterCode": "// 歡迎來到戰棋學院！\n// 任務：讓 getAttackPower 回傳騎士的攻擊力 4。\n// 做法：把 return 後面的 0 改成 4，然後按「執行」。\nfunction getAttackPower() {\n  return 0;\n}\n\nfunction onTurn() {\n  log(\"騎士的攻擊力是\", getAttackPower());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "task": {
+    "functionName": "getAttackPower",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "騎士的攻擊力應該是 4（第 1 次檢查）",
+        "args": [],
+        "expected": 4,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "騎士的攻擊力應該是 4（第 2 次檢查）",
+        "args": [],
+        "expected": 4,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "騎士的攻擊力應該是 4（第 3 次檢查）",
+        "args": [],
+        "expected": 4,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "挑戰：答案要是「數字」4，不是文字 \"4\"",
+        "args": [],
+        "expected": 4,
+        "tier": "hard"
+      }
+    ]
+  },
+  "hints": {
+    "concept": "return 的意思是「把答案交回去」。這一關的答案很簡單：騎士的攻擊力是 4，所以要交回數字 4。",
+    "pseudo": "getAttackPower 這台機器要做的事：\n交回 4",
+    "fillIn": "function getAttackPower() {\n  return ____;   // 把 ____ 換成數字 4\n}"
+  },
+  "skeleton": {
+    "code": "function getAttackPower() {\n  return /*__*/;\n}\n\nfunction onTurn() {\n  log(\"騎士的攻擊力是\", getAttackPower());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "blankLine": 2,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function getAttackPower() {\n  return 3;\n}\n\nfunction onTurn() {\n  log(\"騎士的攻擊力是\", getAttackPower());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "seed": 101,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 2,
+    "expectedReason": "bad-number"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎士",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "idle"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 10
+    },
+    "hard": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎士",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "史萊姆",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "guard"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 12
+    }
+  },
+  "solution": "function getAttackPower() {\n  return 4;\n}\n\nfunction onTurn() {\n  log(\"騎士的攻擊力是\", getAttackPower());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
+}
