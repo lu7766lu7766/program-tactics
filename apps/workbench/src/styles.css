@@ -694,3 +694,166 @@ body {
   align-items: center;
   gap: 12px;
 }
+
+/* ── 老師批次結算頁／排行榜 ── */
+.teacher-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.teacher-page .card {
+  background: var(--panel);
+  padding: 14px 16px;
+  max-width: 980px;
+  width: 100%;
+  margin: 0 auto;
+}
+.card-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 10px 0;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.field-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.input {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  background: #fff;
+  min-width: 140px;
+}
+.input-num {
+  min-width: 0;
+  width: 90px;
+}
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.teacher-msg {
+  margin: 10px 0 0;
+  padding: 0;
+  min-height: 1.4em;
+}
+.msg-ok {
+  color: var(--good);
+}
+.msg-error {
+  color: var(--bad);
+}
+.msg-info {
+  color: var(--muted);
+}
+.teacher-ai-list {
+  margin-top: 10px;
+  max-height: 220px;
+  overflow: auto;
+}
+.progress-wrap {
+  margin-top: 12px;
+}
+.progress {
+  height: 12px;
+  border-radius: 6px;
+  background: #e3e9f3;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  width: 0;
+  background: var(--primary);
+  transition: width 0.12s linear;
+}
+.progress-text {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.teacher-summary p {
+  margin: 6px 0 0;
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.csv-preview {
+  width: 100%;
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  resize: vertical;
+}
+.boot p {
+  margin: 0 0 10px;
+  text-align: center;
+}
+.boot {
+  text-align: center;
+}
+
+.lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lb-note {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.lb-table th,
+.lb-table td {
+  text-align: left;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.lb-table th {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.lb-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lb-mine {
+  background: var(--mark-selected);
+  font-weight: 700;
+}
+.lb-title {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 12px;
+}
+.lb-empty {
+  margin: 12px 0;
+}
