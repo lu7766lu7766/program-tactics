@@ -40,13 +40,22 @@ export interface ExitTicket {
   note: string;
   /** 未完成關卡者改診斷 Level.sampleBug */
   diagnosedSample: boolean;
+  /**
+   * 前端（WP2）檢核結果：
+   * - 一般出場單：line 是否出現在該 trace 的 exec／action 步驟中；
+   * - 診斷範例：line === sampleBug.bugLine。
+   * 儲存層沒有 trace 與關卡 JSON，只信任此欄位；老師可用 battleSeed 重現抽查。
+   */
+  lineVerified: boolean;
+  /** 僅診斷範例時有值：reason === sampleBug.expectedReason */
+  reasonMatched?: boolean;
 }
 
 /**
- * 出場單三級制（WP3 自動初評，老師可覆寫）：
+ * 出場單三級制（WP3 只用 ExitTicket 自帶欄位自動初評，老師可覆寫）：
  *   0 = 未交；
- *   1 = 有交，但 line 不是該 trace 中出現過的 exec／action 行（診斷範例時：line ≠ bugLine）或 note 少於 8 字；
- *   2 = line 為該 trace 中出現過的行（診斷範例時：line === bugLine 且 reason === expectedReason）且 note ≥ 8 字。
+ *   2 = lineVerified 且 note ≥ 8 字，且（非診斷範例，或 reasonMatched === true）；
+ *   1 = 其他有交的情況（含診斷範例 reasonMatched === false）。
  * 學期成績取最高 10 週平均。
  */
 export type ExitTicketLevel = 0 | 1 | 2;
@@ -119,8 +128,13 @@ export interface ClassAIEntry {
 
 /** 老師端在瀏覽器跑完批次對戰後回寫的一列結果 */
 export interface BatchResultRow {
-  batchId: string;          // 冪等鍵：同一批次重送不重複記錄
+  /** 一次批次結算的 UUID；去重鍵 = (batchId, playerAlias, opponentAlias, seed) */
+  batchId: string;
+  classId: string;
   levelId: string;
+  /** 以 alias 歸屬戰績（不同學生可能交出相同 codeHash） */
+  playerAlias: string;
+  opponentAlias: string;
   playerCodeHash: string;
   opponentCodeHash: string;
   seed: number;

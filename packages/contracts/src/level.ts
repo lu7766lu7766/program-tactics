@@ -63,7 +63,10 @@ export interface Skeleton {
  */
 export interface SampleBug {
   code: string;
+  /** 重現參數：WP2 與老師都用這三個值跑出同一份 trace */
   seed: number;
+  difficulty: Difficulty;
+  actionPointsPerTurn: number;
   /** 錯誤所在行（1-based），作為三級制批改依據 */
   bugLine: number;
   expectedReason: ExitTicketReason;
