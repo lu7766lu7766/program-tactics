@@ -18,7 +18,10 @@ const VARIANTS: Array<{ alias: string; body: string }> = [
 
 /** 以關卡起始程式為底，只換掉 canAttack 的函式本體 */
 function codeWith(body: string): string {
-  return level.starterCode.replace('return false;', body);
+  // 起始程式在 canAttack 內只放提示註解（契約 v1.3：不回傳值），把 canAttack 整個函式換掉
+  const fn = `function canAttack(me, enemy) {\n  ${body}\n}\n`;
+  const replaced = level.starterCode.replace(/function canAttack\(me, enemy\) \{[\s\S]*?\n\}\n/, fn);
+  return replaced === level.starterCode ? fn + level.starterCode : replaced;
 }
 
 export function demoClassAIs(): ClassAIEntry[] {
