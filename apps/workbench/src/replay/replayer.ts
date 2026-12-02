@@ -7,14 +7,29 @@ import type { Trace } from '@pt/contracts';
 import { translateError } from '../errors/translate';
 import { h, setChildren } from '../ui/dom';
 import { drawBoard, fitCell } from './board-canvas';
-import { ReplayModel, describeStep, formatVarValue, type ReplayFrame } from './replay-model';
+import { ENGINE_ERROR_PREFIX } from '@pt/contracts';
+import { ReplayModel, describeStep, type ReplayFrame } from './replay-model';
+import { renderVarValue } from './var-view';
 
 export interface ReplayerHooks {
   onFrame(frame: ReplayFrame, model: ReplayModel): void;
   onTraceChange?(trace: Trace | null): void;
 }
 
-const OUTCOME_LABEL: Record<Trace['result']['outcome'], string> = {
+/** 紀錄太長（truncated）時的說明 */
+export const TRUNCATED_NOTE = '後面的步驟太多，只記錄行動';
+/** 結局是 timeout 時的說明 */
+export const TIMEOUT_NOTE = '程式執行太久被停下來了，所以這場對戰沒有留下過程，重播只看得到開戰前的畫面。';
+
+/** 結果橫幅下面的補充說明：超時、紀錄被截斷 */
+export function resultNotes(trace: Pick<Trace, 'truncated' | 'result'>): string[] {
+  const notes: string[] = [];
+  if (trace.result.outcome === 'timeout') notes.push(TIMEOUT_NOTE);
+  if (trace.truncated) notes.push(`${TRUNCATED_NOTE}。`);
+  return notes;
+}
+
+export const OUTCOME_LABEL: Record<Trace['result']['outcome'], string> = {
   win: '勝利',
   lose: '失敗',
   draw: '平手',
@@ -125,7 +140,7 @@ export class Replayer {
         this.resultBanner,
         h('strong', { text: `${OUTCOME_LABEL[r.outcome]}：` }),
         r.reason,
-        trace.truncated ? h('span', { class: 'muted', text: '（紀錄太長，後半段省略了逐行資訊）' }) : null,
+        ...resultNotes(trace).map((note) => h('div', { class: 'replay-note', text: note })),
       );
     }
     this.hooks.onTraceChange?.(trace);
@@ -193,7 +208,10 @@ export class Replayer {
 
     // 變數
     const names = Object.keys(frame.vars);
-    if (names.length === 0) {
+    const pastLastExec = model.trace.truncated && this.idx > model.lastExecFrame;
+    if (pastLastExec) {
+      setChildren(this.varsBox, h('p', { class: 'muted', text: `${TRUNCATED_NOTE}，這裡沒有變數可以看。` }));
+    } else if (names.length === 0) {
       setChildren(this.varsBox, h('p', { class: 'muted', text: '這個時間點還沒有變數。' }));
     } else {
       setChildren(
@@ -206,7 +224,7 @@ export class Replayer {
               'tr',
               { class: frame.changedVars.includes(n) ? 'var-changed' : '' },
               h('th', { text: n }),
-              h('td', { text: formatVarValue(frame.vars[n]) }),
+              h('td', {}, renderVarValue(frame.vars[n])),
             ),
           ),
         ),
@@ -227,8 +245,9 @@ export class Replayer {
                 'div',
                 { class: 'log-item log-error' },
                 h('span', { class: 'log-meta', text: `回合 ${l.turn}` }),
-                translateError(l.raw, l.line, { code: model.trace.code }).text,
-                h('div', { class: 'log-raw', text: l.raw }),
+                translateError(l.raw, l.line, { code: model.trace.code, column: l.column }).text,
+                // 敵方程式的錯誤原文與學生無關，不顯示
+                l.raw.startsWith(ENGINE_ERROR_PREFIX.enemy) ? null : h('div', { class: 'log-raw', text: l.raw }),
               ),
         ),
       );

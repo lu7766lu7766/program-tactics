@@ -5,7 +5,8 @@
  * 第 k 格（k ≥ 1）是「剛執行完 steps[k-1]」的畫面。
  */
 
-import type { Trace, TraceStep, UnitState, VarValue } from '@pt/contracts';
+import { ENGINE_ERROR_PREFIX, type Trace, type TraceStep, type UnitState, type VarValue } from '@pt/contracts';
+import { formatVarText } from './var-view';
 
 export interface DamageEvent {
   unitId: string;
@@ -22,7 +23,7 @@ export interface ReplayFrame {
   vars: Record<string, VarValue>;
   /** 與上一個 exec 相比，值有變動或新出現的變數名稱 */
   changedVars: string[];
-  /** 要在程式碼高亮的行（1-based）；沒有對應行（敵方內建 AI）為 null */
+  /** 要在程式碼高亮的行（1-based）；敵方步驟（內建 AI 或 opponentCode）一律為 null */
   line: number | null;
   /** 這一步的行動者（action／enemy） */
   actingUnitId: string | null;
@@ -60,10 +61,17 @@ export class ReplayModel {
         }
         units = step.units;
       }
-      const line = step.line;
+      // 敵方步驟的行號指的是「敵方原始碼」（opponentCode），不能拿來標學生的程式
+      const line = step.kind === 'enemy' ? null : step.line;
       frames.push({ index: i + 1, step, units, vars, changedVars: changed, line, actingUnitId: acting, damage, turn: step.turn });
     });
     this.frames = frames;
+  }
+
+  /** 最後一個 exec 步驟所在的格；沒有 exec 回 -1（truncated 的紀錄之後就不再有變數快照） */
+  get lastExecFrame(): number {
+    for (let i = this.frames.length - 1; i >= 1; i -= 1) if ((this.frames[i] as ReplayFrame).step?.kind === 'exec') return i;
+    return -1;
   }
 
   get length(): number {
@@ -126,14 +134,13 @@ export function describeStep(trace: Trace, step: TraceStep | null): string {
     case 'log':
       return `紀錄：${step.text}`;
     case 'error':
+      if (step.raw.startsWith(ENGINE_ERROR_PREFIX.enemy)) return '對手的程式出錯了';
+      if (step.raw.startsWith(ENGINE_ERROR_PREFIX.timeout)) return '程式執行太久被停下來了';
       return '程式出錯';
   }
 }
 
+/** 純文字版的變數值（特殊值照原名；有樣式的版本在 var-view.ts） */
 export function formatVarValue(v: VarValue | undefined): string {
-  if (v === undefined) return '';
-  if (v === null) return 'null';
-  if (typeof v === 'string') return JSON.stringify(v);
-  if (typeof v !== 'object') return String(v);
-  return JSON.stringify(v).replace(/"([A-Za-z_$][\w$]*)":/g, '$1: ').replace(/,/g, ', ');
+  return formatVarText(v);
 }

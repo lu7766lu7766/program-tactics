@@ -5,7 +5,7 @@
  * 引擎只回傳原文，中文轉譯一律在這裡（見 docs/CONVENTIONS.md）。
  */
 
-import { TASK_MODE_GLOBALS } from '@pt/contracts';
+import { ENGINE_ERROR_PREFIX, TASK_MODE_GLOBALS } from '@pt/contracts';
 
 export type ErrorKind =
   | 'full-width'
@@ -17,6 +17,10 @@ export type ErrorKind =
   | 'unexpected-end'
   | 'read-undefined'
   | 'step-limit'
+  | 'timeout'
+  | 'enemy-error'
+  | 'unsupported-syntax'
+  | 'misc-syntax'
   | 'stack-overflow'
   | 'not-a-function'
   | 'const-assign'
@@ -260,6 +264,34 @@ export function collectDeclaredNames(code: string): string[] {
   return [...names];
 }
 
+
+// ───────────────────────── 以位置找出出錯的符號 ─────────────────────────
+
+/**
+ * 真引擎的語法錯誤來自 acorn，原文只有 `Unexpected token`（沒有說是哪個符號）；
+ * 要靠行與欄（1-based）回到原始碼找出來。回傳 null 表示找不到位置。
+ */
+export function tokenAtPosition(code: string, line: number | null, column: number | null): { token: string; atEnd: boolean } | null {
+  if (line === null || column === null || line < 1 || column < 1) return null;
+  const lines = code.split('\n');
+  if (line > lines.length) return { token: '', atEnd: true };
+  let offset = 0;
+  for (let i = 0; i < line - 1; i += 1) offset += (lines[i] as string).length + 1;
+  offset += column - 1;
+  const rest = code.slice(offset);
+  if (rest.trim() === '') return { token: '', atEnd: true };
+  const m = /^\s*(=>|===?|!==?|<=|>=|&&|\|\||[\w$]+|\S)/.exec(rest);
+  return { token: m ? (m[1] as string) : (rest[0] as string), atEnd: false };
+}
+
+function countChar(text: string, ch: string): number {
+  let n = 0;
+  for (const c of text) if (c === ch) n += 1;
+  return n;
+}
+
+const KEYWORDS = new Set(['if', 'else', 'for', 'while', 'return', 'function', 'const', 'let', 'var', 'true', 'false', 'null', 'break', 'continue']);
+
 // ───────────────────────── 主函式 ─────────────────────────
 
 function lineText(line: number | null, body: string): string {
@@ -278,6 +310,16 @@ function make(
 const STEP_LIMIT_RE =
   /step limit|steps? (?:limit|exceeded)|too many steps|max(?:imum)? steps|exceeded .*steps|infinite loop|timed? ?out|time limit|execution limit|步數/i;
 
+function stepLimit(line: number | null): TranslatedError {
+  return make(
+    'step-limit',
+    '程式跑了太多步，可能有停不下來的迴圈。',
+    '這通常是無窮迴圈：檢查 while／for 的條件，迴圈裡有沒有改變條件用到的變數？有沒有忘記更新計數（例如 i++）？' +
+      '修好後再執行一次。',
+    line,
+  );
+}
+
 export function translateError(
   raw: string,
   line: number | null,
@@ -285,7 +327,29 @@ export function translateError(
 ): TranslatedError {
   const mode = ctx.mode ?? 'battle';
   const code = ctx.code;
-  const msg = (raw ?? '').trim();
+  // acorn 的原文尾端有 (行:欄)，位置已經另外給了，去掉免得影響比對
+  const msg = (raw ?? '').trim().replace(/\s*\(\d+:\d+\)$/, '');
+
+  // 0. 引擎自己加的固定前綴（契約 ENGINE_ERROR_PREFIX）：優先判斷
+  if (msg.startsWith(ENGINE_ERROR_PREFIX.enemy)) {
+    // 敵方程式的錯誤不是學生的錯；行號指的是敵方原始碼，不能拿來標學生的程式
+    return {
+      kind: 'enemy-error',
+      summary: '對手的程式出錯了，',
+      suggestion: '這不是你的問題。',
+      text: '對手的程式出錯了，這不是你的問題。',
+      line: null,
+    };
+  }
+  if (msg.startsWith(ENGINE_ERROR_PREFIX.timeout)) {
+    return make(
+      'timeout',
+      '程式執行太久被停下來了。',
+      '常見原因：迴圈停不下來，或是一次重複的次數太大。檢查 while／for 的條件有沒有改變，再執行一次。',
+      null,
+    );
+  }
+  if (msg.startsWith(ENGINE_ERROR_PREFIX.stepLimit)) return stepLimit(line);
 
   // 1. 全形標點／引號：優先處理（它們會造成各式各樣令人困惑的語法錯誤）
   const syntaxLike =
@@ -378,15 +442,7 @@ export function translateError(
   }
 
   // 5. 步數超限／無窮迴圈
-  if (STEP_LIMIT_RE.test(msg)) {
-    return make(
-      'step-limit',
-      '程式跑太久了，可能卡在無窮迴圈。',
-      '檢查 while／for 的條件：迴圈裡有沒有改變條件用到的變數？有沒有忘記更新計數（例如 i++）？' +
-        '修好後再執行一次。',
-      line,
-    );
-  }
+  if (STEP_LIMIT_RE.test(msg)) return stepLimit(line);
   if (/Maximum call stack size exceeded/i.test(msg)) {
     return make(
       'stack-overflow',
@@ -411,6 +467,77 @@ export function translateError(
         : isMethodOnObject
           ? '單位物件只有資料（hp、x、y…），沒有可以呼叫的動作。要攻擊請寫 attack(敵人)，要移動請寫 moveTo(x, y)。'
           : '檢查名稱有沒有拼錯，或是不是把「變數」當成「函式」在用（變數後面不能直接加括號）。',
+      line,
+    );
+  }
+
+  // 6b. 引擎不支援的語法（class、async／await、import／export、eval…）
+  const unsupported = /Unsupported syntax:\s*(.+)$/.exec(msg);
+  if (unsupported) {
+    return make(
+      'unsupported-syntax',
+      `這門課的程式還不能使用 ${unsupported[1]}。`,
+      '請改用函式、變數，以及 if／for／while 來寫。',
+      line,
+    );
+  }
+
+  // 6c. acorn 的其他語法錯誤
+  if (/'return' outside of function/i.test(msg)) {
+    return make('misc-syntax', 'return 只能寫在函式裡面。', '請把這一行移到 function 的大括號 { } 裡。', line);
+  }
+  if (/Identifier directly after number/i.test(msg)) {
+    return make('misc-syntax', '數字後面直接接了文字，電腦看不懂。', '數字和名稱之間要有運算符號（例如 *），名稱也不能用數字開頭。', line);
+  }
+  if (/Assigning to rvalue|Parenthesized pattern|Invalid left-hand side/i.test(msg)) {
+    return make(
+      'misc-syntax',
+      '等號 = 的左邊不能放這種東西。',
+      '= 是「把右邊的值存進左邊的變數」。如果想比較兩個值，請用三個等號 ===。',
+      line,
+    );
+  }
+  const reserved = /The keyword '([^']+)' is reserved/.exec(msg);
+  if (reserved) {
+    return make('misc-syntax', `「${reserved[1]}」是保留字，不能拿來當名稱。`, '請換一個別的名稱。', line);
+  }
+
+  // 6d. acorn 的 `Unexpected token` 沒有指出是哪個符號：用行與欄回到原始碼找
+  if (/^(?:SyntaxError:\s*)?Unexpected token$/i.test(msg)) {
+    const at = code ? tokenAtPosition(code, line, ctx.column ?? null) : null;
+    if (at?.atEnd) {
+      return make(
+        'unexpected-end',
+        '程式在中途就結束了，可能少了右括號 ) 或右大括號 }。',
+        '每個 ( 都要有對應的 )，每個 { 都要有對應的 }。可以從縮排看哪一段沒有收尾。',
+        line,
+      );
+    }
+    if (at && code && line !== null) {
+      const text = code.split('\n')[line - 1] ?? '';
+      const tok = at.token;
+      if (countChar(text, '(') > countChar(text, ')') && tok !== ')') {
+        return make(
+          'missing-paren',
+          '括號少了右半邊 )。',
+          '檢查函式呼叫或 if／while 的條件（例如 moveTo(x, y)、if (條件)）有沒有漏掉 )，以及參數之間有沒有用逗號隔開。',
+          line,
+        );
+      }
+      if (/^[A-Za-z_$][\w$]*$/.test(tok) && !KEYWORDS.has(tok)) {
+        return make(
+          'unexpected-token',
+          `這裡多出一個名稱「${tok}」，電腦看不懂。`,
+          '常見原因：前一行少了分號或逗號、少了運算符號（例如 + 或 ===），或是 if／else 的括號沒寫好。',
+          line,
+        );
+      }
+      return translateError(`SyntaxError: Unexpected token '${tok}'`, line, ctx);
+    }
+    return make(
+      'unexpected-token',
+      '這一行有電腦看不懂的符號或寫法。',
+      '請檢查括號 ( ) { } 和引號有沒有成對、逗號和運算符號有沒有漏掉，也可以和上一行一起看。',
       line,
     );
   }
