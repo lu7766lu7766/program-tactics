@@ -1,4 +1,7 @@
 {
   "files": [],
-  "references": [{ "path": "packages/contracts" }]
+  "references": [
+    { "path": "packages/contracts" },
+    { "path": "gas/storage" }
+  ]
 }
