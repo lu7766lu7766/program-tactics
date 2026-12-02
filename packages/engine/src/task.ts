@@ -25,7 +25,9 @@ export function computeActionPoints(r: {
 }): number {
   if (r.usedSkeleton) return r.basicTotal > 0 && r.basicPassed === r.basicTotal ? 1 : 0;
   const basicAP = r.basicTotal > 0 ? Math.round((r.basicPassed * 3) / r.basicTotal) : 0;
-  const bonusAP = r.hardTotal > 0 && r.hardPassed === r.hardTotal ? 1 : 0;
+  // v1.3：basic 全過才給困難加分
+  const bonusAP =
+    r.basicTotal > 0 && r.basicPassed === r.basicTotal && r.hardTotal > 0 && r.hardPassed === r.hardTotal ? 1 : 0;
   return Math.min(4, basicAP + bonusAP);
 }
 

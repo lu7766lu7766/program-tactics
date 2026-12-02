@@ -23,13 +23,13 @@ describe('computeActionPoints（level.ts 的換算規則）', () => {
     expect(ap(1, 1)).toBe(3);
   });
 
-  it('bonusAP：hardTotal > 0 且全過才 +1；沒有困難測資不給 bonus；上限 4', () => {
+  it('bonusAP：basic 全過且 hardTotal > 0 且 hard 全過才 +1；上限 4（契約 v1.3）', () => {
     expect(ap(3, 3, 1, 1)).toBe(4);
     expect(ap(3, 3, 0, 1)).toBe(3);
     expect(ap(3, 3, 2, 3)).toBe(3);
     expect(ap(3, 3, 3, 3)).toBe(4);
     expect(ap(3, 3, 0, 0)).toBe(3); // hardTotal = 0：0 === 0 不算全過
-    expect(ap(2, 3, 1, 1)).toBe(3);
+    expect(ap(2, 3, 1, 1)).toBe(2); // v1.3：basic 沒全過不給 bonus
   });
 
   it('使用骨架：全過 basic 得 1，否則 0，與困難測資無關', () => {
@@ -113,9 +113,17 @@ describe('runTests：task 模式', () => {
     expect(r).toMatchObject({ levelId: 'js-s1-u04', usedSkeleton: false, basicPassed: 2, basicTotal: 2, hardPassed: 0, hardTotal: 1, actionPoints: 3 });
   });
 
-  it('範例關卡 starterCode（永遠回傳 false）：只過 t2 與 h1', () => {
+  it('範例關卡 starterCode（什麼都沒改）：一題都不過，AP 為 0（契約 v1.3 內容規則）', () => {
     const r = runTestsSync({ level: exampleLevel, code: exampleLevel.starterCode, usedSkeleton: false });
+    expect(r.basicPassed).toBe(0);
+    expect(r.actionPoints).toBe(0);
+  });
+
+  it('固定回傳 false 湊到 t2 與 h1：basic 沒全過，不給困難加分', () => {
+    const code = 'function canAttack(me, enemy) {\n  return false;\n}\nfunction onTurn() {}\n';
+    const r = runTestsSync({ level: exampleLevel, code, usedSkeleton: false });
     expect(r.results.map((x) => [x.id, x.passed])).toEqual([['t1', false], ['t2', true], ['t3', false], ['h1', true]]);
+    expect(r.actionPoints).toBe(1);
   });
 
   it('範例關卡：把 me.range 換成其他值（< 距離）會被測資抓到', () => {

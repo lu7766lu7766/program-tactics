@@ -28,7 +28,11 @@ export interface TestCase {
 /**
  * AP 換算（WP1 實作，WP2 顯示）：
  *   basicAP = round(basicPassed / basicTotal * 3)，範圍 0–3（basicTotal 必須 ≥ 1）。
- *   bonusAP = (hardTotal > 0 且 hardPassed === hardTotal) ? 1 : 0。
+ *   bonusAP = (basicPassed === basicTotal 且 hardTotal > 0 且 hardPassed === hardTotal) ? 1 : 0。
+ *   （v1.3：basic 沒全過就不給困難加分，避免「固定回傳某個值」湊到加分）
+ *
+ * 內容規則（WP4 必須以測試保證）：starterCode 不得通過任何一題 basic 測資，
+ * 也就是什麼都沒改時 AP 必須為 0。
  *   AP = basicAP + bonusAP，上限 4。
  *   使用保底骨架（usedSkeleton）時：AP = basicPassed === basicTotal ? 1 : 0。
  */

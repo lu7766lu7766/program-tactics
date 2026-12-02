@@ -47,7 +47,8 @@ export function computeActionPoints(args: {
   const { basicPassed, basicTotal, hardPassed, hardTotal, usedSkeleton } = args;
   if (usedSkeleton) return basicTotal > 0 && basicPassed === basicTotal ? 1 : 0;
   const basicAP = basicTotal > 0 ? Math.round((basicPassed / basicTotal) * 3) : 0;
-  const bonusAP = hardTotal > 0 && hardPassed === hardTotal ? 1 : 0;
+  // 契約 v1.3：basic 全過才給困難加分
+  const bonusAP = basicPassed === basicTotal && hardTotal > 0 && hardPassed === hardTotal ? 1 : 0;
   return Math.min(basicAP + bonusAP, 4);
 }
 

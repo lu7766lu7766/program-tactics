@@ -58,12 +58,13 @@ describe('FakeEngine.runTests', () => {
     expect(r.results.every((x) => x.passed)).toBe(true);
   });
 
-  it('起始程式（永遠回傳 false）：basic 只對 t2；hard 題期望 false 也算對 → AP = 1 + 1 = 2，訊息為中文', async () => {
-    const r = await engine.runTests({ level: L, code: L.starterCode, usedSkeleton: false });
+  it('固定回傳 false：basic 只對 t2、hard 也對，但 basic 沒全過 → AP = 1（契約 v1.3），訊息為中文', async () => {
+    const code = 'function canAttack(me, enemy) {\n  return false;\n}\nfunction onTurn() {}\n';
+    const r = await engine.runTests({ level: L, code, usedSkeleton: false });
     expect(r.results.map((x) => x.passed)).toEqual([false, true, false, true]);
     expect(r.basicPassed).toBe(1);
     expect(r.hardPassed).toBe(1);
-    expect(r.actionPoints).toBe(2);
+    expect(r.actionPoints).toBe(1);
     expect(r.results[0]?.message).toBe('期望 true，得到 false');
   });
 

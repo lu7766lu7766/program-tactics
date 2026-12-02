@@ -11,7 +11,7 @@
     "比較運算子：<=、>=、===",
     "示範：敵人在射程內就攻擊，否則往前走"
   ],
-  "starterCode": "function canAttack(me, enemy) {\n  // 敵人在射程內就回傳 true，否則回傳 false\n  return false;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "starterCode": "function canAttack(me, enemy) {\n  // 敵人在射程內就回傳 true，否則回傳 false\n  // 在這裡寫你的程式\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
   "task": {
     "functionName": "canAttack",
     "tests": [

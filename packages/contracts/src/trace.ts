@@ -9,8 +9,30 @@ import type { ActionResult } from './student-api';
 
 export const TRACE_SCHEMA_VERSION = 1;
 
-/** 可序列化的變數值；物件／陣列最多 3 層、陣列最多 20 項，超過以字串 "…" 截斷 */
-export type VarValue = null | boolean | number | string | VarValue[] | { [k: string]: VarValue };
+/**
+ * JSON 無法表示的值，用標記物件表示，讓前端能和真正的字串區分
+ * （例如忘了 return 得到 undefined，和字串 "undefined" 顯示方式不同）。
+ */
+export type SpecialValue = { $special: 'undefined' | 'NaN' | 'Infinity' | '-Infinity' | 'function' | 'truncated' };
+
+/**
+ * 可序列化的變數值；物件／陣列最多 3 層、陣列最多 20 項，
+ * 超過的部分以 { $special: 'truncated' } 表示。
+ * 學生物件的鍵名不會是 "$special"（引擎遇到時改名為 "$special_"）。
+ */
+export type VarValue = null | boolean | number | string | SpecialValue | VarValue[] | { [k: string]: VarValue };
+
+/**
+ * 引擎錯誤原文（raw）的固定前綴，WP2 的中文轉譯以此判斷：
+ * - 超過 maxSteps：raw 以 "StepLimitError:" 開頭
+ * - 超過 timeoutMs（Worker 被終止）：raw 以 "TimeoutError:" 開頭
+ * - 敵方程式（enemyAI.code／opponentCode）出錯：raw 以 "[enemy <unitId>] " 開頭，之後接原始錯誤
+ */
+export const ENGINE_ERROR_PREFIX = {
+  stepLimit: 'StepLimitError:',
+  timeout: 'TimeoutError:',
+  enemy: '[enemy ',
+} as const;
 
 export interface ActionInfo {
   type: 'moveTo' | 'attack';
@@ -26,6 +48,7 @@ export interface ActionOutcome {
   units: UnitState[];
 }
 
+/** 每個步驟的 seq = 它在 Trace.steps 陣列中的 0-based 索引（ExitTicket.stepSeq 依此引用）。 */
 export type TraceStep =
   /** 學生程式執行到某一行（AST 插樁在每個陳述式與 if/for/while 條件前發出） */
   | {
