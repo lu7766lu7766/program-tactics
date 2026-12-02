@@ -3,7 +3,7 @@
  * 只透過 contracts 的 Engine / StorageApi 與外界溝通（開發期是 FakeEngine / MockStorage）。
  */
 
-import type { Difficulty, Engine, ExitTicketReason, Level, StorageApi, Submission, TestReport, Trace } from '@pt/contracts';
+import type { Difficulty, Engine, ExitTicketReason, Level, Role, StorageApi, Submission, TestReport, Trace } from '@pt/contracts';
 import { CodeEditor } from './editor/code-editor';
 import { PasteCounter } from './editor/paste';
 import { translateError } from './errors/translate';
@@ -18,6 +18,7 @@ import {
 } from './hints/hint-state';
 import { ExitPanel, type ExitMode } from './panels/exit-panel';
 import { HintsPanel } from './panels/hints-panel';
+import { LeaderboardPanel } from './panels/leaderboard-panel';
 import { renderTestsPanel } from './panels/tests-panel';
 import { Replayer } from './replay/replayer';
 import type { ReplayFrame, ReplayModel } from './replay/replay-model';
@@ -41,6 +42,10 @@ export interface AppDeps {
   dev: DevParams;
   /** kv 是否真的寫進 localStorage（false 時提醒學生不要關分頁） */
   persistent: boolean;
+  /** 已經查好的身分（main 為了決定要顯示哪個畫面先呼叫過 whoami）；沒給就自己呼叫 */
+  identity?: { alias: string; classId: string; role: Role };
+  /** 老師身分時，頂列顯示「老師批次結算」入口；按下去呼叫這個函式 */
+  onOpenTeacher?: () => void;
   now?: () => number;
 }
 
@@ -54,7 +59,7 @@ interface SavedState {
   difficulty: Difficulty;
 }
 
-type RightTab = 'tests' | 'battle' | 'hints' | 'exit';
+type RightTab = 'tests' | 'battle' | 'hints' | 'exit' | 'rank';
 type LeftView = 'edit' | 'replay';
 type TraceKind = 'battle' | 'sample';
 
@@ -64,7 +69,10 @@ const RIGHT_TABS: Array<{ id: RightTab; label: string }> = [
   { id: 'battle', label: '② 對戰與重播' },
   { id: 'hints', label: '③ 提示' },
   { id: 'exit', label: '④ 出場單' },
+  { id: 'rank', label: '⑤ 排行榜' },
 ];
+/** 排行榜重新載入的最短間隔（避免學生狂切分頁造成伺服器壓力） */
+const RANK_REFRESH_MIN_MS = 20_000;
 
 export class WorkbenchApp {
   private readonly level: Level;
@@ -76,6 +84,8 @@ export class WorkbenchApp {
   private startedAt = 0;
   private classId = 'unknown';
   private alias = '';
+  private role: Role = 'student';
+  private rankLoadedAt = 0;
 
   // 狀態
   private report: TestReport | null = null;
@@ -98,6 +108,7 @@ export class WorkbenchApp {
   private replayer!: Replayer;
   private hints!: HintsPanel;
   private exit!: ExitPanel;
+  private rank!: LeaderboardPanel;
   private queue!: SubmitQueue;
 
   // DOM
@@ -117,6 +128,7 @@ export class WorkbenchApp {
     battle: h('div', { class: 'tab-pane' }),
     hints: h('div', { class: 'tab-pane' }),
     exit: h('div', { class: 'tab-pane' }),
+    rank: h('div', { class: 'tab-pane' }),
   };
   private btnRestore!: HTMLButtonElement;
   private btnRunTests!: HTMLButtonElement;
@@ -158,9 +170,10 @@ export class WorkbenchApp {
     setChildren(root, h('div', { class: 'boot', text: '載入中…' }));
 
     try {
-      const who = await storage.whoami();
+      const who = this.deps.identity ?? (await storage.whoami());
       this.classId = who.classId;
       this.alias = who.alias;
+      this.role = who.role;
     } catch {
       this.alias = '（未登入）';
     }
@@ -261,6 +274,14 @@ export class WorkbenchApp {
     this.elPanes.battle.append(this.elBattleControls, this.replayer.el);
     this.elPanes.hints.appendChild(this.hints.el);
     this.elPanes.exit.appendChild(this.exit.el);
+    // 排行榜：學生端只看自己的班（伺服器也會擋別班）
+    const noClass = this.classId === 'unknown' || this.classId === '';
+    this.rank = new LeaderboardPanel({
+      myAlias: this.alias,
+      load: () => this.deps.storage.leaderboard(this.classId),
+      unavailableMessage: noClass ? '目前查不到你的班級，無法顯示排行榜。請重新整理頁面，或舉手問老師。' : null,
+    });
+    this.elPanes.rank.appendChild(this.rank.el);
     const right = h('section', { class: 'right-pane' }, this.elRightTabs, h('div', { class: 'tab-panes' }, ...Object.values(this.elPanes)));
 
     const header = h(
@@ -268,7 +289,17 @@ export class WorkbenchApp {
       { class: 'app-header' },
       h('div', { class: 'brand' }, h('strong', { text: '戰棋程式課' }), h('span', { class: 'muted', text: ' 學生工作台' })),
       h('div', { class: 'level-title' }, h('strong', { text: `第 ${this.level.unit} 關・${this.level.title}` }), h('span', { class: 'muted', text: `　${this.level.concept}` })),
-      h('div', { class: 'header-chips' }, this.elAp, this.elTimer, this.elQueue, h('span', { class: 'chip', text: this.alias, title: `班級 ${this.classId}` })),
+      h(
+        'div',
+        { class: 'header-chips' },
+        this.elAp,
+        this.elTimer,
+        this.elQueue,
+        h('span', { class: 'chip', text: this.alias, title: `班級 ${this.classId}` }),
+        this.role === 'teacher' && this.deps.onOpenTeacher
+          ? h('button', { class: 'btn btn-sm', type: 'button', text: '老師批次結算', on: { click: () => this.deps.onOpenTeacher?.() } })
+          : null,
+      ),
     );
 
     setChildren(root, header, h('main', { class: 'app-main' }, left, right));
@@ -294,6 +325,14 @@ export class WorkbenchApp {
       this.elPanes[k].hidden = k !== tab;
     });
     if (tab === 'battle' && this.replayer.replayModel) this.replayer.goto(this.replayer.index);
+    if (tab === 'rank') this.maybeRefreshRank();
+  }
+
+  private maybeRefreshRank(): void {
+    const t = this.now();
+    if (this.rankLoadedAt !== 0 && t - this.rankLoadedAt < RANK_REFRESH_MIN_MS) return;
+    this.rankLoadedAt = t;
+    void this.rank.refresh();
   }
 
   private setLeftView(view: LeftView): void {

@@ -13,3 +13,8 @@ export function loadLevel(id: string | null): Level {
   }
   return level;
 }
+
+/** 老師批次結算可選的關卡。正式內容（WP4）接上後，在這裡換成 content/levels/index.json 的載入器。 */
+export function listLevels(): Level[] {
+  return [level];
+}
