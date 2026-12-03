@@ -170,7 +170,7 @@ export class TeacherPage {
     const header = h(
       'header',
       { class: 'app-header' },
-      h('div', { class: 'brand' }, h('strong', { text: '戰棋程式課' }), h('span', { class: 'muted', text: ' 老師管理' })),
+      h('div', { class: 'brand' }, h('strong', { class: 'brand-name', text: '戰棋程式課' }), h('span', { class: 'brand-sub', text: '老師管理' })),
       h('div', { class: 'level-title' }),
       h('div', { class: 'header-chips' }, h('button', { class: 'btn btn-sm', type: 'button', text: '← 回首頁', dataset: { action: 'home' }, on: { click: () => this.deps.onBack() } }), accountBar(this.deps.account)),
     );
@@ -319,18 +319,18 @@ export class TeacherPage {
       return h(
         'tr',
         { class: `${c.classId === this.selectedClassId ? 'lb-mine' : ''}`, dataset: { classId: c.classId } },
-        h('td', {}, c.name, c.archived ? h('span', { class: 'badge badge-ended', text: '已結束' }) : null, isNew ? h('span', { class: 'badge', text: '新' }) : null),
+        h('td', { class: 'cell-name', dataset: { label: '班級' } }, c.name, c.archived ? h('span', { class: 'badge badge-ended', text: '已結束' }) : null, isNew ? h('span', { class: 'badge', text: '新' }) : null),
         h(
           'td',
-          {},
+          { dataset: { label: '加入代碼' } },
           h('code', { class: 'join-code', dataset: { role: 'join-code' }, text: c.joinCode ?? '—' }),
           ' ',
           c.joinCode ? h('button', { class: 'btn btn-sm', type: 'button', text: '複製', dataset: { action: 'copy-code' }, on: { click: () => void this.copyCode(c) } }) : null,
         ),
-        h('td', { class: 'num', text: `${c.memberCount ?? 0} / ${c.capacity ?? '—'}` }),
+        h('td', { class: 'num', dataset: { label: '學生人數' }, text: `${c.memberCount ?? 0} / ${c.capacity ?? '—'}` }),
         h(
           'td',
-          {},
+          { class: 'cell-actions', dataset: { label: '操作' } },
           c.classId === this.selectedClassId ? h('span', { class: 'muted', text: '管理中' }) : h('button', { class: 'btn btn-sm', type: 'button', text: '管理這班', on: { click: () => this.selectClass(c.classId) } }),
           ' ',
           h('button', { class: 'btn btn-sm', type: 'button', text: '重設代碼', title: '舊代碼立刻失效', dataset: { action: 'reset-code' }, on: { click: () => void this.resetCode(c) } }),
@@ -343,7 +343,7 @@ export class TeacherPage {
       this.elClassList,
       h(
         'table',
-        { class: 'lb-table' },
+        { class: 'lb-table table-cards' },
         h('thead', {}, h('tr', {}, ...['班級', '加入代碼', '學生人數', '操作'].map((t) => h('th', { text: t })))),
         h('tbody', {}, ...rows),
       ),

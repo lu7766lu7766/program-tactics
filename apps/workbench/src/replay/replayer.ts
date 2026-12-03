@@ -6,8 +6,9 @@
 import type { Trace } from '@pt/contracts';
 import { translateError } from '../errors/translate';
 import { h, setChildren } from '../ui/dom';
-import { drawBoard, fitCell } from './board-canvas';
+import { drawBoard, fitCell, pointToCell } from './board-canvas';
 import { ENGINE_ERROR_PREFIX } from '@pt/contracts';
+import { unitDisplayName, unitGlyph } from '../theme/units';
 import { ReplayModel, describeStep, type ReplayFrame } from './replay-model';
 import { renderVarValue } from './var-view';
 
@@ -29,6 +30,8 @@ export function resultNotes(trace: Pick<Trace, 'truncated' | 'result'>): string[
   return notes;
 }
 
+const INSPECT_HINT = '點一下棋盤上的單位，可以看它的血量與位置。';
+
 export const OUTCOME_LABEL: Record<Trace['result']['outcome'], string> = {
   win: '勝利',
   lose: '失敗',
@@ -45,9 +48,12 @@ export class Replayer {
 
   private readonly empty: HTMLElement;
   private readonly body: HTMLElement;
-  private readonly canvas = h('canvas', { class: 'board-canvas', attrs: { 'aria-label': '戰場棋盤' } });
+  private readonly canvas = h('canvas', { class: 'board-canvas', attrs: { role: 'img', 'aria-label': '戰場沙盤' } });
   private readonly canvasWrap = h('div', { class: 'board-wrap' }, this.canvas);
   private readonly caption = h('div', { class: 'replay-caption' });
+  private readonly inspectBox = h('div', { class: 'replay-inspect muted', attrs: { 'aria-live': 'polite' }, text: INSPECT_HINT });
+  /** 點選查看中的單位 id（換一格時沿用，單位不在了就清掉） */
+  private selectedUnitId: string | null = null;
   private readonly resultBanner = h('div', { class: 'replay-result' });
   private readonly slider = h('input', { type: 'range', min: 0, max: 0, step: 1, value: '0', class: 'timeline', attrs: { 'aria-label': '時間軸' } });
   private readonly posLabel = h('span', { class: 'replay-pos' });
@@ -83,7 +89,7 @@ export class Replayer {
       'div',
       { class: 'replay-body' },
       this.resultBanner,
-      h('div', { class: 'replay-stage' }, this.canvasWrap, this.caption),
+      h('div', { class: 'replay-stage' }, this.canvasWrap, this.caption, this.inspectBox),
       h('div', { class: 'replay-timeline' }, this.slider, this.posLabel),
       controls,
       h(
@@ -110,6 +116,7 @@ export class Replayer {
         this.step(-1);
       }
     });
+    this.canvas.addEventListener('click', (e) => this.onBoardClick(e));
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => this.render()).observe(this.canvasWrap);
     }
@@ -130,6 +137,8 @@ export class Replayer {
     this.pause();
     this.model = trace ? new ReplayModel(trace) : null;
     this.idx = 0;
+    this.selectedUnitId = null;
+    this.inspectBox.textContent = INSPECT_HINT;
     this.empty.hidden = this.model !== null;
     this.body.hidden = this.model === null;
     this.slider.max = String(Math.max(0, (this.model?.length ?? 1) - 1));
@@ -182,6 +191,29 @@ export class Replayer {
     this.btnPlay.textContent = '▶ 播放';
   }
 
+  /** 點棋盤：用「點在畫面矩形上的比例」換成格子（棋盤可能被 CSS 縮小），找出那一格的單位 */
+  private onBoardClick(e: MouseEvent): void {
+    const model = this.model;
+    if (!model) return;
+    const { board } = model.trace.initial;
+    const cell = pointToCell(board, this.canvas.getBoundingClientRect(), e.clientX, e.clientY);
+    if (!cell) return;
+    const frame = model.frame(this.idx);
+    const hit = frame.units.find((u) => u.x === cell.x && u.y === cell.y && u.alive) ?? frame.units.find((u) => u.x === cell.x && u.y === cell.y);
+    this.selectedUnitId = hit ? hit.id : null;
+    if (!hit) {
+      const wall = board.obstacles.some((o) => o.x === cell.x && o.y === cell.y);
+      this.inspectBox.textContent = wall ? `(${cell.x}, ${cell.y}) 是障礙物，單位不能走進去。` : `(${cell.x}, ${cell.y}) 是空地。`;
+    }
+    this.render();
+  }
+
+  private renderInspect(frame: ReplayFrame): void {
+    const u = this.selectedUnitId ? frame.units.find((x) => x.id === this.selectedUnitId) : undefined;
+    if (!u) return; // 沒選單位時保留目前的文字（提示、或剛點的空地／障礙物說明）
+    this.inspectBox.textContent = `${unitDisplayName(u)}（${unitGlyph(u)}・${u.team === 'player' ? '我方' : '敵方'}）　${u.alive ? `血量 ${u.hp}／${u.maxHp}` : '已陣亡'}　攻擊 ${u.atk}　射程 ${u.range}　移動 ${u.move}　位置 (${u.x}, ${u.y})`;
+  }
+
   private render(): void {
     const model = this.model;
     if (!model) return;
@@ -189,14 +221,22 @@ export class Replayer {
     const { board } = model.trace.initial;
 
     const wrapW = this.canvasWrap.clientWidth || 420;
-    const cell = fitCell(board, wrapW - 4, 250);
+    const maxH = Math.max(220, Math.min(340, Math.round((globalThis.innerHeight || 720) * 0.42)));
+    const cell = fitCell(board, wrapW, maxH);
+    if (this.selectedUnitId && !frame.units.some((u) => u.id === this.selectedUnitId)) this.selectedUnitId = null;
     drawBoard(this.canvas, {
       board,
       units: frame.units,
       actingUnitId: frame.actingUnitId,
       damage: frame.damage,
       cell,
+      selectedUnitId: this.selectedUnitId,
     });
+    this.canvas.setAttribute(
+      'aria-label',
+      `戰場沙盤，${board.width} 乘 ${board.height}：${frame.units.map((u) => `${unitDisplayName(u)}在 ${u.x},${u.y}，${u.alive ? `血量 ${u.hp}／${u.maxHp}` : '已陣亡'}`).join('；')}`,
+    );
+    this.renderInspect(frame);
 
     const turnText = frame.step ? `第 ${frame.turn} 回合` : '開戰前';
     this.caption.textContent = `${turnText}・${describeStep(model.trace, frame.step)}`;

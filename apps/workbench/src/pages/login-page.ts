@@ -9,6 +9,7 @@ import { disableGoogleAutoSelect, mountGoogleButton } from '../auth/gis';
 import { mockIdToken } from '../storage/mock-storage';
 import { describeError } from '../storage/rpc-error';
 import { h, setChildren } from '../ui/dom';
+import { applyShanshuiBackground, buildLoginHero, type LoginHero } from './login-hero';
 
 export interface LoginPanelDeps {
   kind: 'rpc' | 'mock';
@@ -65,7 +66,7 @@ export function buildLoginPanel(deps: LoginPanelDeps): HTMLElement {
       h('p', { class: 'warn', text: '本機開發模式：沒有設定 VITE_GAS_API_URL，使用假帳號登入，資料只存在這個分頁。' }),
       h('div', { class: 'action-row' }, h('span', { class: 'muted', text: '快速選擇：' }), ...quick),
       h('div', { class: 'field-row' }, h('label', { class: 'field' }, h('span', { class: 'field-label', text: '假 email' }), email), h('label', { class: 'field' }, h('span', { class: 'field-label', text: '顯示名稱' }), name), h('label', { class: 'field' }, h('span', { class: 'field-label', text: '身分' }), role)),
-      h('div', { class: 'action-row' }, h('button', { class: 'btn btn-primary', type: 'button', text: '假登入', dataset: { action: 'mock-sign-in' }, on: { click: () => void submit(mockIdToken(email.value, name.value, role.value === 'teacher' ? 'teacher' : 'student')) } })),
+      h('div', { class: 'action-row' }, h('button', { class: 'btn btn-primary btn-lg', type: 'button', text: '假登入', dataset: { action: 'mock-sign-in' }, on: { click: () => void submit(mockIdToken(email.value, name.value, role.value === 'teacher' ? 'teacher' : 'student')) } })),
     );
   } else {
     const host = h('div', { class: 'gis-button', attrs: { 'aria-label': 'Google 登入' } });
@@ -101,18 +102,39 @@ export function buildLoginPanel(deps: LoginPanelDeps): HTMLElement {
   return h('div', { class: 'login-wrap' }, panel, msg);
 }
 
+let activeHero: LoginHero | null = null;
+
+/** 離開登入頁時停掉主視覺的循環播放 */
+export function disposeLoginHero(): void {
+  activeHero?.dispose();
+  activeHero = null;
+}
+
 export function renderLoginPage(root: HTMLElement, deps: LoginPanelDeps, contactNotice?: string): void {
   disableGoogleAutoSelect();
-  setChildren(
-    root,
+  activeHero?.dispose();
+  root.className = '';
+  const hero = buildLoginHero();
+  activeHero = hero;
+  const page = h(
+    'main',
+    { class: 'page login-page' },
     h(
-      'main',
-      { class: 'page login-page' },
-      h('h1', { text: '戰棋程式課' }),
-      h('p', { class: 'muted', text: '學生工作台：寫程式、換行動點、帶你的單位打贏一場戰鬥。' }),
-      h('section', { class: 'card' }, h('h2', { class: 'card-title', text: '登入' }), buildLoginPanel(deps)),
-      contactNotice ? h('p', { class: 'muted', text: contactNotice }) : null,
-      h('footer', { class: 'site-footer' }, h('a', { href: '?view=privacy', text: '隱私權政策' })),
+      'div',
+      { class: 'login-layout' },
+      h(
+        'section',
+        { class: 'login-intro' },
+        h('div', { class: 'login-eyebrow' }, h('span', { class: 'seal-mark', text: '令', attrs: { 'aria-hidden': 'true' } }), h('span', { text: '戰棋程式課・學生工作台' })),
+        h('h1', { class: 'login-title', text: '以程式為令，指揮你的騎兵' }),
+        h('p', { class: 'login-lead', text: '寫 JavaScript、通過測資換行動點，再帶著你的單位打一場戰棋，最後看重播找出哪一行出了錯。' }),
+        hero.el,
+      ),
+      h('section', { class: 'login-card', attrs: { 'aria-labelledby': 'login-heading' } }, h('h2', { class: 'card-title', id: 'login-heading', text: '登入' }), buildLoginPanel(deps)),
     ),
+    contactNotice ? h('p', { class: 'muted', text: contactNotice }) : null,
+    h('footer', { class: 'site-footer' }, h('a', { href: '?view=privacy', text: '隱私權政策' })),
   );
+  setChildren(root, page);
+  applyShanshuiBackground(root);
 }

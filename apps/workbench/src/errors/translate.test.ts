@@ -13,7 +13,7 @@ describe('全形字元偵測 findFullWidthChars', () => {
   });
 
   it('字串與註解裡的中文標點是合法的，不誤報', () => {
-    const code = 'log("史萊姆，你好！");\n// 註解：（全形）也可以\n/* 區塊，註解 */\nconst s = `模板，字串`;';
+    const code = 'log("黃巾兵，你好！");\n// 註解：（全形）也可以\n/* 區塊，註解 */\nconst s = `模板，字串`;';
     expect(findFullWidthChars(code)).toEqual([]);
   });
 

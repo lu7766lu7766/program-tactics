@@ -5,6 +5,25 @@ Vite＋TypeScript 單頁應用，不用框架，部署在 **Vercel（靜態網�
 學生端：Google 登入 → 首頁（我的班級／輸入加入代碼／自由練習）→ 編輯器、測資、對戰重播、中文錯誤轉譯、三層提示、出場單、排行榜。
 老師端：開班與加入代碼、封存、每關開放標準解、批次結算、匯出成績。
 
+## 視覺設計與響應式（三國軍帳）
+
+概念：寫程式就是下軍令。程式編輯器是「軍令」（行號欄是竹簡的竹節、右緣編繩），重播時的目前這一行是朱筆「圈點」（行號旁朱砂圓點＋整行淡朱暈染），測資結果是「朱批」（通過 ○、沒過朱砂 ✗＋一句批註），行動點是頁首的 4 枚「虎符」（3 基本＋1 金色挑戰；跑完測資後另外半枚依序滑入合符，約 300ms），戰場是沙盤，單位是印璽棋子（騎、弓、盾、步、賊）。
+
+| 位置 | 說明 |
+|---|---|
+| `src/styles/tokens.css` | 色票（`:root` 自訂屬性，canvas 也從這裡讀）、字型、字級（12／14／16／20／28／40）、按鈕與表單、焦點樣式 |
+| `src/styles/tally.css`、`src/ui/tally-bar.ts`、`src/theme/tally.ts` | 虎符槽（SVG 佔位版；數量邏輯在 `theme/tally.ts`，和引擎的行動點公式一致） |
+| `src/styles/workbench.css` | 工作台版面：≥1024px 左右並排；<1024px 頁首 → 編輯器（約 45vh，黏在上方）→ 分頁；<640px 顯示可關閉的手機提示 |
+| `src/styles/pages.css` | 登入、首頁（竹簡名冊）、隱私權政策、老師頁；窄螢幕表格改卡片或自己捲動 |
+| `src/replay/board-canvas.ts`、`board-geometry.ts` | 沙盤繪圖；點擊座標用「點在畫面矩形上的比例」換算，棋盤被 CSS 縮小也正確 |
+| `src/theme/units.ts` | 單位印字：依 id 前綴（knight-、archer-、guard-、soldier-、slime-／其他敵方）；顯示名稱讀關卡單位的 `name` |
+| `src/pages/demo-trace.ts`、`login-hero.ts` | 登入頁主視覺：寫死的示範 trace，用同一個棋盤渲染器循環播放 |
+
+- **字型**：標楷體（`DFKai-SB`、`BiauKai`、`Kaiti TC`…）只用在標題、關卡名、印章字、朱批；內文系統黑體；程式碼與數字用自行託管的 **JetBrains Mono**（OFL）Latin 子集 woff2（`public/fonts/`，400／700 各約 21 KB，附 `JetBrainsMono-OFL.txt`），`font-display: swap`，CSP 的 `font-src 'self'` 即可。
+- **美術檔**：`public/art/` 放 Hydrogen 的圖（`tally-left.webp`、`tally-right.webp`、`tally-gold-left.webp`、`tally-gold-right.webp`、`bg-shanshui.webp`）。程式啟動時探測，**圖存在就用圖，不存在就用 SVG／CSS**，缺圖不影響畫面。虎符兩張圖各佔槽的一半（左 56.7%、右 51.7%，鋸齒邊重疊），尺寸比例以 60:32 為準。
+- **減少動態**：`prefers-reduced-motion` 時虎符直接顯示合好的樣子，登入頁主視覺只顯示一張靜態畫面、不循環。
+- **手機提示**：<640px 的工作台頂端提示，關閉狀態存在依帳號分開的本機儲存（key `pt.mobileTip.dismissed.v1`）。
+
 ## 環境變數（Vercel 專案設定，或本機 `.env.local`）
 
 | 變數 | 說明 |
@@ -52,7 +71,7 @@ repo 根目錄的 `vercel.json` 已設定好：
 
 ### 為什麼改成多檔打包（不再是單一 HTML）
 
-原本為了 GAS HtmlService 用 `vite-plugin-singlefile` 把全部 JS 塞進一個 `<script>`；現在部署在 Vercel，CSP 不允許 inline script，單檔就得開 `'unsafe-inline'`，等於放棄 XSS 防線。所以改回一般打包：`dist/index.html`（0.4 KB）＋`assets/index-*.js`（約 930 KB，gzip 約 302 KB，含引擎、Worker 原始碼與 4 關公開內容）＋`assets/index-*.css`（約 14 KB）。產物只引用自己網站的檔案，**不載入 Google 以外的任何外部資源**；GIS 腳本不在 HTML 裡，是登入畫面執行時才動態載入（隱私權政策頁完全不連 Google）。沒有任何追蹤器、字型、圖片外連。
+原本為了 GAS HtmlService 用 `vite-plugin-singlefile` 把全部 JS 塞進一個 `<script>`；現在部署在 Vercel，CSP 不允許 inline script，單檔就得開 `'unsafe-inline'`，等於放棄 XSS 防線。所以改回一般打包：`dist/index.html`（0.4 KB）＋`assets/index-*.js`（約 930 KB，gzip 約 302 KB，含引擎、Worker 原始碼與 4 關公開內容）＋`assets/index-*.css`（約 32 KB）。產物只引用自己網站的檔案，**不載入 Google 以外的任何外部資源**；GIS 腳本不在 HTML 裡，是登入畫面執行時才動態載入（隱私權政策頁完全不連 Google）。沒有任何追蹤器、字型、圖片外連。
 
 ## 登入與 Session
 

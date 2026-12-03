@@ -9,10 +9,10 @@
 
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
-import { bracketMatching, indentOnInput, indentUnit, syntaxHighlighting, defaultHighlightStyle } from '@codemirror/language';
+import { HighlightStyle, bracketMatching, defaultHighlightStyle, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { setDiagnostics, type Diagnostic } from '@codemirror/lint';
-import { EditorState, StateEffect, StateField, type Extension, Compartment } from '@codemirror/state';
-import { Decoration, EditorView, drawSelection, keymap, lineNumbers, highlightActiveLine, type DecorationSet } from '@codemirror/view';
+import { EditorState, RangeSet, StateEffect, StateField, type Extension, Compartment } from '@codemirror/state';
+import { Decoration, EditorView, GutterMarker, drawSelection, gutterLineClass, keymap, lineNumbers, highlightActiveLine, type DecorationSet } from '@codemirror/view';
 import { isLargePaste } from './paste';
 
 export type MarkKind = 'exec' | 'blank' | 'error' | 'selected';
@@ -45,6 +45,57 @@ const marksDecorations = EditorView.decorations.compute([marksField, 'doc'], (st
     .sort((a, b) => a[0] - b[0])
     .map(([n, classes]) => Decoration.line({ class: classes.join(' ') }).range(state.doc.line(n).from));
   return Decoration.set(ranges);
+});
+
+/**
+ * 語法上色：沿用 CodeMirror 預設樣式的「哪些語法要上色」，只把顏色換成 :root 的色票
+ * （不另外引入 @lezer/highlight，避免多一個直接依賴）。
+ */
+const PALETTE_COLOR: Record<string, string> = {
+  '#708': 'var(--azurite)',
+  '#219': 'var(--azurite)',
+  '#164': 'var(--ochre-ink)',
+  '#a11': 'var(--cinnabar-ink)',
+  '#e40': 'var(--cinnabar-ink)',
+  '#00f': 'var(--ink)',
+  '#30a': 'var(--ink)',
+  '#085': 'var(--azurite)',
+  '#167': 'var(--azurite)',
+  '#256': 'var(--azurite)',
+  '#00c': 'var(--ink)',
+  '#940': 'var(--bronze)',
+  '#f00': 'var(--cinnabar-ink)',
+  '#404740': 'var(--ink-soft)',
+};
+const paletteHighlight = HighlightStyle.define(
+  defaultHighlightStyle.specs.map((spec) => {
+    const color = typeof spec.color === 'string' ? PALETTE_COLOR[spec.color] : undefined;
+    return color ? { ...spec, color } : spec;
+  }),
+);
+
+/** 行號欄的記號：讓「這一行有標記」的 class 也加在行號上（朱筆圈點、選為出場單關鍵行…） */
+class LineClassMarker extends GutterMarker {
+  constructor(private readonly cls: string) {
+    super();
+    this.elementClass = cls;
+  }
+  override eq(other: GutterMarker): boolean {
+    return other instanceof LineClassMarker && other.cls === this.cls;
+  }
+}
+const gutterMarks: Record<MarkKind, LineClassMarker> = {
+  exec: new LineClassMarker('cm-gutter-exec'),
+  blank: new LineClassMarker('cm-gutter-blank'),
+  error: new LineClassMarker('cm-gutter-error'),
+  selected: new LineClassMarker('cm-gutter-selected'),
+};
+const gutterClassExtension = gutterLineClass.compute([marksField, 'doc'], (state) => {
+  const marks = state.field(marksField);
+  const ranges = (Object.keys(marks) as MarkKind[]).flatMap((kind) =>
+    marks[kind].filter((n) => n >= 1 && n <= state.doc.lines).map((n) => gutterMarks[kind].range(state.doc.line(n).from)),
+  );
+  return RangeSet.of(ranges, true);
 });
 
 export interface CodeEditorOptions {
@@ -80,11 +131,12 @@ export class CodeEditor {
       highlightActiveLine(),
       indentUnit.of('  '),
       EditorState.tabSize.of(2),
-      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      syntaxHighlighting(paletteHighlight),
       javascript(),
       keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
       marksField,
       marksDecorations,
+      gutterClassExtension,
       this.readOnlyCompartment.of([EditorState.readOnly.of(!!opts.readOnly), EditorView.editable.of(!opts.readOnly)]),
       EditorView.contentAttributes.of({ spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
       EditorView.domEventHandlers({
