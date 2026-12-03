@@ -1,89 +1,72 @@
+import { createHmac } from 'node:crypto';
 import type {
   CacheAdapter,
   CellValue,
-  HtmlOutputHandle,
-  HtmlServiceAdapter,
+  ContentAdapter,
   LockAdapter,
-  SessionAdapter,
+  PropertiesAdapter,
   SheetHandle,
   SpreadsheetAdapter,
   StorageAdapters,
+  UrlFetchAdapter,
+  UrlFetchResponse,
   UtilitiesAdapter,
 } from '../src';
 
-export interface FakeHtmlOutputRecord {
-  kind: 'file' | 'html';
-  source: string;
-  title?: string;
-  metaTags: Array<{ name: string; content: string }>;
-}
-
-export interface FakeHtmlService extends HtmlServiceAdapter {
-  outputs: FakeHtmlOutputRecord[];
-}
-
-export function createFakeHtmlService(): FakeHtmlService {
-  const outputs: FakeHtmlOutputRecord[] = [];
-
-  const makeHandle = (record: FakeHtmlOutputRecord): HtmlOutputHandle => {
-    const handle: HtmlOutputHandle = {
-      setTitle(title: string): HtmlOutputHandle {
-        record.title = title;
-        return handle;
-      },
-      addMetaTag(name: string, content: string): HtmlOutputHandle {
-        record.metaTags.push({ name, content });
-        return handle;
-      },
-    };
-    return handle;
-  };
-
-  return {
-    outputs,
-    createHtmlOutputFromFile(filename: string): HtmlOutputHandle {
-      const record: FakeHtmlOutputRecord = { kind: 'file', source: filename, metaTags: [] };
-      outputs.push(record);
-      return makeHandle(record);
-    },
-    createHtmlOutput(html: string): HtmlOutputHandle {
-      const record: FakeHtmlOutputRecord = { kind: 'html', source: html, metaTags: [] };
-      outputs.push(record);
-      return makeHandle(record);
-    },
-  };
-}
+export const TEST_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+export const TEST_SESSION_SECRET = 'test-session-secret-0123456789-abcdefghij';
+export const TEST_SPREADSHEET_ID = '<SPREADSHEET_ID>';
 
 export interface FakeSheetData {
   headers: string[];
   rows: CellValue[][];
 }
 
+export interface FakeContentOutput {
+  kind: 'json' | 'text';
+  text: string;
+}
+
+export interface FetchCall {
+  url: string;
+}
+
 export interface FakeAdaptersContext {
   adapters: StorageAdapters;
   sheets: Map<string, FakeSheetData>;
   cacheStore: Map<string, string>;
-  setActiveEmail(email: string): void;
+  properties: Map<string, string>;
+  fetchCalls: FetchCall[];
+  logs: string[];
+  /** 自訂 tokeninfo 回應；回傳 undefined 表示使用預設行為（由 ID token 內容推導） */
+  setFetchHandler(handler: ((url: string) => UrlFetchResponse | 'throw' | undefined) | null): void;
   setLockBusy(busy: boolean): void;
-  /** Simulate contention where every N-th lock attempt succeeds while busy budget > 0. */
-  setLockContentionModulo(modulo: number): void;
   advanceTimeMs(ms: number): void;
+  nowSec(): number;
   getSheetReadCount(name: string): number;
   resetSheetReadCounts(): void;
 }
 
-export function createFakeAdapters(initialEmail = 'student01@example.edu'): FakeAdaptersContext {
+export function createFakeAdapters(
+  solutions: Record<string, string> = {},
+): FakeAdaptersContext {
   const sheets = new Map<string, FakeSheetData>();
   const sheetReadCounts = new Map<string, number>();
   const cacheStore = new Map<string, string>();
+  const properties = new Map<string, string>([
+    ['GOOGLE_CLIENT_ID', TEST_CLIENT_ID],
+    ['SESSION_SECRET', TEST_SESSION_SECRET],
+    ['SPREADSHEET_ID', TEST_SPREADSHEET_ID],
+  ]);
+  const fetchCalls: FetchCall[] = [];
+  const logs: string[] = [];
 
-  let currentEmail = initialEmail;
   let forceBusy = false;
   let lockHeld = false;
-  let contentionModulo = 0;
-  let lockAttemptCount = 0;
   let timeMs = Date.UTC(2026, 11, 3, 0, 0, 0);
   let rngSeed = 0x12345678;
+  let idCounter = 0;
+  let fetchHandler: ((url: string) => UrlFetchResponse | 'throw' | undefined) | null = null;
 
   const nextRandom = (): number => {
     // Deterministic PRNG (mulberry32) for reproducible tests.
@@ -114,23 +97,21 @@ export function createFakeAdapters(initialEmail = 'student01@example.edu'): Fake
           sheetData.rows.push([...row]);
         },
         appendRows(rows: CellValue[][]): void {
-          for (const row of rows) {
-            sheetData.rows.push([...row]);
+          for (const row of rows) sheetData.rows.push([...row]);
+        },
+        updateRow(rowIndex: number, row: CellValue[]): void {
+          if (rowIndex < 0 || rowIndex >= sheetData.rows.length) {
+            throw new Error(`updateRow 超出範圍：${rowIndex}`);
           }
+          sheetData.rows[rowIndex] = [...row];
         },
       };
     },
   };
 
   const lock: LockAdapter = {
-    tryLock(_timeoutMs: number): boolean {
-      lockAttemptCount += 1;
-      if (forceBusy || lockHeld) {
-        return false;
-      }
-      if (contentionModulo > 1 && lockAttemptCount % contentionModulo !== 0) {
-        return false;
-      }
+    tryLock(): boolean {
+      if (forceBusy || lockHeld) return false;
       lockHeld = true;
       return true;
     },
@@ -140,44 +121,52 @@ export function createFakeAdapters(initialEmail = 'student01@example.edu'): Fake
   };
 
   const cache: CacheAdapter = {
-    get(key: string): string | null {
-      return cacheStore.get(key) ?? null;
-    },
-    put(key: string, value: string): void {
+    get: (key) => cacheStore.get(key) ?? null,
+    put: (key, value) => {
       cacheStore.set(key, value);
     },
-    remove(key: string): void {
+    remove: (key) => {
       cacheStore.delete(key);
     },
   };
 
-  const session: SessionAdapter = {
-    getActiveUserEmail(): string {
-      return currentEmail;
+  const propertiesAdapter: PropertiesAdapter = {
+    get: (key) => properties.get(key) ?? null,
+  };
+
+  const urlFetch: UrlFetchAdapter = {
+    get(url: string): UrlFetchResponse {
+      fetchCalls.push({ url });
+      const custom = fetchHandler?.(url);
+      if (custom === 'throw') throw new Error('network down');
+      if (custom) return custom;
+      return defaultTokenInfo(url);
     },
   };
 
+  const content: ContentAdapter = {
+    createJson: (text): FakeContentOutput => ({ kind: 'json', text }),
+    createText: (text): FakeContentOutput => ({ kind: 'text', text }),
+  };
+
   const utilities: UtilitiesAdapter = {
-    nowIso(): string {
+    nowMs(): number {
       timeMs += 1;
-      return new Date(timeMs).toISOString();
+      return timeMs;
     },
-    randomInt(maxExclusive: number): number {
-      return Math.floor(nextRandom() * maxExclusive);
+    randomInt: (maxExclusive) => Math.floor(nextRandom() * maxExclusive),
+    randomId(): string {
+      idCounter += 1;
+      return `${idCounter.toString(16).padStart(8, '0')}${Math.floor(nextRandom() * 2 ** 32)
+        .toString(16)
+        .padStart(8, '0')}${Math.floor(nextRandom() * 2 ** 32)
+        .toString(16)
+        .padStart(8, '0')}${Math.floor(nextRandom() * 2 ** 32)
+        .toString(16)
+        .padStart(8, '0')}`;
     },
-    sha256Hex(input: string): string {
-      // Simple deterministic hex digest for fake adapter tests.
-      let h1 = 0xdeadbeef;
-      let h2 = 0x41c6ce57;
-      for (let i = 0; i < input.length; i++) {
-        const ch = input.charCodeAt(i);
-        h1 = Math.imul(h1 ^ ch, 2654435761);
-        h2 = Math.imul(h2 ^ ch, 1597334677);
-      }
-      return (
-        ((h1 >>> 0).toString(16).padStart(8, '0') +
-          (h2 >>> 0).toString(16).padStart(8, '0')).repeat(4)
-      );
+    hmacSha256(key, message) {
+      return Array.from(createHmac('sha256', key).update(message).digest());
     },
   };
 
@@ -186,31 +175,65 @@ export function createFakeAdapters(initialEmail = 'student01@example.edu'): Fake
       spreadsheet,
       lock,
       cache,
-      session,
+      properties: propertiesAdapter,
+      urlFetch,
+      content,
       utilities,
-      defaultClassId: 'class-101',
+      solutions,
       retryAfterMs: 1_500,
+      log: (message) => {
+        logs.push(message);
+      },
     },
     sheets,
     cacheStore,
-    setActiveEmail(email: string) {
-      currentEmail = email;
+    properties,
+    fetchCalls,
+    logs,
+    setFetchHandler(handler) {
+      fetchHandler = handler;
     },
-    setLockBusy(busy: boolean) {
+    setLockBusy(busy) {
       forceBusy = busy;
     },
-    setLockContentionModulo(modulo: number) {
-      contentionModulo = modulo;
-      lockAttemptCount = 0;
-    },
-    advanceTimeMs(ms: number) {
+    advanceTimeMs(ms) {
       timeMs += ms;
     },
-    getSheetReadCount(name: string) {
-      return sheetReadCounts.get(name) ?? 0;
-    },
-    resetSheetReadCounts() {
-      sheetReadCounts.clear();
-    },
+    nowSec: () => Math.floor(timeMs / 1000),
+    getSheetReadCount: (name) => sheetReadCounts.get(name) ?? 0,
+    resetSheetReadCounts: () => sheetReadCounts.clear(),
   };
+}
+
+/** 測試用的假 ID token：header.payload.sig，payload 即 tokeninfo 的來源。 */
+export function fakeIdToken(claims: Record<string, unknown>): string {
+  const b64 = (obj: unknown): string => {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  return `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64(claims)}.fake-signature`;
+}
+
+/** 預設的 tokeninfo：模擬 Google——用 JWT payload 回覆，exp／email_verified 轉成字串。 */
+export function defaultTokenInfo(url: string): UrlFetchResponse {
+  const token = decodeURIComponent(url.slice(url.indexOf('id_token=') + 'id_token='.length));
+  const payloadPart = token.split('.')[1] ?? '';
+  const padded = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+  try {
+    const bin = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+    return {
+      status: 200,
+      body: JSON.stringify({
+        ...claims,
+        exp: String(claims.exp),
+        email_verified: typeof claims.email_verified === 'boolean' ? String(claims.email_verified) : claims.email_verified,
+      }),
+    };
+  } catch {
+    return { status: 400, body: JSON.stringify({ error: 'invalid_token' }) };
+  }
 }
