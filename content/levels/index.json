@@ -54,6 +54,15 @@
       "title": "三策",
       "file": "js-s1-u10.json",
       "published": true
+    },
+    {
+      "id": "js-s1-u11",
+      "course": "js",
+      "semester": 1,
+      "unit": 11,
+      "title": "點兵",
+      "file": "js-s1-u11.json",
+      "published": true
     }
   ]
 }

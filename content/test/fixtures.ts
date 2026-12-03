@@ -17,6 +17,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u09': 'unit.maxHp - unit.hp',
   // ── U10 ──
   'js-s1-u10': 'retreatHp',
+  // ── U11 ──
+  'js-s1-u11': 'enemies[i].hp',
 };
 
 /**
@@ -44,6 +46,11 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
       '  if (isLow(me, retreatHp)) {\n    return "retreat";\n  }\n  if (inAttackRange(me, enemy)) {\n    return "attack";\n  }\n',
     ],
     failsHard: ['h2'],
+  },
+  // ── U11：把「兩個敵人」寫死（基本題固定 2 個敵人）──
+  'js-s1-u11': {
+    replace: ['  for (let i = 0; i < enemies.length; i++) {\n    total += enemies[i].hp;\n  }\n', '  total = enemies[0].hp + enemies[1].hp;\n'],
+    failsHard: ['h1', 'h2', 'h3'],
   },
 };
 
