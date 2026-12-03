@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { serveTestFixtures } from './build/serve-test-fixtures';
 import { stripLevelSecrets } from './build/strip-levels';
 
 /**
@@ -9,7 +10,7 @@ import { stripLevelSecrets } from './build/strip-levels';
  * 打包產物只包含自己網站的檔案，不引用任何外部資源（GIS 腳本是登入畫面執行時才動態載入）。
  */
 export default defineConfig({
-  plugins: [stripLevelSecrets()],
+  plugins: [stripLevelSecrets(), serveTestFixtures()],
   server: { port: 5173 },
   build: {
     target: 'es2020',

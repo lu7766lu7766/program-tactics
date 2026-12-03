@@ -6,13 +6,16 @@ declare module 'node:fs' {
   export function writeFileSync(path: string, data: string, encoding: 'utf8'): void;
   export function rmSync(path: string, opts?: { recursive?: boolean; force?: boolean }): void;
   export function existsSync(path: string): boolean;
-  export function statSync(path: string): { isDirectory(): boolean; size: number };
+  export function statSync(path: string): { isDirectory(): boolean; isFile(): boolean; size: number };
+  export function createReadStream(path: string): { pipe(dest: unknown): unknown };
 }
 declare module 'node:path' {
   export function join(...parts: string[]): string;
   export function resolve(...parts: string[]): string;
   export function dirname(p: string): string;
   export function relative(from: string, to: string): string;
+  export function extname(p: string): string;
+  export function normalize(p: string): string;
 }
 declare module 'node:url' {
   export function fileURLToPath(url: string | URL): string;
