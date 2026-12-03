@@ -13,10 +13,13 @@ import { MockStorage } from './storage/mock-storage';
 import { selectStorage } from './storage/select-storage';
 import { SessionStore } from './storage/session-store';
 import { h, setChildren } from './ui/dom';
+import { installNoZoom } from './ui/no-zoom';
 import { SafeLocalKv, createSessionKv } from './util/kv';
 
 // 棋盤美術圖（印泥、山、城牆）先預載，繪圖時有圖就用圖
 preloadBoardArt();
+// 手機不放大縮小（雙指、雙擊、輸入框聚焦）
+installNoZoom();
 
 async function main(): Promise<void> {
   const root = document.getElementById('app');
