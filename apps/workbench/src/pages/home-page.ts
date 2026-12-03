@@ -106,7 +106,7 @@ export function renderHome(deps: HomeDeps): void {
       { class: 'page home-page' },
       h('h1', { text: `嗨，${me.displayName}` }),
       deps.loadError
-        ? h('div', { class: 'teacher-msg msg-error' }, deps.loadError, ' ', deps.onReload ? h('button', { class: 'link-btn', type: 'button', text: '重新載入班級', on: { click: () => deps.onReload?.() } }) : null)
+        ? h('div', { class: 'teacher-msg msg-error' }, deps.loadError, ' ', deps.onReload ? h('button', { class: 'link-btn', type: 'button', text: '重試', on: { click: () => deps.onReload?.() } }) : null)
         : null,
       h(
         'section',

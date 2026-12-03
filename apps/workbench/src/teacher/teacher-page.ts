@@ -22,6 +22,7 @@ import {
   type BatchProgress,
 } from './batch';
 import { downloadCsv, gradesFileName } from './csv-download';
+import { loadSolution } from './solution-view';
 
 export interface TeacherPageDeps {
   root: HTMLElement;
@@ -68,7 +69,10 @@ export class TeacherPage {
   private released = new Set<string>();
   private releasedLoaded = false;
   private openSolutionFor: string | null = null;
+  /** 只放成功取得的標準解；失敗不進這裡，才能重試 */
   private solutionCache = new Map<string, string>();
+  /** 取得失敗的訊息（只顯示，不當成標準解快取） */
+  private solutionErrors = new Map<string, string>();
   private ais: ClassAIEntry[] = [];
   private aisFor = ''; // 載入 AI 時的「班級|關卡」，選擇改了就要重新載入
   private pending: PendingBatch | null = null;
@@ -282,6 +286,7 @@ export class TeacherPage {
     this.releasedLoaded = false;
     this.openSolutionFor = null;
     this.solutionCache = new Map();
+    this.solutionErrors = new Map();
     this.invalidateAIs();
     this.elCsvMsg.textContent = '';
     this.elCsvMsg.className = 'teacher-msg';
@@ -458,7 +463,17 @@ export class TeacherPage {
 
   private solutionBody(levelId: string): HTMLElement {
     const code = this.solutionCache.get(levelId);
-    if (code === undefined) return h('p', { class: 'muted', text: '載入中…' });
+    if (code === undefined) {
+      const err = this.solutionErrors.get(levelId);
+      if (err === undefined) return h('p', { class: 'muted', text: '載入中…' });
+      const level = this.deps.levels.find((x) => x.id === levelId);
+      return h(
+        'div',
+        { class: 'solution-body' },
+        h('p', { class: 'warn', text: err }),
+        level ? h('button', { class: 'btn btn-sm', type: 'button', text: '重試', dataset: { action: 'retry-solution' }, on: { click: () => void this.fetchSolution(level) } }) : null,
+      );
+    }
     return h(
       'div',
       { class: 'solution-body' },
@@ -488,14 +503,21 @@ export class TeacherPage {
       return;
     }
     this.openSolutionFor = l.id;
-    this.renderSolutions();
-    if (this.solutionCache.has(l.id)) return;
-    try {
-      const res = await this.deps.storage.getSolution(this.classId(), l.id);
-      this.solutionCache.set(l.id, res.released ? res.code : '（後端沒有回傳標準解）');
-    } catch (e) {
-      this.solutionCache.set(l.id, `無法取得標準解：${describeError(e)}`);
+    if (this.solutionCache.has(l.id)) {
+      this.renderSolutions();
+      return;
     }
+    await this.fetchSolution(l);
+  }
+
+  private async fetchSolution(l: PublicLevel): Promise<void> {
+    const classId = this.classId();
+    this.solutionErrors.delete(l.id);
+    this.renderSolutions();
+    const res = await loadSolution(this.deps.storage, classId, l.id);
+    if (classId !== this.classId()) return; // 等待期間換了班
+    if (res.ok) this.solutionCache.set(l.id, res.code);
+    else this.solutionErrors.set(l.id, res.message); // 失敗不寫快取，之後才能重試
     this.renderSolutions();
   }
 

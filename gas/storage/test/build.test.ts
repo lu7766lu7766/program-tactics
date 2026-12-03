@@ -60,9 +60,9 @@ describe('build.mjs 清空輸出資料夾', () => {
   it('打包前先清掉 outDir 內的舊檔（v1 的 Workbench.html、LoadTest.html、子資料夾），產物只剩 Code.gs 與 appsscript.json', () => {
     const dir = join(makeTempDir('pt-gas-clean-'), 'out');
     mkdirSync(join(dir, 'old-sub'), { recursive: true });
-    writeFileSync(join(dir, 'Workbench.html'), '<html>v1</html>');
-    writeFileSync(join(dir, 'LoadTest.html'), '<html>v1</html>');
-    writeFileSync(join(dir, 'old-sub', 'x.txt'), 'x');
+    writeFileSync(join(dir, 'Workbench.html'), '<html>v1</html>', 'utf8');
+    writeFileSync(join(dir, 'LoadTest.html'), '<html>v1</html>', 'utf8');
+    writeFileSync(join(dir, 'old-sub', 'x.txt'), 'x', 'utf8');
     const res = runBuildScript(['--out-dir', dir]);
     expect(res.status, res.stderr).toBe(0);
     expect(existsSync(join(dir, 'Workbench.html'))).toBe(false);

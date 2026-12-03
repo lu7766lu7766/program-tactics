@@ -4,7 +4,7 @@ import { RpcError } from '../storage/rpc-error';
 import { SessionStore } from '../storage/session-store';
 import { MemoryKv } from '../util/kv';
 import { AccountKv } from '../util/account-kv';
-import { AuthController, type AuthState } from './auth-controller';
+import { AuthController, restoreFailedText, type AuthState } from './auth-controller';
 
 const meOf = (email: string, name = 'N'): WhoAmI => ({ email, displayName: name, role: 'student', classes: [] });
 
@@ -100,6 +100,50 @@ describe('AuthController：重新整理後的 restore', () => {
     b.session.set({ sessionToken: 's', expiresAt: 9_999_999_999, email: 'a@example.test', displayName: 'A' });
     await b.auth.restore();
     expect(b.auth.state.status).toBe('signed-in');
+  });
+});
+
+describe('AuthController：斷線時還原登入狀態失敗，要讓首頁能顯示錯誤並重試', () => {
+  it('沒網路：維持登入，restoreError 記下原因；提示文字是中文並提到「重試」', async () => {
+    const { auth, session } = make({ whoami: async () => { throw new RpcError('NETWORK', ''); } });
+    session.set({ sessionToken: 's', expiresAt: 9_999_999_999, email: 'a@example.test', displayName: 'A' });
+    await auth.restore();
+    expect(auth.state.status).toBe('signed-in');
+    expect(auth.restoreError).toBeInstanceOf(RpcError);
+    const text = restoreFailedText(auth.restoreError);
+    expect(text).toContain('無法確認登入狀態');
+    expect(text).toContain('重試');
+  });
+
+  it('重試（refreshMe）成功後 restoreError 清除；沒失敗過時一直是 null', async () => {
+    let online = false;
+    const { auth, session } = make({
+      whoami: async () => {
+        if (!online) throw new RpcError('NETWORK', '');
+        return { ...meOf('a@example.test', 'A'), classes: [{ classId: 'c', name: '甲班', myRole: 'student', alias: 'al', archived: false }] };
+      },
+    });
+    session.set({ sessionToken: 's', expiresAt: 9_999_999_999, email: 'a@example.test', displayName: 'A' });
+    await auth.restore();
+    expect(auth.restoreError).not.toBeNull();
+    await expect(auth.refreshMe()).rejects.toBeDefined(); // 仍然斷線：錯誤維持
+    expect(auth.restoreError).not.toBeNull();
+    online = true;
+    await auth.refreshMe();
+    expect(auth.restoreError).toBeNull();
+    expect(auth.state.status === 'signed-in' && auth.state.me.classes).toHaveLength(1);
+
+    const fresh = make();
+    await fresh.auth.restore();
+    expect(fresh.auth.restoreError).toBeNull();
+  });
+
+  it('AUTH_EXPIRED 不算「還原失敗」：直接登出，沒有 restoreError', async () => {
+    const { auth, session } = make({ whoami: async () => { throw new RpcError('AUTH_EXPIRED', ''); } });
+    session.set({ sessionToken: 's', expiresAt: 9_999_999_999, email: 'a@example.test', displayName: 'A' });
+    await auth.restore();
+    expect(auth.state.status).toBe('signed-out');
+    expect(auth.restoreError).toBeNull();
   });
 });
 
