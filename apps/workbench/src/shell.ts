@@ -10,7 +10,7 @@
 import type { Engine, StorageApi, WhoAmI } from '@pt/contracts';
 import { WorkbenchApp } from './app';
 import type { PlayContext } from './play-context';
-import { AuthController, restoreFailedText, type AuthState } from './auth/auth-controller';
+import { AuthController, homeLoadErrorOnSignedIn, type AuthState } from './auth/auth-controller';
 import type { AppConfig } from './config';
 import type { EngineStatus } from './engine/workbench-engine';
 import type { DevParams } from './hints/hint-state';
@@ -87,12 +87,14 @@ export class Shell {
           this.hideOverlay();
           this.setupAccount(state.me.email);
           // 斷線後還原登入狀態失敗：首頁顯示中文提示與「重試」按鈕（班級清單此時是空的）
-          if (this.deps.auth.restoreError !== null) this.homeLoadError = restoreFailedText(this.deps.auth.restoreError);
+          this.homeLoadError = homeLoadErrorOnSignedIn({ sameAccount: false, restoreError: this.deps.auth.restoreError, current: this.homeLoadError });
           this.screen = this.deps.query.get('view') === 'teacher' && state.me.role === 'teacher' ? { name: 'teacher' } : { name: 'home' };
           this.render();
         } else {
           // 同一個帳號重新登入（過期後）或班級清單更新
           this.hideOverlay();
+          // 還原失敗的原因已清掉（重新登入成功、重試成功）→ 不要殘留「無法確認登入狀態」
+          this.homeLoadError = homeLoadErrorOnSignedIn({ sameAccount: true, restoreError: this.deps.auth.restoreError, current: this.homeLoadError });
           this.queue?.resume();
           if (this.screen.name === 'home') this.render();
         }

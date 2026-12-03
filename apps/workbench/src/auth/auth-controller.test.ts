@@ -4,7 +4,7 @@ import { RpcError } from '../storage/rpc-error';
 import { SessionStore } from '../storage/session-store';
 import { MemoryKv } from '../util/kv';
 import { AccountKv } from '../util/account-kv';
-import { AuthController, restoreFailedText, type AuthState } from './auth-controller';
+import { AuthController, homeLoadErrorOnSignedIn, restoreFailedText, type AuthState } from './auth-controller';
 
 const meOf = (email: string, name = 'N'): WhoAmI => ({ email, displayName: name, role: 'student', classes: [] });
 
@@ -144,6 +144,54 @@ describe('AuthController：斷線時還原登入狀態失敗，要讓首頁能�
     await auth.restore();
     expect(auth.state.status).toBe('signed-out');
     expect(auth.restoreError).toBeNull();
+  });
+});
+
+describe('還原失敗的錯誤不會殘留到登出／重新登入之後', () => {
+  async function failedRestore() {
+    const m = make({ whoami: async () => { throw new RpcError('NETWORK', ''); } });
+    m.session.set({ sessionToken: 's', expiresAt: 9_999_999_999, email: 'a@example.test', displayName: 'A' });
+    await m.auth.restore();
+    expect(m.auth.restoreError).not.toBeNull();
+    return m;
+  }
+
+  it('restore 失敗 → 登出 → restoreError 為 null', async () => {
+    const { auth } = await failedRestore();
+    await auth.signOut();
+    expect(auth.state.status).toBe('signed-out');
+    expect(auth.restoreError).toBeNull();
+  });
+
+  it('restore 失敗 → 換別的帳號登入成功 → restoreError 為 null', async () => {
+    const { auth } = await failedRestore();
+    await auth.signInWithIdToken('tok:other@example.test');
+    expect(auth.state).toMatchObject({ status: 'signed-in', me: { email: 'other@example.test' } });
+    expect(auth.restoreError).toBeNull();
+  });
+
+  it('restore 失敗 → 同帳號過期後重新登入 → restoreError 為 null，首頁錯誤不殘留', async () => {
+    const { auth } = await failedRestore();
+    let home: string | null = homeLoadErrorOnSignedIn({ sameAccount: false, restoreError: auth.restoreError, current: null });
+    expect(home).toContain('無法確認登入狀態');
+    auth.markExpired();
+    expect(auth.state.status).toBe('expired');
+    await auth.signInWithIdToken('tok:a@example.test');
+    expect(auth.restoreError).toBeNull();
+    home = homeLoadErrorOnSignedIn({ sameAccount: true, restoreError: auth.restoreError, current: home });
+    expect(home).toBeNull();
+  });
+});
+
+describe('homeLoadErrorOnSignedIn（shell 用的純判斷）', () => {
+  const err = new RpcError('NETWORK', '');
+  it('換帳號／剛登入：有還原失敗才顯示提示，否則清空', () => {
+    expect(homeLoadErrorOnSignedIn({ sameAccount: false, restoreError: err, current: null })).toBe(restoreFailedText(err));
+    expect(homeLoadErrorOnSignedIn({ sameAccount: false, restoreError: null, current: '舊的' })).toBeNull();
+  });
+  it('同帳號：restoreError 已清掉 → 清除首頁錯誤；仍有 restoreError → 維持目前提示', () => {
+    expect(homeLoadErrorOnSignedIn({ sameAccount: true, restoreError: null, current: '無法確認登入狀態' })).toBeNull();
+    expect(homeLoadErrorOnSignedIn({ sameAccount: true, restoreError: err, current: 'X' })).toBe('X');
   });
 });
 

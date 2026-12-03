@@ -40,6 +40,18 @@ export function restoreFailedText(e: unknown): string {
   return `無法確認登入狀態與班級清單（可能是網路不穩）：${describeError(e)}。請按「重試」。`;
 }
 
+/**
+ * 登入狀態變成 signed-in 時，首頁錯誤提示（homeLoadError）該是什麼。
+ *  - 換了帳號（或剛登入）：還原失敗才顯示「無法確認登入狀態」，否則沒有錯誤；
+ *  - 同一個帳號（過期後重新登入、班級清單更新）：還原失敗的原因已清掉（restoreError 為 null）就一併清掉首頁錯誤，
+ *    否則維持目前的提示。
+ */
+export function homeLoadErrorOnSignedIn(args: { sameAccount: boolean; restoreError: unknown; current: string | null }): string | null {
+  const { sameAccount, restoreError, current } = args;
+  if (restoreError !== null) return sameAccount ? current : restoreFailedText(restoreError);
+  return null;
+}
+
 export class AuthController {
   private st: AuthState = { status: 'signed-out' };
   private restoreErr: unknown = null;
@@ -117,6 +129,7 @@ export class AuthController {
     const res: SignInResult = await this.deps.backend.signIn(idToken);
     const me: WhoAmI = { ...res.me, email: res.me.email.toLowerCase() };
     this.deps.session.set({ sessionToken: res.sessionToken, expiresAt: res.expiresAt, email: me.email, displayName: me.displayName });
+    this.restoreErr = null; // 重新登入成功：先前「還原失敗」的原因已不適用（可能換了帳號）
     this.set({ status: 'signed-in', me });
     return me;
   }
@@ -148,6 +161,7 @@ export class AuthController {
     this.deps.session.clear();
     kv?.clear();
     this.deps.onSignedOut?.();
+    this.restoreErr = null;
     this.set({ status: 'signed-out' });
   }
 }
