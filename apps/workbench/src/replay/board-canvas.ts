@@ -129,6 +129,11 @@ export function onBoardArtReady(cb: () => void): () => void {
   };
 }
 
+/** 目前還在訂閱「美術圖載好」的數量（測試用，確認沒有洩漏） */
+export function boardArtListenerCount(): number {
+  return boardArtListeners.size;
+}
+
 export function preloadBoardArt(): void {
   if (boardArtRequested || typeof Image === 'undefined') return;
   boardArtRequested = true;

@@ -1055,10 +1055,22 @@
     font-size: 13px;
     line-height: 1.35;
   }
-  /* 關閉鈕的點擊範圍維持 44px，但用負邊距不撐高提示條（頁首＋兩條橫幅合計要 ≤ 螢幕高度 30%） */
+  /* 關閉鈕可見高度 28px（不撐高提示條）；44×44 的觸控範圍用 ::after 隱形外擴，不用負邊距，外框不會超出提示條 */
   .mobile-tip-close {
-    margin: -8px 0;
+    position: relative;
+    min-width: 28px;
+    min-height: 28px;
+    margin: 0;
     padding: 0 10px;
+  }
+  .mobile-tip-close::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--touch);
+    height: var(--touch);
+    transform: translate(-50%, -50%);
   }
   .app-header {
     padding: 6px var(--gutter);
