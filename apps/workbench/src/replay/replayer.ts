@@ -7,6 +7,9 @@ import type { Trace } from '@pt/contracts';
 import { translateError } from '../errors/translate';
 import { h, setChildren } from '../ui/dom';
 import { drawBoard, fitCell, onBoardArtReady, pointToCell } from './board-canvas';
+import { buildTransition, type Transition } from './board-anim';
+import { FrameLoop } from './frame-loop';
+import { prefersReducedMotion } from './motion';
 import { ENGINE_ERROR_PREFIX } from '@pt/contracts';
 import { unitDisplayName, unitGlyph } from '../theme/units';
 import { ReplayModel, describeStep, type ReplayFrame } from './replay-model';
@@ -30,6 +33,11 @@ export function resultNotes(trace: Pick<Trace, 'truncated' | 'result'>): string[
   return notes;
 }
 
+/** 自動播放：沒有動畫的步驟（執行某一行、紀錄…）停留多久 */
+export const PLAY_STEP_MS = 350;
+/** 自動播放：動畫播完後再停多久才換下一步 */
+export const PLAY_GAP_MS = 250;
+
 const INSPECT_HINT = '點一下棋盤上的單位，可以看它的血量與位置。';
 
 export const OUTCOME_LABEL: Record<Trace['result']['outcome'], string> = {
@@ -44,8 +52,18 @@ export class Replayer {
   readonly el: HTMLElement;
   private model: ReplayModel | null = null;
   private idx = 0;
-  private timer: ReturnType<typeof setInterval> | undefined;
+  private playing = false;
   private disposed = false;
+  /** 目前這一步的動畫（只有播放、下一步、下一個行動會有；拖時間軸、上一步等直接跳過去，這裡是 null） */
+  private anim: Transition | null = null;
+  /** 這一步計時的起點（rAF 時間戳）；null = 下一幀才開始計時，這樣第一幀一定從 0 開始 */
+  private stepStart: number | null = null;
+  private animT = 0;
+  /** 自動播放：這一步要停多久才換下一步 */
+  private dwell = 0;
+  private cell = 0;
+  private hoverCell: { x: number; y: number } | null = null;
+  private readonly loop = new FrameLoop((ts) => this.tick(ts));
   private resizeObserver: ResizeObserver | null = null;
   private offBoardArt: (() => void) | null = null;
 
@@ -120,12 +138,14 @@ export class Replayer {
       }
     });
     this.canvas.addEventListener('click', (e) => this.onBoardClick(e));
+    this.canvas.addEventListener('pointermove', (e) => this.onBoardHover(e));
+    this.canvas.addEventListener('pointerleave', () => this.setHover(null));
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.render());
       this.resizeObserver.observe(this.canvasWrap);
     }
-    // 棋盤美術圖晚於第一次繪製載好時，補畫一次（否則沒在播放的棋盤會停在佔位版）
-    this.offBoardArt = onBoardArtReady(() => this.render());
+    // 棋盤美術圖（地形圖塊、單位精靈）晚於第一次繪製載好時，補畫一次（否則沒在播放的棋盤會停在佔位版）
+    this.offBoardArt = onBoardArtReady(() => this.drawCanvas());
     this.setTrace(null);
   }
 
@@ -141,6 +161,8 @@ export class Replayer {
 
   setTrace(trace: Trace | null): void {
     this.pause();
+    this.anim = null;
+    this.animT = 0;
     this.model = trace ? new ReplayModel(trace) : null;
     this.idx = 0;
     this.selectedUnitId = null;
@@ -162,39 +184,89 @@ export class Replayer {
     this.render();
   }
 
+  /** 直接跳到某一格（拖時間軸、上一步、回到開頭…）：停掉進行中的動畫，不播動畫 */
   goto(i: number): void {
+    this.moveTo(i, false);
+  }
+
+  /**
+   * 換到第 i 格。animate 為 true（播放、下一步、下一個行動）時，如果這一格是成功的移動或攻擊，就播動畫：
+   * 畫面從「上一格的單位位置」演到這一格；減少動態時不播。
+   */
+  private moveTo(i: number, animate: boolean): void {
     if (!this.model) return;
+    const prev = this.idx;
     this.idx = Math.min(Math.max(i, 0), this.model.length - 1);
+    this.anim = null;
+    this.animT = 0;
+    this.stepStart = null;
+    this.dwell = PLAY_STEP_MS;
+    if (animate && this.idx > prev && !prefersReducedMotion()) {
+      const tr = buildTransition(this.model.frame(this.idx - 1).units, this.model.frame(this.idx));
+      if (tr) {
+        this.anim = tr;
+        this.dwell = tr.duration + PLAY_GAP_MS;
+        this.loop.start();
+      }
+    }
     this.render();
   }
 
   step(d: 1 | -1): void {
     this.pause();
-    this.goto(this.idx + d);
+    this.moveTo(this.idx + d, d === 1);
   }
 
   jumpAction(d: 1 | -1): void {
     if (!this.model) return;
     this.pause();
     const t = this.model.nextAction(this.idx, d);
-    this.goto(t ?? (d === 1 ? this.model.length - 1 : 0));
+    this.moveTo(t ?? (d === 1 ? this.model.length - 1 : 0), d === 1 && t !== null);
   }
 
   togglePlay(): void {
-    if (this.timer !== undefined) return this.pause();
+    if (this.playing) return this.pause();
     if (!this.model) return;
-    if (this.idx >= this.model.length - 1) this.goto(0);
+    this.playing = true;
     this.btnPlay.textContent = '⏸ 暫停';
-    this.timer = setInterval(() => {
-      if (!this.model || this.idx >= this.model.length - 1) return this.pause();
-      this.goto(this.idx + 1);
-    }, 350);
+    if (this.idx >= this.model.length - 1) {
+      this.goto(0);
+      this.dwell = PLAY_STEP_MS; // 從頭播：先讓人看一眼開戰前的盤面
+    } else if (!this.anim) {
+      this.dwell = 0; // 立刻播下一步（如果正有動畫在播，就等它播完）
+      this.stepStart = null;
+    }
+    this.loop.start();
   }
 
+  /** 暫停自動播放；正在播的這一段動畫會自然播完（不會卡在半途） */
   pause(): void {
-    if (this.timer !== undefined) clearInterval(this.timer);
-    this.timer = undefined;
+    this.playing = false;
     this.btnPlay.textContent = '▶ 播放';
+  }
+
+  /** 每一幀：推進動畫、重畫棋盤；自動播放時，這一步停夠久了就換下一步。回傳 true = 下一幀還要再來 */
+  private tick(ts: number): boolean {
+    if (this.disposed) return false;
+    if (this.stepStart === null) this.stepStart = ts;
+    const t = ts - this.stepStart;
+    if (this.anim) {
+      if (t >= this.anim.duration) {
+        this.anim = null;
+        this.animT = 0;
+      } else {
+        this.animT = t;
+      }
+      this.drawCanvas();
+    }
+    if (this.playing && t >= this.dwell) {
+      if (!this.model || this.idx >= this.model.length - 1) {
+        this.pause();
+      } else {
+        this.moveTo(this.idx + 1, true);
+      }
+    }
+    return this.anim !== null || this.playing;
   }
 
   /** 點棋盤：用「點在畫面矩形上的比例」換成格子（棋盤可能被 CSS 縮小），找出那一格的單位 */
@@ -214,6 +286,42 @@ export class Replayer {
     this.render();
   }
 
+  /** 只重畫棋盤（動畫每一幀、美術圖載好、滑鼠移動都走這裡，不動變數表與紀錄） */
+  private drawCanvas(): void {
+    if (this.disposed) return;
+    const model = this.model;
+    if (!model) return;
+    if (this.cell <= 0) {
+      const wrapW = this.canvasWrap.clientWidth || 420;
+      const maxH = Math.max(220, Math.min(340, Math.round((globalThis.innerHeight || 720) * 0.42)));
+      this.cell = fitCell(model.trace.initial.board, wrapW, maxH);
+    }
+    const frame = model.frame(this.idx);
+    const scene = this.anim ? this.anim.sample(this.animT) : null;
+    drawBoard(this.canvas, {
+      board: model.trace.initial.board,
+      units: frame.units,
+      actingUnitId: frame.actingUnitId,
+      damage: frame.damage,
+      cell: this.cell,
+      selectedUnitId: this.selectedUnitId,
+      hoverCell: this.hoverCell,
+      visuals: scene?.visuals,
+      floaters: scene?.floaters,
+    });
+  }
+
+  private onBoardHover(e: PointerEvent): void {
+    if (!this.model || e.pointerType === 'touch') return;
+    this.setHover(pointToCell(this.model.trace.initial.board, this.canvas.getBoundingClientRect(), e.clientX, e.clientY));
+  }
+
+  private setHover(cell: { x: number; y: number } | null): void {
+    if (this.hoverCell?.x === cell?.x && this.hoverCell?.y === cell?.y) return;
+    this.hoverCell = cell;
+    if (!this.anim) this.drawCanvas(); // 動畫中每一幀都會重畫，不用另外畫
+  }
+
   private renderInspect(frame: ReplayFrame): void {
     const u = this.selectedUnitId ? frame.units.find((x) => x.id === this.selectedUnitId) : undefined;
     if (!u) return; // 沒選單位時保留目前的文字（提示、或剛點的空地／障礙物說明）
@@ -224,6 +332,8 @@ export class Replayer {
   dispose(): void {
     this.disposed = true;
     this.pause();
+    this.anim = null;
+    this.loop.dispose(); // 取消已排的 requestAnimationFrame
     this.offBoardArt?.();
     this.offBoardArt = null;
     this.resizeObserver?.disconnect();
@@ -239,16 +349,9 @@ export class Replayer {
 
     const wrapW = this.canvasWrap.clientWidth || 420;
     const maxH = Math.max(220, Math.min(340, Math.round((globalThis.innerHeight || 720) * 0.42)));
-    const cell = fitCell(board, wrapW, maxH);
+    this.cell = fitCell(board, wrapW, maxH);
     if (this.selectedUnitId && !frame.units.some((u) => u.id === this.selectedUnitId)) this.selectedUnitId = null;
-    drawBoard(this.canvas, {
-      board,
-      units: frame.units,
-      actingUnitId: frame.actingUnitId,
-      damage: frame.damage,
-      cell,
-      selectedUnitId: this.selectedUnitId,
-    });
+    this.drawCanvas();
     this.canvas.setAttribute(
       'aria-label',
       `戰場沙盤，${board.width} 乘 ${board.height}：${frame.units.map((u) => `${unitDisplayName(u)}在 ${u.x},${u.y}，${u.alive ? `血量 ${u.hp}／${u.maxHp}` : '已陣亡'}`).join('；')}`,

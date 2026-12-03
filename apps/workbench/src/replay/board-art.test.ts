@@ -37,11 +37,18 @@ describe('preloadBoardArt／onBoardArtReady', () => {
     vi.unstubAllGlobals();
   });
 
-  it('預載三張圖（印泥、山、城牆），重複呼叫只載一次', async () => {
+  it('預載三張舊版圖（印泥、山、城牆）與全部 SRPG 圖塊／精靈，重複呼叫只載一次', async () => {
     const m = await freshModule();
     m.preloadBoardArt();
     m.preloadBoardArt();
-    expect(FakeImage.instances.map((i) => i.src.split('/').pop())).toEqual(['seal-grain.webp', 'obstacle-mountain.webp', 'obstacle-wall.webp']);
+    const names = FakeImage.instances.map((i) => i.src.split('/').pop());
+    expect(names.slice(0, 3)).toEqual(['seal-grain.webp', 'obstacle-mountain.webp', 'obstacle-wall.webp']);
+    // 7 張圖塊（草 3＋障礙 4）＋ 4 種雙陣營兵種 ×2 陣營 ×2 姿勢 ＋ 黃巾賊 ×1 陣營 ×2 姿勢 = 25
+    expect(names.slice(3)).toHaveLength(25);
+    expect(FakeImage.instances.slice(3).every((i) => i.src.includes('/art/srpg/'))).toBe(true);
+    expect(names).toContain('tile-grass-a.webp');
+    expect(names).toContain('unit-bandit-ochre-attack.webp');
+    expect(names).not.toContain('unit-bandit-blue-idle.webp');
   });
 
   it('圖載完成後呼叫回呼（每載好一張一次）', async () => {

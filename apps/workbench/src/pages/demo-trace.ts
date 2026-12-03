@@ -77,8 +77,9 @@ export function buildDemoTrace(): Trace {
   };
 }
 
-/** 示範播放的節奏：每格 250ms，約 24 格 ≈ 6 秒，播完停一下再重來 */
-export const DEMO_FRAME_MS = 250;
+/** 示範播放的節奏：沒有動畫的格（執行某一行）每格 120ms；走位與攻擊播完動畫後再停 DEMO_GAP_MS；整輪播完停一下再重來 */
+export const DEMO_FRAME_MS = 120;
+export const DEMO_GAP_MS = 180;
 export const DEMO_HOLD_MS = 1600;
 /** 減少動態時顯示的靜態畫面：騎兵剛打出第一擊（有圈點、有傷害浮字） */
 export function demoStillFrame(frameCount: number): number {

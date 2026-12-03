@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { buildTransition } from '../replay/board-anim';
 import { ReplayModel } from '../replay/replay-model';
 import { rawLevels } from '../test-support/raw-levels';
-import { DEMO_CODE, DEMO_FRAME_MS, DEMO_HOLD_MS, buildDemoTrace, demoStillFrame } from './demo-trace';
+import { DEMO_CODE, DEMO_FRAME_MS, DEMO_GAP_MS, DEMO_HOLD_MS, buildDemoTrace, demoStillFrame } from './demo-trace';
 import { leakCandidateLines, publicLineSet } from '../solution-leak';
 
 describe('登入頁主視覺的示範重播', () => {
@@ -36,11 +37,19 @@ describe('登入頁主視覺的示範重播', () => {
       }
     });
   });
-  it('節奏約 6 秒：格數 × 每格時間（不含停留）落在 5～7 秒', () => {
-    const ms = (model.length - 1) * DEMO_FRAME_MS;
-    expect(ms).toBeGreaterThanOrEqual(5000);
-    expect(ms).toBeLessThanOrEqual(7000);
+  it('節奏約 7 秒：沒動畫的格 × 每格時間＋走位與攻擊的動畫長度（不含停留）落在 6～9 秒', () => {
+    let ms = 0;
+    for (let i = 1; i < model.length; i += 1) {
+      const tr = buildTransition(model.frame(i - 1).units, model.frame(i));
+      ms += tr ? tr.duration + DEMO_GAP_MS : DEMO_FRAME_MS;
+    }
+    expect(ms).toBeGreaterThanOrEqual(6000);
+    expect(ms).toBeLessThanOrEqual(9000);
     expect(DEMO_HOLD_MS).toBeGreaterThan(0);
+  });
+  it('示範裡有走位、攻擊與倒下的動畫（登入頁播得出來）', () => {
+    const trs = model.frames.slice(1).map((f, i) => buildTransition(model.frame(i).units, f));
+    expect(trs.filter(Boolean)).toHaveLength(7); // 3 次走位＋4 次攻擊（最後一擊讓黃巾兵倒下）
   });
   it('減少動態時的靜態畫面在範圍內，而且有朱筆圈點（有行號）', () => {
     const i = demoStillFrame(model.length);
