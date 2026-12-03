@@ -22,12 +22,15 @@ export interface GradeCsvRow {
  * - 1 = all other submitted cases (including diagnosedSample with reasonMatched === false)
  */
 export function computeExitTicketLevel(ticket: ExitTicket | undefined): ExitTicketLevel {
-  if (!ticket) {
+  // 歷史資料可能格式異常（例如 ticket 是 {} 或 note 不是字串）：不得拋錯，
+  // 一律視為「有交但未達標」= 1；JSON 本身不是物件則視為未交。
+  if (typeof ticket !== 'object' || ticket === null || Array.isArray(ticket)) {
     return 0;
   }
-  const hasEnoughNote = ticket.note.trim().length >= 8;
+  const note: unknown = ticket.note;
+  const hasEnoughNote = typeof note === 'string' && note.trim().length >= 8;
   const diagnosisOk = !ticket.diagnosedSample || ticket.reasonMatched === true;
-  if (ticket.lineVerified && hasEnoughNote && diagnosisOk) {
+  if (ticket.lineVerified === true && hasEnoughNote && diagnosisOk) {
     return 2;
   }
   return 1;

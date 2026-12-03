@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readRawLevels, stripLevelJson } from '../build/strip-levels';
+import { isLevelFileName, isLevelModuleId, readRawLevels, stripLevelJson, stripLevelSecrets } from '../build/strip-levels';
 import { MIN_LEAK_LINE_LENGTH, findLeaks, leakCandidateLines } from './solution-leak';
 import { getLevel, listLevelEntries, toPublicLevel } from './level-source';
 import { rawLevel, rawLevels } from './test-support/raw-levels';
@@ -97,5 +100,42 @@ describe('建置外掛 stripLevelJson（打包時剝除）', () => {
 
   it('readRawLevels 讀得到每一關的完整資料（給洩漏檢查用）', () => {
     expect(readRawLevels().map((l) => l.id)).toEqual(['js-s1-u01', 'js-s1-u02', 'js-s1-u03', 'js-s1-u04']);
+  });
+});
+
+describe('建置外掛：比對 content/levels/ 底下所有關卡檔（index.json 除外）', () => {
+  it('isLevelFileName／isLevelModuleId：js-*、gas-* 都算，index.json 與其他資料夾不算', () => {
+    expect(isLevelFileName('js-s1-u01.json')).toBe(true);
+    expect(isLevelFileName('gas-s1-u01.json')).toBe(true);
+    expect(isLevelFileName('index.json')).toBe(false);
+    expect(isLevelFileName('notes.txt')).toBe(false);
+    expect(isLevelModuleId('/repo/content/levels/gas-s2-u03.json')).toBe(true);
+    expect(isLevelModuleId('C:\\repo\\content\\levels\\js-s1-u01.json')).toBe(true);
+    expect(isLevelModuleId('/repo/content/levels/index.json')).toBe(false);
+    expect(isLevelModuleId('/repo/content/other/gas-s1-u01.json')).toBe(false);
+  });
+
+  it('transform 會剝除 gas-* 關卡的 solution／teacherNotes，index.json 與 ?raw 匯入不動', () => {
+    const plugin = stripLevelSecrets();
+    const transform = plugin.transform as unknown as (code: string, id: string) => { code: string } | null;
+    const gas = JSON.stringify({ id: 'gas-s1-u01', solution: 'SECRET', teacherNotes: ['n'], title: 't' });
+    const out = transform(gas, '/repo/content/levels/gas-s1-u01.json');
+    expect(out).not.toBeNull();
+    expect(out?.code).not.toContain('SECRET');
+    expect(JSON.parse(out?.code ?? '{}')).toEqual({ id: 'gas-s1-u01', title: 't' });
+    expect(transform(gas, '/repo/content/levels/index.json')).toBeNull();
+    expect(transform(gas, '/repo/content/levels/gas-s1-u01.json?raw')).toBeNull();
+  });
+
+  it('readRawLevels 讀得到 gas-* 關卡（洩漏檢查才會涵蓋），且跳過 index.json', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pt-levels-'));
+    try {
+      writeFileSync(join(dir, 'js-s1-u01.json'), JSON.stringify({ id: 'js-s1-u01', solution: 'a', teacherNotes: [] }), 'utf8');
+      writeFileSync(join(dir, 'gas-s1-u01.json'), JSON.stringify({ id: 'gas-s1-u01', solution: 'b' }), 'utf8');
+      writeFileSync(join(dir, 'index.json'), JSON.stringify({ id: 'index', solution: 'zzz' }), 'utf8');
+      expect(readRawLevels(dir).map((l) => l.id)).toEqual(['gas-s1-u01', 'js-s1-u01']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

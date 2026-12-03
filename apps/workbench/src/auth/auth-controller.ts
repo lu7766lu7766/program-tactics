@@ -10,7 +10,7 @@
 import type { SignInResult, StorageApi, WhoAmI } from '@pt/contracts';
 import { AccountKv } from '../util/account-kv';
 import type { KeyValueStore } from '../util/kv';
-import { isAuthError } from '../storage/rpc-error';
+import { describeError, isAuthError } from '../storage/rpc-error';
 import type { SignInApi } from '../storage/rpc-storage';
 import type { SessionStore } from '../storage/session-store';
 
@@ -35,8 +35,26 @@ export interface AuthDeps {
   signOutTimeoutMs?: number;
 }
 
+/** 重新整理後還原登入狀態失敗（沒網路等）時，首頁要顯示的中文提示。 */
+export function restoreFailedText(e: unknown): string {
+  return `無法確認登入狀態與班級清單（可能是網路不穩）：${describeError(e)}。請按「重試」。`;
+}
+
+/**
+ * 登入狀態變成 signed-in 時，首頁錯誤提示（homeLoadError）該是什麼。
+ *  - 換了帳號（或剛登入）：還原失敗才顯示「無法確認登入狀態」，否則沒有錯誤；
+ *  - 同一個帳號（過期後重新登入、班級清單更新）：還原失敗的原因已清掉（restoreError 為 null）就一併清掉首頁錯誤，
+ *    否則維持目前的提示。
+ */
+export function homeLoadErrorOnSignedIn(args: { sameAccount: boolean; restoreError: unknown; current: string | null }): string | null {
+  const { sameAccount, restoreError, current } = args;
+  if (restoreError !== null) return sameAccount ? current : restoreFailedText(restoreError);
+  return null;
+}
+
 export class AuthController {
   private st: AuthState = { status: 'signed-out' };
+  private restoreErr: unknown = null;
   private listeners = new Set<(s: AuthState) => void>();
   private readonly now: () => number;
 
@@ -64,6 +82,11 @@ export class AuthController {
     }
   }
 
+  /** 開啟網頁時還原登入狀態失敗（非驗證類錯誤）的原因；沒失敗或之後已成功重新載入則為 null */
+  get restoreError(): unknown {
+    return this.restoreErr;
+  }
+
   /** 目前（或剛過期）的帳號 email；未登入 null */
   get email(): string | null {
     if (this.st.status === 'signed-in') return this.st.me.email;
@@ -79,6 +102,7 @@ export class AuthController {
 
   /** 開啟網頁時：沿用 sessionStorage 裡還沒過期的 Session（重新整理不用再登入） */
   async restore(): Promise<void> {
+    this.restoreErr = null;
     const stored = this.deps.session.get();
     if (!stored) return;
     if (stored.expiresAt * 1000 <= this.now()) {
@@ -94,8 +118,10 @@ export class AuthController {
       if (isAuthError(e)) {
         this.deps.session.clear();
         this.set({ status: 'signed-out' });
+        return;
       }
-      // 其他錯誤（沒網路）：先維持登入狀態，首頁會提示重新載入班級
+      // 其他錯誤（沒網路）：先維持登入狀態，記下原因；首頁會顯示提示與「重試」按鈕（見 restoreError）
+      this.restoreErr = e;
     }
   }
 
@@ -103,6 +129,7 @@ export class AuthController {
     const res: SignInResult = await this.deps.backend.signIn(idToken);
     const me: WhoAmI = { ...res.me, email: res.me.email.toLowerCase() };
     this.deps.session.set({ sessionToken: res.sessionToken, expiresAt: res.expiresAt, email: me.email, displayName: me.displayName });
+    this.restoreErr = null; // 重新登入成功：先前「還原失敗」的原因已不適用（可能換了帳號）
     this.set({ status: 'signed-in', me });
     return me;
   }
@@ -111,6 +138,7 @@ export class AuthController {
   async refreshMe(): Promise<WhoAmI | null> {
     if (this.st.status !== 'signed-in') return null;
     const me = await this.deps.storage.whoami();
+    this.restoreErr = null;
     const next: WhoAmI = { ...me, email: me.email.toLowerCase() };
     if (this.st.status === 'signed-in') this.set({ status: 'signed-in', me: next });
     return next;
@@ -133,6 +161,7 @@ export class AuthController {
     this.deps.session.clear();
     kv?.clear();
     this.deps.onSignedOut?.();
+    this.restoreErr = null;
     this.set({ status: 'signed-out' });
   }
 }

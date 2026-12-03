@@ -102,6 +102,30 @@ export class SafeLocalKv implements KeyValueStore {
   }
 }
 
+/** 取得瀏覽器 sessionStorage；不可用（無痕封鎖、不存在）時回 undefined */
+export function tryGetSessionStorage(get: () => Storage | undefined = () => globalThis.sessionStorage): Storage | undefined {
+  try {
+    const ss = get();
+    if (!ss) return undefined;
+    const probe = '__pt_probe__';
+    ss.setItem(probe, '1');
+    ss.removeItem(probe);
+    return ss;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 登入 Session 專用的儲存：只用 sessionStorage（關掉分頁就失效）。
+ * sessionStorage 不可用時退回 MemoryKv——絕對不能退回 localStorage，否則 sessionToken 會被寫進磁碟，
+ * 在共用電腦上關掉瀏覽器後仍然留著。
+ */
+export function createSessionKv(get?: () => Storage | undefined): KeyValueStore {
+  const ss = tryGetSessionStorage(get);
+  return ss ? new SafeLocalKv(ss) : new MemoryKv();
+}
+
 export function readJson<T>(kv: KeyValueStore, key: string, fallback: T): T {
   try {
     const raw = kv.get(key);
