@@ -19,14 +19,14 @@
 
 | 檔名 | 用途 | 尺寸（px） | 檔案大小 | 透明背景 | 規格上限 |
 |---|---|---|---|---|---|
-| `tally-left.webp` | 青銅虎符左半（頭部＋前足） | `140×96` | `5,894 B` (`5.8 KB`) | 是 | `<= 20 KB` |
-| `tally-right.webp` | 青銅虎符右半（後軀＋虎尾） | `140×96` | `4,996 B` (`4.9 KB`) | 是 | `<= 20 KB` |
-| `tally-left@2x.webp` | 青銅虎符左半 `@2x` | `280×192` | `13,838 B` (`13.5 KB`) | 是 | `<= 20 KB` |
-| `tally-right@2x.webp` | 青銅虎符右半 `@2x` | `280×192` | `9,466 B` (`9.2 KB`) | 是 | `<= 20 KB` |
-| `tally-gold-left.webp` | 金色虎符左半（挑戰題） | `140×96` | `6,464 B` (`6.3 KB`) | 是 | `<= 20 KB` |
-| `tally-gold-right.webp` | 金色虎符右半（挑戰題） | `140×96` | `5,612 B` (`5.5 KB`) | 是 | `<= 20 KB` |
-| `tally-gold-left@2x.webp` | 金色虎符左半 `@2x` | `280×192` | `14,506 B` (`14.2 KB`) | 是 | `<= 20 KB` |
-| `tally-gold-right@2x.webp` | 金色虎符右半 `@2x` | `280×192` | `10,802 B` (`10.5 KB`) | 是 | `<= 20 KB` |
+| `tally-left.webp` | 青銅虎符左半（頭部＋前足伏臥＋錯金篆書＋雙凸一凹榫卯） | `140×96` | `5,106 B` (`5.0 KB`) | 是 | `<= 20 KB` |
+| `tally-right.webp` | 青銅虎符右半（後軀＋捲尾＋錯金篆書＋一凸雙凹榫卯） | `140×96` | `5,970 B` (`5.8 KB`) | 是 | `<= 20 KB` |
+| `tally-left@2x.webp` | 青銅虎符左半 `@2x` | `280×192` | `11,602 B` (`11.3 KB`) | 是 | `<= 20 KB` |
+| `tally-right@2x.webp` | 青銅虎符右半 `@2x` | `280×192` | `14,010 B` (`13.7 KB`) | 是 | `<= 20 KB` |
+| `tally-gold-left.webp` | 金色虎符左半（挑戰題，深色篆書刻紋＋雙凸一凹榫卯） | `140×96` | `5,540 B` (`5.4 KB`) | 是 | `<= 20 KB` |
+| `tally-gold-right.webp` | 金色虎符右半（挑戰題，深色篆書刻紋＋一凸雙凹榫卯） | `140×96` | `6,502 B` (`6.3 KB`) | 是 | `<= 20 KB` |
+| `tally-gold-left@2x.webp` | 金色虎符左半 `@2x` | `280×192` | `13,034 B` (`12.7 KB`) | 是 | `<= 20 KB` |
+| `tally-gold-right@2x.webp` | 金色虎符右半 `@2x` | `280×192` | `15,348 B` (`15.0 KB`) | 是 | `<= 20 KB` |
 | `seal-grain.webp` | 印璽蓋印顆粒疊層（可無縫平鋪） | `256×256` | `9,158 B` (`8.9 KB`) | 是 | `<= 25 KB` |
 | `bg-shanshui.webp` | 登入頁淡墨山水＋隱約沙盤格線（約 10% 濃度） | `1600×900` | `50,854 B` (`49.7 KB`) | 是 | `<= 60 KB` |
 | `favicon.svg` | 網站書籤向量圖示（朱砂篆刻「令」字方印） | `64×64` (`viewBox`) | `1,499 B` (`1.5 KB`) | 是 | — |
@@ -35,22 +35,37 @@
 | `apple-touch-icon.png` | iOS 主畫面圖示（宣紙 `#EDEBE5` 實底） | `180×180` | `24,320 B` (`23.8 KB`) | 否（iOS 實底） | — |
 | `obstacle-mountain.webp` | 沙盤障礙物：山嶽（單色墨線簡筆） | `128×128` | `5,476 B` (`5.3 KB`) | 是 | `<= 10 KB` |
 | `obstacle-wall.webp` | 沙盤障礙物：城牆關隘（單色墨線簡筆） | `128×128` | `6,404 B` (`6.3 KB`) | 是 | `<= 10 KB` |
-| `_preview.png` | 宣紙底色（`#EDEBE5`）總覽驗收圖 | `1400×1220` | `516,541 B` (`504.4 KB`) | 否 | — |
+| `../art-preview/_preview.png` | 宣紙底色（`#EDEBE5`）總覽驗收圖（置於 `apps/workbench/art-preview/_preview.png`，不隨網站部署） | `1400×1488` | `664,479 B` (`648.9 KB`) | 否 | — |
 
 ---
 
 ## 二、虎符左右接合座標與前端組裝規格
 
-左右兩半採用相同畫布尺寸與精準垂直剖面，前端只需水平緊貼（`gap: 0`）即可完全密合為一隻伏臥猛虎：
+虎符採古代青銅器**伏臥低浮雕**側面扁平造型（四肢收伏於腹下貼平底線），並於軀幹中段設有一條乾淨的**直線接合面＋三組凹凸互鎖「榫卯」小齒**（左半「兩凸一凹」、右半「一凸兩凹」）。左右兩半分離時各自完整收邊，合符時將右半向左疊合齒深距離（`1x` 重疊 `10 px`、`@2x` 重疊 `20 px`），即可完全咬合密合為一體：
 
-- **1x 規格**（合符總寬 `280 px` × 高 `96 px`）：
-  - 左半（`tally-left.webp` / `tally-gold-left.webp`）：畫布 `140×96 px`，虎身不透明區域 `x: 13..140`（寬 `127 px`），**右接合面在畫布右緣 `x = 140`**（邊緣像素 `x = 139`，剖面垂直區間 `y = 32..67`）。
-  - 右半（`tally-right.webp` / `tally-gold-right.webp`）：畫布 `140×96 px`，虎身不透明區域 `x: 0..126`（寬 `126 px`），**左接合面在畫布左緣 `x = 0`**（剖面垂直區間 `y = 32..67`）。
-  - **接合方式**：將左半置於 `(0, 0)`、右半置於 `(140, 0)`（CSS `display: flex; gap: 0;`，等比例縮放時維持 `aspect-ratio: 140 / 96` 與相同高度即可無縫吻合）。
-- **@2x 規格**（合符總寬 `560 px` × 高 `192 px`）：
-  - 左半（`tally-left@2x.webp` / `tally-gold-left@2x.webp`）：畫布 `280×192 px`，虎身 `x: 31..280`，右接合面 `x = 280`（`y = 64..134`）。
-  - 右半（`tally-right@2x.webp` / `tally-gold-right@2x.webp`）：畫布 `280×192 px`，虎身 `x: 0..248`，左接合面 `x = 0`（`y = 64..134`）。
-- **小尺寸辨識度檢查**：經 `_preview.png` 實測，即使縮小至單半 `48 px` 寬（合符 `96 px`）或全虎 `48 px` 寬，虎耳、張口、前伏爪、弓背與捲尾輪廓仍可清晰辨識，且青銅與金色版本色彩對比明確。
+- **1x 規格**（單半畫布 `140×96 px`，合符總寬 `270 px` × 高 `96 px`，重疊區 `10 px`）：
+  - **虎身總範圍（合符座標）**：`x = 10..264 px`，`y = 8..84 px`（伏臥平底基線 `y = 84 px`）。
+  - **直線接合面基準線**：合符 `x = 135 px`（即左半畫布 `x = 135`、右半畫布 `x = 5`），剖面垂直區間為 `y = 33.5..83.5 px`。
+  - **榫卯小齒座標（齒深 `±5 px`，齒緣帶 `0.75 px` 微導角）**：
+    - 上肩平段：`y = 33.5..42.5`（基準 `x_join = 135`｜左半 `135`、右半 `5`）
+    - 上齒（**左凸榫／右凹卯**）：`y = 42.5..52.0`（左半凸至 `x = 140`、右半凹至 `x = 10`）
+    - 中上平階：`y = 52.0..54.5`（基準 `x_join = 135`｜左半 `135`、右半 `5`）
+    - 中齒（**左凹卯／右凸榫**）：`y = 54.5..64.5`（左半凹至 `x = 130`、右半凸至 `x = 0`）
+    - 中下平階：`y = 64.5..67.0`（基準 `x_join = 135`｜左半 `135`、右半 `5`）
+    - 下齒（**左凸榫／右凹卯**）：`y = 67.0..76.0`（左半凸至 `x = 140`、右半凹至 `x = 10`）
+    - 下肩平段：`y = 76.0..83.5`（基準 `x_join = 135`｜左半 `135`、右半 `5`）
+  - **前端組裝方式**：將左半置於 `(0, 0)`、右半水平緊接並設定 **`margin-left: -10px`**（若依單半寬度等比例縮放，使用 `margin-left: calc(-10 / 140 * 100%)`，即 `-7.1429%`；兩張圖片保持 `aspect-ratio: 140 / 96` 與相同高度即可精準互鎖對齊）。
+- **@2x 規格**（單半畫布 `280×192 px`，合符總寬 `540 px` × 高 `192 px`，重疊區 `20 px`）：
+  - **虎身總範圍（合符座標）**：`x = 19..528 px`，`y = 16..169 px`（伏臥平底基線 `y = 169 px`）。
+  - **直線接合面基準線**：合符 `x = 270 px`（左半畫布 `x = 270`、右半畫布 `x = 10`），剖面垂直區間為 `y = 67..167 px`。
+  - **榫卯小齒座標（齒深 `±10 px`）**：
+    - 上齒（左凸榫／右凹卯）：`y = 85..104`（左半凸至 `x = 280`／右半凹至 `x = 20`）
+    - 中齒（左凹卯／右凸榫）：`y = 109..129`（左半凹至 `x = 260`／右半凸至 `x = 0`）
+    - 下齒（左凸榫／右凹卯）：`y = 134..152`（左半凸至 `x = 280`／右半凹至 `x = 20`）
+  - **前端組裝方式**：右半設定 `margin-left: -20px`（等比例縮放同樣為單半寬度之 `-7.1429%`）。
+- **銘文安全區與小尺寸辨識度**：
+  - 左半錯金／刻紋篆書（四字）位於 `x = 75..124`（`1x`），右半四字位於 `x = 16..64`（`1x`右半畫布），均避開 `±5 px` 榫卯區間，分離與合符時字跡均完整不被切斷。
+  - 經 `apps/workbench/art-preview/_preview.png` 實測，縮小至單半 `48 px` 寬或全虎 `48 px` 寬時，立耳、虎首、前伏爪、低矮長身、捲尾與青銅／金色色調仍具清晰辨識度。
 
 ---
 
@@ -61,14 +76,18 @@
    - 模型：`stabilityai/stable-diffusion-xl-base-1.0` 搭配 `madebyollin/sdxl-vae-fp16-fix`（`EulerDiscreteScheduler`）
    - 去背模型：`rembg`（`bria-rmbg-2.0.onnx`）
 2. **本地後製與向量繪製**：
-   - Python 3 + Pillow + NumPy（色票調色、剖面斜角導邊、`256×256` 半平移菱形無縫平鋪、淡墨 Alpha 提取與沙盤格線繪製）
-   - ImageMagick `magick`（SVG 轉點陣）與 `cwebp`（WebP 壓縮與無損調色盤優化）
+   - Python 3 + Pillow + NumPy（`4×` 超取樣低浮雕斜角與陰刻溝紋計算、錯金／深色小篆銘文鑲嵌、三齒互鎖榫卯剖面切割、各向同性古銅肌理疊合、`256×256` 半平移菱形無縫平鋪、淡墨 Alpha 提取與沙盤格線繪製）
+   - Google Chrome Headless / ImageMagick `magick`（向量 SVG 精準算圖與總覽圖輸出）與 `cwebp`（WebP 壓縮與 Alpha 最佳化）
 
 ### 生成提示詞（Prompts）
-- **青銅虎符（Text2Img, `1344×576`, seed `505` 後水平翻轉朝左）**：
-  > `museum artifact photograph on pure solid white background, single ancient Chinese Qin dynasty bronze tiger tally, full side profile view facing left, crouching tiger figurine cast in aged dark patinated bronze, clean bold recognizable silhouette, minimalist archaic bronze relief lines and subtle engraved inscription grooves on flank, alert ears, curved tail, tucked paws, flat studio lighting, centered, isolated on pure #FFFFFF white background, high contrast, sculptural form, no stand, no base`
-- **金色虎符（Img2Img from `tiger_bronze_s505_left`, strength `0.45`, seed `1102`）**：
-  > `ancient Chinese gilded imperial gold tiger tally artifact on clean light background, warm antique burnished gold metal #C9A14A and ochre #C08A2E patina, crisp archaic engraved inscription grooves, clean flat museum lighting, bold stylized sculptural crouching tiger silhouette, no shadow`
+- **虎符側面剪影與低浮雕基準探索（SDXL Text2Img, `1344×576`, seeds `101`/`303`/`505`/`833`）**：
+  > `flat 2D archaeological museum line drawing of a Qin dynasty bronze crouching tiger tally facing left, recumbent tiger lying low with tucked paws, long flat body, small ears, coiled tail, subtle archaic bronze relief contour, clean solid silhouette on pure #FFFFFF white background, no border, no shadow`
+- **青銅虎符質感化與古銅肌理（SDXL Img2Img `strength=0.35`, seed `401` ＋ Text2Img `tex_bronze`, seed `511`）**：
+  > `flat 2D archaic Qin dynasty bronze tiger tally bas-relief plaque facing left, flat matte antique bronze #7A6243 with gold-inlaid seal script characters along torso, subtle low-relief engraved lines, no 3D shadow, pure #FFFFFF background`
+  > `flat top-down macro surface texture of ancient Chinese cast bronze #7A6243, subtle antique mineral patina, fine matte metallic grain, uniform even lighting, no objects, no border`
+- **金色虎符質感化與後製（SDXL Img2Img `strength=0.38`, seed `403` ＋ 本地低浮雕重繪）**：
+  > `flat 2D archaic Chinese gilded gold tiger tally bas-relief plaque facing left, matte burnished antique gold #C9A14A with dark recessed engraved seal script characters along torso, flat low-relief cloud scroll lines, pure #FFFFFF background`
+  - 因 SDXL 容易帶入立體陰影或模糊小篆筆畫，最終虎符 8 檔皆以向量伏臥低浮雕輪廓（`1080×384` `4×` 超取樣）為基底，結合古銅／鎏金微粒肌理、`#7A6243`（錯金 `#D9B458` 篆書）與 `#C9A14A`（深色 `#3E2B12` 篆書）定色，並於 `x = 135` 基準線精確切割三齒互鎖榫卯，降採樣至 `@2x`（`280×192`）與 `1x`（`140×96`）。
 - **印璽質感疊層（Text2Img, `1024×1024`, seed `601`）**：
   > `flat top-down macro scan of traditional Chinese vermilion seal ink paste texture on smooth xuan paper, uniform fine mottled speckles and organic stone-carved micro-voids, even texture across entire frame, seamless surface grain, no border, no circle, no stamp shape, no characters, no text, high detail macro texture`
 - **淡墨山水背景（Text2Img, `1344×768`, seed `702`）**：
