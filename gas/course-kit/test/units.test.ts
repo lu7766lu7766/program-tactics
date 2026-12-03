@@ -58,7 +58,7 @@ const UNITS: UnitSpec[] = [
     runnerFn: 'runUnit01',
     starter: u01Starter,
     skeleton: u01Skeleton,
-    skeletonAnswer: '勇者已就緒！',
+    skeletonAnswer: '主將已就緒！',
     solution: u01Solution,
     testsWrapper: u01Tests,
     hints: u01Hints,

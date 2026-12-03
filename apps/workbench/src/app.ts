@@ -34,8 +34,11 @@ import {
   type BaseInfo,
 } from './submit/build';
 import type { SubmitQueue, QueueSnapshot } from './submit/queue';
+import { dismissMobileTip, isMobileTipDismissed, MOBILE_TIP_TEXT } from './theme/mobile-tip';
 import { accountBar } from './ui/account-bar';
+import { setButtonLabel } from './ui/button-label';
 import { h, setChildren } from './ui/dom';
+import { TallyBar } from './ui/tally-bar';
 import { readJson, writeJson, type KeyValueStore } from './util/kv';
 
 export interface AppDeps {
@@ -130,15 +133,19 @@ export class WorkbenchApp {
   private elEngineNotice = h('div', { class: 'engine-notice', attrs: { role: 'status', hidden: '' } });
   private elFooter = h('footer', { class: 'app-footer' });
   private unsubEngine: (() => void) | undefined;
-  private elTimer = h('span', { class: 'chip chip-timer' });
-  private elAp = h('span', { class: 'chip chip-ap' });
+  private elTimerMain = h('span', { class: 'chip-main' });
+  private elTimerSub = h('span', { class: 'chip-sub' });
+  private elTimer = h('span', { class: 'chip chip-timer' }, this.elTimerMain, this.elTimerSub);
+  /** 頁首的虎符行動點槽 */
+  private tally = new TallyBar();
+  private elRightPane!: HTMLElement;
   private elQueue = h('span', { class: 'chip chip-queue' });
   private elStatus = h('div', { class: 'status-strip' });
   private elTestsPane = h('div', { class: 'pane-scroll' });
   private elBattleControls = h('div', { class: 'battle-controls' });
   private elBattleMsg = h('div', { class: 'battle-msg' });
   private elEditorHost = h('div', { class: 'editor-host' });
-  private elReplayHost = h('div', { class: 'editor-host', attrs: { hidden: '' } });
+  private elReplayHost = h('div', { class: 'editor-host is-replay', attrs: { hidden: '' } });
   private elLeftTabs = h('div', { class: 'seg' });
   private elRightTabs = h('div', { class: 'tabs', attrs: { role: 'tablist' } });
   private elPanes: Record<RightTab, HTMLElement> = {
@@ -240,18 +247,19 @@ export class WorkbenchApp {
       h('button', { class: 'seg-btn', type: 'button', text: label, dataset: { view: id }, on: { click: () => this.setLeftView(id) } });
     setChildren(this.elLeftTabs, segBtn('edit', '我的程式'), segBtn('replay', '重播程式碼'));
 
-    this.btnRunTests = h('button', { class: 'btn btn-primary', type: 'button', text: '▶ 執行測資', on: { click: () => void this.runTests() } });
+    this.btnRunTests = h('button', { class: 'btn btn-primary btn-run', type: 'button', dataset: { action: 'run-tests' }, on: { click: () => void this.runTests() } });
+    setButtonLabel(this.btnRunTests, '執行測資', '領取虎符');
     this.btnRestore = h('button', {
       class: 'btn',
       type: 'button',
-      text: '↺ 還原上一個可執行版',
       title: '回到最後一次通過語法檢查的版本',
       on: { click: () => this.restoreLastGood() },
     });
+    setButtonLabel(this.btnRestore, '↺ 還原上一版');
     const left = h(
       'section',
       { class: 'left-pane' },
-      h('div', { class: 'pane-head' }, this.elLeftTabs, h('div', { class: 'pane-actions' }, this.btnRestore, this.btnRunTests)),
+      h('div', { class: 'pane-head' }, h('h2', { class: 'pane-title', text: '軍令' }), this.elLeftTabs, h('div', { class: 'pane-actions' }, this.btnRestore, this.btnRunTests)),
       h('div', { class: 'editor-stack' }, this.elEditorHost, this.elReplayHost),
       this.elStatus,
     );
@@ -271,7 +279,8 @@ export class WorkbenchApp {
       h('option', { value: 'hard', text: '困難（有暴擊）' }),
     );
     this.selDifficulty.value = this.saved.difficulty;
-    this.btnBattle = h('button', { class: 'btn btn-primary', type: 'button', text: '⚔ 開始對戰', on: { click: () => void this.startBattle() } });
+    this.btnBattle = h('button', { class: 'btn btn-primary btn-battle', type: 'button', dataset: { action: 'start-battle' }, on: { click: () => void this.startBattle() } });
+    setButtonLabel(this.btnBattle, '開始對戰', '出陣');
     this.btnViewMine = h('button', { class: 'btn btn-sm', type: 'button', text: '看我的對戰', on: { click: () => this.lastBattle && this.showTrace('battle', this.lastBattle) } });
     this.btnViewSample = h('button', { class: 'btn btn-sm', type: 'button', text: '看診斷範例', on: { click: () => this.sampleTrace && this.showTrace('sample', this.sampleTrace) } });
     setChildren(this.elBattleControls, this.selDifficulty, this.btnBattle, this.btnViewMine, this.btnViewSample, this.elBattleMsg);
@@ -309,35 +318,40 @@ export class WorkbenchApp {
     this.elPanes.rank.appendChild(this.rank.el);
     this.elPanes.hints.appendChild(this.solutionCard.el);
     const right = h('section', { class: 'right-pane' }, this.elRightTabs, h('div', { class: 'tab-panes' }, ...Object.values(this.elPanes)));
+    this.elRightPane = right;
 
     const header = h(
       'header',
-      { class: 'app-header' },
+      { class: 'app-header app-header-bench' },
       h(
         'div',
         { class: 'brand' },
-        h('button', { class: 'btn btn-sm', type: 'button', text: '← 首頁', title: '回首頁（換班級或自由練習）', dataset: { action: 'home' }, on: { click: () => this.deps.account.onHome() } }),
-        ' ',
-        h('strong', { text: '戰棋程式課' }),
+        h('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: '← 首頁', title: '回首頁（換班級或自由練習）', dataset: { action: 'home' }, on: { click: () => this.deps.account.onHome() } }),
+        h('strong', { class: 'brand-name', text: '戰棋程式課' }),
       ),
-      h('div', { class: 'level-title' }, this.buildLevelMenu(), h('span', { class: 'muted', text: `　${this.level.concept}` })),
+      h('div', { class: 'level-title' }, this.buildLevelMenu(), h('span', { class: 'level-concept', text: this.level.concept })),
+      h('div', { class: 'header-tally' }, this.tally.el),
       h(
         'div',
         { class: 'header-chips' },
-        this.elAp,
         this.elTimer,
         this.elQueue,
         this.deps.context.mode === 'class'
           ? h('span', { class: 'chip', text: this.alias, title: `你在「${this.deps.context.cls.name}」的匿名代號` })
           : null,
+      ),
+      h(
+        'div',
+        { class: 'header-account' },
         this.deps.onOpenTeacher
-          ? h('button', { class: 'btn btn-sm', type: 'button', text: '老師管理', on: { click: () => this.deps.onOpenTeacher?.() } })
+          ? h('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: '老師管理', on: { click: () => this.deps.onOpenTeacher?.() } })
           : null,
         accountBar({ displayName: this.deps.account.displayName, onSignOut: this.deps.account.onSignOut }),
       ),
     );
 
-    setChildren(root, header, this.buildContextBanner(), this.elEngineNotice, h('main', { class: 'app-main' }, left, right), this.elFooter);
+    root.classList.add('is-workbench');
+    setChildren(root, header, this.buildMobileTip(), this.buildContextBanner(), this.elEngineNotice, h('main', { class: 'app-main' }, left, right), this.elFooter);
     this.renderEngineStatus();
     this.unsubEngine = this.deps.engineStatus?.subscribe(() => this.renderEngineStatus());
     this.setRightTab('tests');
@@ -348,6 +362,33 @@ export class WorkbenchApp {
     this.renderBattleMsg();
     this.syncExitPanel();
     this.setStatus('info', '寫好程式後按「執行測資」。');
+  }
+
+  /** 窄螢幕（< 640px，由 CSS 決定何時顯示）頂端的提示；按關閉後記在這個帳號的本機儲存，不再顯示 */
+  private buildMobileTip(): HTMLElement {
+    const bar = h('div', { class: 'mobile-tip', attrs: { role: 'note' }, dataset: { role: 'mobile-tip' } });
+    if (isMobileTipDismissed(this.deps.kv)) {
+      bar.hidden = true;
+      return bar;
+    }
+    setChildren(
+      bar,
+      h('span', { class: 'mobile-tip-text', text: MOBILE_TIP_TEXT }),
+      h('button', {
+        class: 'mobile-tip-close',
+        type: 'button',
+        text: '關閉',
+        attrs: { 'aria-label': '關閉提示' },
+        dataset: { action: 'dismiss-mobile-tip' },
+        on: {
+          click: () => {
+            dismissMobileTip(this.deps.kv);
+            bar.hidden = true;
+          },
+        },
+      }),
+    );
+    return bar;
   }
 
   /** 標示目前是哪個班、還是自由練習（不記錄） */
@@ -417,6 +458,13 @@ export class WorkbenchApp {
       const on = b.dataset.tab === tab;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', String(on));
+      // 窄螢幕分頁列可以橫向捲動：讓目前這一頁的標籤留在可見範圍
+      if (on) {
+        const bar = this.elRightTabs;
+        if (b.offsetLeft < bar.scrollLeft || b.offsetLeft + b.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+          bar.scrollLeft = Math.max(0, b.offsetLeft - (bar.clientWidth - b.offsetWidth) / 2);
+        }
+      }
     });
     (Object.keys(this.elPanes) as RightTab[]).forEach((k) => {
       this.elPanes[k].hidden = k !== tab;
@@ -455,7 +503,8 @@ export class WorkbenchApp {
   private tick(): void {
     const el = this.elapsed();
     const remain = FILL_IN_UNLOCK_MS - el;
-    this.elTimer.textContent = `⏱ ${formatClock(el)}${remain > 0 ? `（第 18 分鐘解鎖提示）` : '（提示已全部解鎖）'}`;
+    this.elTimerMain.textContent = `⏱ ${formatClock(el)}`;
+    this.elTimerSub.textContent = remain > 0 ? '（第 18 分鐘解鎖提示）' : '（提示已全部解鎖）';
     this.elTimer.classList.toggle('chip-unlocked', remain <= 0);
     this.hints.refresh();
   }
@@ -577,9 +626,7 @@ export class WorkbenchApp {
   private renderTests(): void {
     const stale = this.report !== null && this.reportCode !== this.editor.getCode();
     renderTestsPanel(this.elTestsPane, this.level, { report: this.report, reportCode: this.reportCode, running: this.testsRunning, stale });
-    this.elAp.textContent = this.report ? `AP ${this.report.actionPoints}` : 'AP —';
-    this.elAp.title = '每回合可以行動的次數（跑測資後決定）';
-    this.elAp.classList.toggle('chip-good', (this.report?.actionPoints ?? 0) > 0);
+    this.tally.set(this.report);
   }
 
   private baseInfo(difficulty: Difficulty, code: string): BaseInfo {
@@ -601,7 +648,7 @@ export class WorkbenchApp {
     }
     this.testsRunning = true;
     this.btnRunTests.disabled = true;
-    this.btnRunTests.textContent = '執行中…';
+    setButtonLabel(this.btnRunTests, '執行中…');
     this.setRightTab('tests');
     this.renderTests();
     try {
@@ -619,7 +666,7 @@ export class WorkbenchApp {
     } finally {
       this.testsRunning = false;
       this.btnRunTests.disabled = false;
-      this.btnRunTests.textContent = '▶ 執行測資';
+      setButtonLabel(this.btnRunTests, '執行測資', '領取虎符');
       this.renderTests();
       this.renderBattleMsg();
     }
@@ -648,7 +695,7 @@ export class WorkbenchApp {
     const code = this.editor.getCode();
     const difficulty = this.saved.difficulty;
     this.battleRunning = true;
-    this.btnBattle.textContent = '對戰中…';
+    setButtonLabel(this.btnBattle, '對戰中…');
     this.renderBattleMsg();
     try {
       const trace = await this.deps.engine.runBattle({ level: this.level, difficulty, code, actionPointsPerTurn: ap, seed: this.newSeed() });
@@ -669,7 +716,7 @@ export class WorkbenchApp {
       this.setStatus('error', `對戰執行失敗：${e instanceof Error ? e.message : String(e)}`);
     } finally {
       this.battleRunning = false;
-      this.btnBattle.textContent = '⚔ 開始對戰';
+      setButtonLabel(this.btnBattle, '開始對戰', '出陣');
       this.renderBattleMsg();
       this.syncExitPanel();
     }
@@ -686,6 +733,15 @@ export class WorkbenchApp {
     this.replayer.setTrace(trace);
     this.setRightTab('battle');
     this.setLeftView('replay');
+    // 窄螢幕：直接捲到棋盤（編輯器黏在上方，棋盤、時間軸和控制鈕剛好在它下面）
+    this.revealRightPane(this.elRightPane.querySelector<HTMLElement>('.replay-stage') ?? this.elRightPane);
+  }
+
+  /** 窄螢幕是上下排列：重播開始、前往出場單時，把分頁區捲進畫面（桌面並排時不需要） */
+  private revealRightPane(target: HTMLElement = this.elRightPane): void {
+    if (typeof matchMedia !== 'function' || !matchMedia('(max-width: 1023.98px)').matches) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
   }
 
   private onTraceChange(): void {
@@ -722,7 +778,17 @@ export class WorkbenchApp {
     this.setStatus(
       'info',
       `已選第 ${line} 行當作出場單的關鍵行。`,
-      h('button', { class: 'link-btn', type: 'button', text: '→ 前往填出場單', on: { click: () => this.setRightTab('exit') } }),
+      h('button', {
+        class: 'link-btn',
+        type: 'button',
+        text: '→ 前往填出場單',
+        on: {
+          click: () => {
+            this.setRightTab('exit');
+            this.revealRightPane();
+          },
+        },
+      }),
     );
   }
 
@@ -823,7 +889,9 @@ export class WorkbenchApp {
     this.unsubEngine?.();
     this.unsubQueue?.();
     if (this.tickTimer !== undefined) clearInterval(this.tickTimer);
-    this.replayer?.pause();
+    this.replayer?.dispose();
+    this.tally.dispose();
+    this.deps.root.classList.remove('is-workbench');
   }
 
   /** 開發模式除錯用 */

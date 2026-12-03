@@ -79,10 +79,10 @@ function makeTestResult_(id, tier, name, passed, message) {
 function runUnit01Tests_(_book) {
   const results = [];
 
-  // basic: 函式存在且 Logger.log 印出「勇者已就緒！」
+  // basic: 函式存在且 Logger.log 印出「主將已就緒！」
   if (typeof helloHero !== 'function') {
     results.push(makeTestResult_('u01-basic', 'basic', '宣告 helloHero 函式並使用 Logger.log', false, '找不到 helloHero() 函式'));
-    results.push(makeTestResult_('u01-normal', 'normal', 'helloHero() 回傳正確文字「勇者已就緒！」', false, '找不到 helloHero() 函式'));
+    results.push(makeTestResult_('u01-normal', 'normal', 'helloHero() 回傳正確文字「主將已就緒！」', false, '找不到 helloHero() 函式'));
     return results;
   }
 
@@ -98,29 +98,29 @@ function runUnit01Tests_(_book) {
 
   if (errMsg) {
     results.push(makeTestResult_('u01-basic', 'basic', '宣告 helloHero 函式並使用 Logger.log', false, '執行發生錯誤：' + errMsg));
-    results.push(makeTestResult_('u01-normal', 'normal', 'helloHero() 回傳正確文字「勇者已就緒！」', false, '執行發生錯誤：' + errMsg));
+    results.push(makeTestResult_('u01-normal', 'normal', 'helloHero() 回傳正確文字「主將已就緒！」', false, '執行發生錯誤：' + errMsg));
     return results;
   }
 
-  const hasLog = logText.indexOf('勇者已就緒！') !== -1;
+  const hasLog = logText.indexOf('主將已就緒！') !== -1;
   results.push(
     makeTestResult_(
       'u01-basic',
       'basic',
       '宣告 helloHero 函式並使用 Logger.log',
       hasLog,
-      hasLog ? 'Logger 已成功紀錄「勇者已就緒！」' : 'Logger.getLog() 尚未包含「勇者已就緒！」，實際內容：' + (logText || '（空白）')
+      hasLog ? 'Logger 已成功紀錄「主將已就緒！」' : 'Logger.getLog() 尚未包含「主將已就緒！」，實際內容：' + (logText || '（空白）')
     )
   );
 
-  const hasReturn = returnVal === '勇者已就緒！';
+  const hasReturn = returnVal === '主將已就緒！';
   results.push(
     makeTestResult_(
       'u01-normal',
       'normal',
-      'helloHero() 回傳正確文字「勇者已就緒！」',
+      'helloHero() 回傳正確文字「主將已就緒！」',
       hasReturn,
-      hasReturn ? '回傳值正確' : '預期回傳「勇者已就緒！」，實際回傳：' + String(returnVal)
+      hasReturn ? '回傳值正確' : '預期回傳「主將已就緒！」，實際回傳：' + String(returnVal)
     )
   );
 
@@ -195,8 +195,8 @@ function runUnit02Tests_(book) {
       obstacles: DEFAULT_OBSTACLES,
       goal: DEFAULT_GOAL,
       units: [
-        { id: 'hero-01', name: '勇者', faction: '玩家', x: 1, y: 2, hp: 20, maxHp: 20, atk: 6, move: 2 },
-        { id: 'slime-01', name: '史萊姆', faction: 'NPC', x: 5, y: 2, hp: 10, maxHp: 10, atk: 3, move: 1 },
+        { id: 'hero-01', name: '主將', faction: '玩家', x: 1, y: 2, hp: 20, maxHp: 20, atk: 6, move: 2 },
+        { id: 'slime-01', name: '黃巾兵', faction: 'NPC', x: 5, y: 2, hp: 10, maxHp: 10, atk: 3, move: 1 },
       ],
     });
     const reportSheet = book.getSheetByName(SHEET_NAMES.REPORT);
@@ -245,7 +245,7 @@ function runUnit03Tests_(book) {
     setupScenario_(book, {
       obstacles: [],
       goal: { x: 7, y: 5 },
-      units: [{ id: 'hero-01', name: '勇者', faction: '玩家', x: tc.startX, y: tc.startY }],
+      units: [{ id: 'hero-01', name: '主將', faction: '玩家', x: tc.startX, y: tc.startY }],
     });
 
     let errMsg = '';
@@ -270,7 +270,7 @@ function runUnit03Tests_(book) {
     const savedX = units.getRange('D2').getValue();
     const savedY = units.getRange('E2').getValue();
 
-    const passed = oldCell === '' && newCell === '勇者' && Number(savedX) === expectedX && Number(savedY) === tc.startY;
+    const passed = oldCell === '' && newCell === '主將' && Number(savedX) === expectedX && Number(savedY) === tc.startY;
     results.push(
       makeTestResult_(
         tc.id,
@@ -278,7 +278,7 @@ function runUnit03Tests_(book) {
         tc.name,
         passed,
         passed
-          ? '勇者已正確移動到 (' + expectedX + ', ' + tc.startY + ')'
+          ? '主將已正確移動到 (' + expectedX + ', ' + tc.startY + ')'
           : '移動結果不符：原格="' + oldCell + '"，新格="' + newCell + '"，單位資料=(' + savedX + ', ' + savedY + ')'
       )
     );
@@ -348,7 +348,7 @@ function runSingleUnit04Case_(book, tc) {
   setupScenario_(book, {
     obstacles: [],
     goal: tc.goal,
-    units: [{ id: 'hero-01', name: '勇者', faction: '玩家', x: tc.start.x, y: tc.start.y }],
+    units: [{ id: 'hero-01', name: '主將', faction: '玩家', x: tc.start.x, y: tc.start.y }],
   });
 
   let lastReturn = null;
@@ -377,7 +377,7 @@ function runSingleUnit04Case_(book, tc) {
   const savedX = Number(units.getRange('D2').getValue());
   const savedY = Number(units.getRange('E2').getValue());
 
-  const passed = startCell === '' && finalCell === '勇者' && savedX === tc.expectFinal.x && savedY === tc.expectFinal.y;
+  const passed = startCell === '' && finalCell === '主將' && savedX === tc.expectFinal.x && savedY === tc.expectFinal.y;
   return makeTestResult_(
     tc.id,
     tc.tier,

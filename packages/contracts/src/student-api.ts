@@ -48,7 +48,7 @@ export type ActionFailReason =
 export interface ActionResult {
   ok: boolean;
   reason?: ActionFailReason;
-  /** 給學生看的中文說明，例如「史萊姆不在攻擊範圍內（距離 3，射程 1）」 */
+  /** 給學生看的中文說明，例如「黃巾兵不在攻擊範圍內（距離 3，射程 1）」 */
   message: string;
   /** 實際花掉的 AP（0 或 1） */
   apSpent: 0 | 1;

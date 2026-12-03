@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { actions, battle, knight, slime, unit } from './helpers';
 
-/** 讓騎士在第 1 回合執行 body（一次 onTurn），回傳所有 action 步驟 */
+/** 讓騎兵在第 1 回合執行 body（一次 onTurn），回傳所有 action 步驟 */
 function move(body: string, opts: Parameters<typeof battle>[1] = {}, ap = 3) {
   const t = battle(`function onTurn() { ${body} }`, { maxTurns: 1, ...opts }, { actionPointsPerTurn: ap });
   return { t, acts: actions(t), final: t.steps.length ? [...t.steps].reverse().find((s) => s.kind === 'action') : undefined };
@@ -75,7 +75,7 @@ describe('moveTo 邊界情況', () => {
   });
 
   it('路徑先走 x 軸再走 y 軸，不換軸：x 軸路徑被擋就是被擋（即使先走 y 軸能通）', () => {
-    // 騎士 (0,0) → 目的地 (2,2)，x 軸第一格 (1,0) 是障礙物
+    // 騎兵 (0,0) → 目的地 (2,2)，x 軸第一格 (1,0) 是障礙物
     const { acts } = move('moveTo(2, 2);', { units: [knight({ x: 0, y: 0 }), slime()], obstacles: [{ x: 1, y: 0 }] }, 1);
     expect(acts[0]?.result).toMatchObject({ ok: false, reason: 'BLOCKED', apSpent: 0 });
   });
@@ -95,7 +95,7 @@ describe('moveTo 邊界情況', () => {
   it('moveTo 回傳值就是 ActionResult，含中文 message', () => {
     const t = battle(`function onTurn() { const r = moveTo(1, 2); log(r.ok, r.apSpent, r.message); }`, { maxTurns: 1 });
     const log = t.steps.find((s) => s.kind === 'log');
-    expect(log && 'text' in log ? log.text : '').toBe('true 1 騎士移動到 (1, 2)');
+    expect(log && 'text' in log ? log.text : '').toBe('true 1 騎兵移動到 (1, 2)');
   });
 
   it('移動力 0 的單位：NO_MOVE', () => {

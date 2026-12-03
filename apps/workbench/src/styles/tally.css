@@ -1,0 +1,219 @@
+/* ── 虎符行動點槽：頁首 4 個槽（3 基本＋1 挑戰）。凹痕 → 另外半枚滑入 → 合符 ── */
+.tally {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.tally-title {
+  font-family: var(--font-kai);
+  font-size: var(--fs-16);
+  color: var(--gold);
+  letter-spacing: 0.1em;
+}
+.tally-slots {
+  display: inline-flex;
+  gap: 8px;
+}
+.tally-count {
+  min-width: 3.4em;
+  font-family: var(--mono);
+  font-size: var(--fs-14);
+  font-weight: 700;
+  color: var(--xuan);
+  font-variant-numeric: tabular-nums;
+}
+
+.tally-slot {
+  --tally-delay: 0ms;
+  position: relative;
+  display: block;
+  width: 48px;
+  height: 26px;
+  border-radius: 4px;
+}
+.tally-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: block;
+}
+/* 兩半的寬度比和 SVG 的 viewBox（左 34、右 31，共 60）對應，鋸齒邊重疊 */
+.tally-left {
+  left: 0;
+  width: 56.7%;
+}
+.tally-right {
+  right: 0;
+  width: 51.7%;
+  opacity: 0;
+  transform: translateX(16px);
+  transition:
+    transform var(--tally-ms) cubic-bezier(0.2, 0.9, 0.3, 1.25) var(--tally-delay),
+    opacity 120ms linear var(--tally-delay);
+}
+.tally-svg,
+.tally-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 虎符本體：青銅色；挑戰槽是金色 */
+.tally-body {
+  fill: var(--bronze);
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transition: fill 160ms linear var(--tally-delay);
+}
+.tally-mark {
+  fill: none;
+  stroke: var(--xuan);
+  stroke-opacity: 0.55;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.is-gold .tally-body {
+  fill: var(--gold);
+}
+.is-gold .tally-mark {
+  stroke: var(--ink);
+  stroke-opacity: 0.5;
+}
+
+/* 凹痕（還沒領到）：只剩半枚的輪廓 */
+.tally-slot:not(.is-on) .tally-left .tally-body {
+  fill: rgba(237, 235, 229, 0.06);
+  stroke: var(--on-ink-soft);
+  stroke-opacity: 0.6;
+  stroke-dasharray: 3 3;
+  stroke-width: 1.2;
+}
+.tally-slot:not(.is-on) .tally-left .tally-mark {
+  stroke-opacity: 0.18;
+}
+/* 合符 */
+.tally-slot.is-on .tally-right {
+  opacity: 1;
+  transform: none;
+}
+.tally-slot.is-on.is-clack {
+  animation: tally-clack 150ms ease-out;
+}
+@keyframes tally-clack {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.94, 0.9);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* 剛載入、或分數變少時：直接換狀態，不播動畫 */
+.tally-slot.no-anim .tally-right,
+.tally-slot.no-anim .tally-body {
+  transition: none;
+}
+.tally-slot.is-on.is-gold {
+  filter: drop-shadow(0 0 4px rgba(201, 161, 74, 0.55));
+}
+
+@media (max-width: 639.98px) {
+  .tally-slot {
+    width: 42px;
+    height: 23px;
+  }
+  .tally-slots {
+    gap: 6px;
+  }
+}
+
+/* 減少動態：關掉滑入與合符，直接顯示結果 */
+@media (prefers-reduced-motion: reduce) {
+  .tally-right,
+  .tally-body {
+    transition: none !important;
+    transform: none;
+  }
+  .tally-slot.is-on.is-clack {
+    animation: none;
+  }
+}
+
+/* ── 有美術圖時（Hydrogen 的虎符：每半 140×96，榫卯重疊 10px，合起來 270×96）──
+   槽的比例和合符後一致（270:96）；兩半各佔 140/270 ≈ 51.85%，左靠左、右靠右，
+   重疊的 3.7% 就是榫卯咬合的部分。
+   圖內有留白：虎身主體只佔高度的 28–84／96（約 58%），所以槽要夠大，虎身才有 16px 以上：
+   桌機 81×29（虎身約 17px）、手機 60×21（虎身約 12px；手機頁首要壓在螢幕高度 30% 內，放不下更大的）。 */
+.tally-slot.has-art {
+  width: 81px;
+  height: auto;
+  aspect-ratio: 270 / 96;
+}
+.tally-slots:has(.has-art) {
+  gap: 6px;
+}
+.tally-slot.has-art .tally-left,
+.tally-slot.has-art .tally-right {
+  width: 51.85%;
+}
+.tally-slot.has-art .tally-img {
+  object-fit: contain;
+  /* 青銅暗色邊緣在深色頁首（#1E1B18）上會融掉：加一圈淡宣紙色的外緣 */
+  filter: drop-shadow(0 0 0.7px rgba(237, 235, 229, 0.95)) drop-shadow(0 0 1.6px rgba(237, 235, 229, 0.4));
+}
+/* 還沒合符：看得見的空槽。底槽是淡色凹框，已有的半枚是提亮的灰階剪影，另外那半枚的位置留虛線凹痕 */
+.tally-slot.has-art:not(.is-on) {
+  background: rgba(237, 235, 229, 0.07);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(201, 195, 181, 0.32);
+}
+.tally-slot.has-art:not(.is-on)::after {
+  content: '';
+  position: absolute;
+  top: 18%;
+  bottom: 14%;
+  right: 5%;
+  width: 41%;
+  border: 1px dashed rgba(201, 195, 181, 0.5);
+  border-radius: 4px;
+  pointer-events: none;
+}
+/* 剪影亮度：灰階後提亮並壓低對比，讓半枚虎符的 95% 以上像素對底槽 ≥ 3:1（青銅中位數約 5.7:1、金色約 6.6:1） */
+.tally-slot.has-art:not(.is-on) .tally-left .tally-img {
+  filter: grayscale(1) brightness(1.9) contrast(0.6) drop-shadow(0 0 0.7px rgba(237, 235, 229, 0.7));
+}
+.tally-slot.has-art.is-gold:not(.is-on) .tally-left .tally-img {
+  filter: grayscale(1) brightness(1.4) contrast(0.5) drop-shadow(0 0 0.7px rgba(237, 235, 229, 0.7));
+}
+/* 1024–1279px：頁首較擠，虎符縮到 72×26（虎身約 15px） */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .tally-slot.has-art {
+    width: 72px;
+  }
+  .tally-slots:has(.has-art) {
+    gap: 5px;
+  }
+}
+@media (max-width: 639.98px) {
+  .tally-slot.has-art {
+    width: 60px;
+  }
+  .tally-slots:has(.has-art) {
+    gap: 4px;
+  }
+  .tally {
+    gap: 8px;
+  }
+  .tally-count {
+    min-width: 2.8em;
+  }
+}

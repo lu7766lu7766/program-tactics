@@ -16,7 +16,7 @@ import type { EngineStatus } from './engine/workbench-engine';
 import type { DevParams } from './hints/hint-state';
 import { listLevelEntries, listLevels, pickLevel, type LevelEntry } from './level-source';
 import { renderHome } from './pages/home-page';
-import { buildLoginPanel, renderLoginPage } from './pages/login-page';
+import { buildLoginPanel, disposeLoginHero, renderLoginPage } from './pages/login-page';
 import { describeError } from './storage/rpc-error';
 import type { StorageKind } from './storage/select-storage';
 import { SubmitQueue } from './submit/queue';
@@ -180,6 +180,8 @@ export class Shell {
 
   private render(): void {
     this.disposeScreens();
+    disposeLoginHero();
+    this.deps.root.className = '';
     const me = this.me();
     if (!me) return;
     const s = this.screen;

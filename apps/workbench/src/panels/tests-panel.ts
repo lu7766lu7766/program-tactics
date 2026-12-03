@@ -83,7 +83,8 @@ export function renderTestsPanel(root: HTMLElement, level: PublicLevel, st: Test
     return h(
       'li',
       { class: `test-row ${x.passed ? 'pass' : 'fail'}` },
-      h('span', { class: 'test-icon', text: x.passed ? '✓' : '✗', attrs: { 'aria-label': x.passed ? '通過' : '失敗' } }),
+      // 朱批：通過是墨色的圈（○），沒過是朱砂的叉（✗）並附一句批註
+      h('span', { class: 'test-icon', text: x.passed ? '○' : '✗', attrs: { role: 'img', 'aria-label': x.passed ? '通過' : '失敗' } }),
       h(
         'div',
         { class: 'test-main' },
@@ -93,7 +94,7 @@ export function renderTestsPanel(root: HTMLElement, level: PublicLevel, st: Test
           h('span', { class: `tier tier-${t?.tier ?? 'basic'}`, text: t?.tier === 'hard' ? '挑戰' : '基本' }),
           t?.label ?? x.id,
         ),
-        h('div', { class: 'test-msg' }, msg),
+        x.passed ? h('div', { class: 'test-msg' }, msg) : h('div', { class: 'test-msg zhupi' }, h('span', { class: 'zhupi-tag', text: '批', attrs: { 'aria-hidden': 'true' } }), msg),
       ),
     );
   });

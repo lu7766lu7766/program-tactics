@@ -35,8 +35,8 @@ describe('個人練習表範本（student-sheet）', () => {
     const grid = board!.getRange('B2:I7').getValues();
     expect(grid).toHaveLength(6);
     expect(grid[0]).toHaveLength(8);
-    expect(grid[2]?.[1]).toBe('勇者');
-    expect(grid[2]?.[5]).toBe('史萊姆');
+    expect(grid[2]?.[1]).toBe('主將');
+    expect(grid[2]?.[5]).toBe('黃巾兵');
     expect(grid[2]?.[3]).toBe('#');
     expect(grid[2]?.[6]).toBe('★');
 
@@ -57,13 +57,13 @@ describe('個人練習表範本（student-sheet）', () => {
     gas.call('initCourseSheets');
     const book = gas.env.spreadsheet;
 
-    // 放置勇者於 (2, 2)，史萊姆於 (4, 2)（無障礙物擋住），距離 2 -> 史萊姆會靠近到 (3, 2)
+    // 放置主將於 (2, 2)，黃巾兵於 (4, 2)（無障礙物擋住），距離 2 -> 黃巾兵會靠近到 (3, 2)
     gas.call('setupScenario_', book, {
       obstacles: [],
       goal: { x: 7, y: 2 },
       units: [
-        { id: 'hero-01', name: '勇者', faction: '玩家', x: 2, y: 2, hp: 20, maxHp: 20, atk: 6 },
-        { id: 'slime-01', name: '史萊姆', faction: 'NPC', x: 4, y: 2, hp: 10, maxHp: 10, atk: 3 },
+        { id: 'hero-01', name: '主將', faction: '玩家', x: 2, y: 2, hp: 20, maxHp: 20, atk: 6 },
+        { id: 'slime-01', name: '黃巾兵', faction: 'NPC', x: 4, y: 2, hp: 10, maxHp: 10, atk: 3 },
       ],
     });
 
@@ -72,7 +72,7 @@ describe('個人練習表範本（student-sheet）', () => {
     expect(r1.status).toBe('進行中');
     expect(book.getSheetByName('單位資料')!.getRange('D3').getValue()).toBe(3);
 
-    // 第 2 回合距離 1 -> 史萊姆攻擊勇者，勇者扣 3 HP 變成 17
+    // 第 2 回合距離 1 -> 黃巾兵攻擊主將，主將扣 3 HP 變成 17
     const r2 = gas.call<{ round: number; status: string }>('resolveRound', book);
     expect(r2.round).toBe(2);
     expect(book.getSheetByName('單位資料')!.getRange('F2').getValue()).toBe(17);

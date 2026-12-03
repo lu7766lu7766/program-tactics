@@ -6,7 +6,7 @@
       "course": "js",
       "semester": 1,
       "unit": 1,
-      "title": "騎士的第一擊",
+      "title": "初陣",
       "file": "js-s1-u01.json",
       "published": false
     },
@@ -15,7 +15,7 @@
       "course": "js",
       "semester": 1,
       "unit": 2,
-      "title": "治療藥水",
+      "title": "金創藥",
       "file": "js-s1-u02.json",
       "published": false
     },
@@ -24,7 +24,7 @@
       "course": "js",
       "semester": 1,
       "unit": 3,
-      "title": "要打幾下？",
+      "title": "幾下破陣？",
       "file": "js-s1-u03.json",
       "published": false
     },
@@ -33,7 +33,7 @@
       "course": "js",
       "semester": 1,
       "unit": 4,
-      "title": "史萊姆守門員",
+      "title": "守關的黃巾兵",
       "file": "js-s1-u04.json",
       "published": false
     }

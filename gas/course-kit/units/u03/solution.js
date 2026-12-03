@@ -10,6 +10,6 @@ function moveHeroRight(ss) {
   const y = units.getRange('E2').getValue();
 
   board.getRange(y + 2, x + 2).setValue('');
-  board.getRange(y + 2, x + 3).setValue('勇者');
+  board.getRange(y + 2, x + 3).setValue('主將');
   units.getRange('D2').setValue(x + 1);
 }

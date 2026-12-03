@@ -7,12 +7,16 @@ import { parseDevParams } from './hints/hint-state';
 import { showAllLevels } from './level-source';
 import { renderPrivacyPage } from './pages/privacy-page';
 import { readQuery } from './route';
+import { preloadBoardArt } from './replay/board-canvas';
 import { Shell } from './shell';
 import { MockStorage } from './storage/mock-storage';
 import { selectStorage } from './storage/select-storage';
 import { SessionStore } from './storage/session-store';
 import { h, setChildren } from './ui/dom';
 import { SafeLocalKv, createSessionKv } from './util/kv';
+
+// 棋盤美術圖（印泥、山、城牆）先預載，繪圖時有圖就用圖
+preloadBoardArt();
 
 async function main(): Promise<void> {
   const root = document.getElementById('app');

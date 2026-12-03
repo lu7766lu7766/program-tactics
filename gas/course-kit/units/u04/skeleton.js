@@ -16,7 +16,7 @@ function moveHeroBy(dx, dy, ss) {
   const targetValue = board.getRange(nextY + 2, nextX + 2).getValue();
 
   board.getRange(y + 2, x + 2).setValue('');
-  board.getRange(______, nextX + 2).setValue('勇者'); // TODO: 填入新格子的試算表列號公式
+  board.getRange(______, nextX + 2).setValue('主將'); // TODO: 填入新格子的試算表列號公式
   units.getRange('D2').setValue(nextX);
   units.getRange('E2').setValue(nextY);
 
