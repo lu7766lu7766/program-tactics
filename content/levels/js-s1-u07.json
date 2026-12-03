@@ -15,7 +15,7 @@
     "本關不用 Math.min，也沒有回血上限；最後一擊把敵人打倒後不回血",
     "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
   ],
-  "starterCode": "// 任務：敵人每回合會回血，算出需要幾回合才能打倒它。\n// 回合順序：\n//   1. 回合數加 1（rounds++）\n//   2. 敵人先扣 atk（hp -= atk）\n//   3. 如果還活著（hp > 0），才回血（hp += regen）\n//   （最後一擊打倒後不會再回血）\n// 範例（hp={{exHp}}, atk={{exAtk}}, regen={{exRegen}}）：\n//   第 1 回合後剩 {{exHp}} - {{exAtk}} + {{exRegen}}…，共 {{exRounds}} 回合打倒\n// 防止無窮迴圈：\n//   如果一擊打不倒（hp > atk）而且每回打的 <= 回血\n//   （atk <= regen，含打平），就會永遠打不倒 → 回傳 -1。\n//   && 的意思是「而且」：hp > atk && atk <= regen\n//   注意：就算 atk <= regen，如果一下就打倒（hp <= atk），\n//     還是要進迴圈算出 1 回合！\n// 看不懂的字可以查右邊「兵書」分頁。\nfunction roundsToDefeat(hp, atk, regen) {\n  let rounds = 0;\n  // 先檢查永遠打不倒的情況（回傳 -1）\n  // 再用 while (hp > 0) 模擬每一回合\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估回合數\", roundsToDefeat(enemy.hp, me.atk, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "starterCode": "// 任務：敵人每回合會回血，算出需要幾回合才能打倒它。\n// 回合順序：\n//   1. 回合數加 1\n//   2. 先扣除我方攻擊力 atk\n//   3. 如果敵人還活著（血量大於 0），才加上回血 regen\n//   （最後一擊打倒後不會再回血）\n// 範例（hp={{exHp}}, atk={{exAtk}}, regen={{exRegen}}）：\n//   第 1 回合後剩 {{exHp}} - {{exAtk}} + {{exRegen}}…，共 {{exRounds}} 回合打倒\n// 防止無窮迴圈：\n//   如果一擊打不倒，而且每次打的傷害小於或等於回血量\n//   （含剛好打平），就會永遠打不倒 → 直接回傳 -1。\n//   注意：就算傷害 <= 回血，如果一擊就能打倒，\n//     還是會 1 回合結束，不能回傳 -1！\n// 工具指引（可查右邊「兵書」分頁）：\n//   不確定跑幾次 → 用 while；「而且」→ 用 &&\n//   大於 → >；減並放回 → -=；加並放回 → +=；加一 → ++\nfunction roundsToDefeat(hp, atk, regen) {\n  let rounds = 0;\n  // 先檢查永遠打不倒的情況（回傳 -1）\n  // 再用 while 模擬每一回合，直到敵人血量歸零\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估回合數\", roundsToDefeat(enemy.hp, me.atk, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
   "params": {
     "exHp": 10,
     "exAtk": 4,
@@ -674,8 +674,8 @@
     ]
   },
   "hints": {
-    "concept": "不知道要打幾回合時，用 while (hp > 0)：只要敵人血量還大於 0 就繼續打。\n每回合要做三件事：rounds++、hp -= atk、如果 hp > 0 才 hp += regen（已經倒下就不再回血）。\n進入迴圈前一定要先擋住「永遠打不倒」的情況，才不會無窮迴圈：如果一擊打不倒（hp > atk）而且（&&）打的沒有回的多（atk <= regen），就直接回傳 -1。以範例（hp={{exHp}}, atk={{exAtk}}, regen={{exRegen}}）會跑 {{exRounds}} 回合。",
-    "pseudo": "1. 如果 hp > atk && atk <= regen\n     → 回傳 -1\n2. let rounds = 0\n3. while (hp > 0)\n     - rounds++\n     - hp -= atk\n     - 如果 hp > 0 → hp += regen\n4. 回傳 rounds",
+    "concept": "不知道要跑幾次、只知道「只要條件還成立就繼續」時，用 while 迴圈，例如：\n  while (gold < 20) { gold += 5; }（只要金幣不到 20 就一直加 5）\n迴圈裡一定要讓數字有機會讓條件變成不成立，否則會停不下來（無窮迴圈）。\n兩個條件都要同時成立才算數，要用 &&（而且），例如 3 < 5 && 5 < 9；扣掉並放回同一個盒子可用 -=（就像 += 的減法版）。\n這題進迴圈前要先擋住「一擊打不倒，而且每次扣的沒有回的多（含打平）」的情況回傳 -1，而且只有敵人還沒倒下時才回血。\n範例（hp={{exHp}}, atk={{exAtk}}, regen={{exRegen}}）會打 {{exRounds}} 回合。",
+    "pseudo": "1. 先判斷是否永遠打不倒：如果一擊打不倒，而且攻擊力小於或等於回血量 → 直接回傳 -1\n2. 準備計數盒子 rounds = 0\n3. 只要敵人血量 hp 還大於 0（用 while）：\n   - 回合數 rounds 加 1\n   - 讓 hp 扣掉 atk\n   - 如果 hp 還大於 0，再讓 hp 加上 regen\n4. 迴圈結束後回傳 rounds",
     "fillIn": "if (hp > atk && atk <= regen) {\n  return -1;\n}\nlet rounds = 0;\nwhile (____) {\n  rounds++;\n  hp -= ____;\n  if (hp > 0) {\n    hp += ____;\n  }\n}\nreturn rounds;"
   },
   "skeleton": {
