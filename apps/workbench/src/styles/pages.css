@@ -410,7 +410,8 @@
 /* 平板以上：登入頁左右並排、主視覺的軍令與沙盤並排 */
 @media (min-width: 560px) {
   .login-hero {
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    /* 沙盤分到比較多寬度：示範的兵將才夠大、看得清楚 */
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
   }
   .demo-pane-code {
     display: block;
@@ -421,7 +422,7 @@
     padding-top: 32px;
   }
   .login-layout {
-    grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.8fr);
+    grid-template-columns: minmax(0, 1.7fr) minmax(300px, 0.75fr);
     gap: 32px;
     margin-top: 24px;
   }

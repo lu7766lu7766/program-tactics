@@ -20,6 +20,17 @@ export const SPRITE_TYPES: readonly SpriteType[] = ['cavalry', 'archer', 'infant
 export const GRASS_TILES = ['tile-grass-a.webp', 'tile-grass-b.webp', 'tile-grass-c.webp'] as const;
 export const OBSTACLE_TILES = ['tile-mountain.webp', 'tile-water.webp', 'tile-wall.webp', 'tile-forest.webp'] as const;
 
+export type ObstacleKind = 'mountain' | 'water' | 'wall' | 'forest';
+export const OBSTACLE_KINDS: readonly ObstacleKind[] = ['mountain', 'water', 'wall', 'forest'];
+
+/** 水域自動接邊圖塊：`tile-water-<mask>.webp`，遮罩 0–15（上 1、右 2、下 4、左 8） */
+export function waterTileFile(mask: number): string {
+  return `tile-water-${mask}.webp`;
+}
+export const WATER_MASK_TILES: readonly string[] = Array.from({ length: 16 }, (_, m) => waterTileFile(m));
+/** 缺 `tile-water-<mask>` 時退回的孤立水塘 */
+export const WATER_FALLBACK_FILE = 'tile-water.webp';
+
 /** 前綴 → 兵種 */
 const PREFIX_TYPE: Readonly<Record<string, SpriteType>> = {
   knight: 'cavalry',
@@ -64,14 +75,21 @@ export function grassTileFile(x: number, y: number): string {
   return GRASS_TILES[Math.min(GRASS_TILES.length - 1, Math.floor(cellHash(x, y, 11) * GRASS_TILES.length))] as string;
 }
 
+/** 這一格自己雜湊出來的障礙物種類（單格障礙物就是這個；連通塊用座標最小那一格的結果，見 srpg-terrain.ts） */
+export function obstacleKindAt(x: number, y: number): ObstacleKind {
+  return OBSTACLE_KINDS[Math.min(OBSTACLE_KINDS.length - 1, Math.floor(cellHash(x, y, 13) * OBSTACLE_KINDS.length))] as ObstacleKind;
+}
+
+/** 單格障礙物的圖塊（水域為孤立水塘 `tile-water.webp`） */
 export function obstacleTileFile(x: number, y: number): string {
-  return OBSTACLE_TILES[Math.min(OBSTACLE_TILES.length - 1, Math.floor(cellHash(x, y, 13) * OBSTACLE_TILES.length))] as string;
+  return `tile-${obstacleKindAt(x, y)}.webp`;
 }
 
 /** 所有要預載的檔（bandit 只有 ochre） */
 export const ALL_SRPG_FILES: readonly string[] = [
   ...GRASS_TILES,
   ...OBSTACLE_TILES,
+  ...WATER_MASK_TILES,
   ...SPRITE_TYPES.flatMap((type) =>
     (['blue', 'ochre'] as const).flatMap((team) => (hasSpriteVariant(type, team) ? (['idle', 'attack'] as const).map((pose) => spriteFile(type, team, pose)) : [])),
   ),
@@ -85,8 +103,10 @@ export function hiResFile(file: string): string {
 /**
  * 開發／測試用：網址參數 `?srpgArt=/某個同源路徑/` 可以把美術資料夾指到別處（例如自製的佔位圖）。
  * 只接受同源的絕對路徑（單一斜線開頭、不含 `..`、`//`、`:`），其他一律忽略、用預設資料夾。
+ * `allowOverride` 只有開發環境（`import.meta.env.DEV`）才會是 true；正式打包一律忽略這個參數。
  */
-export function resolveSrpgBase(search: string, defaultBase: string): string {
+export function resolveSrpgBase(search: string, defaultBase: string, allowOverride: boolean): string {
+  if (!allowOverride) return defaultBase;
   const raw = new URLSearchParams(search).get('srpgArt');
   if (raw && /^\/[A-Za-z0-9_\-./@]*$/.test(raw) && !raw.startsWith('//') && !raw.includes('..') && !raw.includes('//')) {
     return raw.endsWith('/') ? raw : `${raw}/`;
@@ -110,8 +130,15 @@ type Slot = { state: 'loading' | 'ready' | 'missing'; img?: ImageLike };
 export interface ArtLookup {
   /** 圖可用就回圖（高 DPR 且有 @2x 時回 @2x），否則回 null（載入中、缺圖、解碼失敗都是 null） */
   get(file: string): CanvasImageSource | null;
-  /** 每有一張新圖可用就 +1；繪圖層快取依此失效 */
-  readonly version: number;
+  /** 每有一張新「地形圖塊」（tile-*）可用就 +1；地形層快取只依此失效 */
+  readonly terrainVersion: number;
+  /** 每有一張新「單位精靈」（unit-*）可用就 +1；單位圖載入不會讓地形重畫 */
+  readonly unitVersion: number;
+}
+
+/** 地形圖塊（tile-*）與單位精靈（unit-*）分開計版本號 */
+export function isTerrainFile(file: string): boolean {
+  return file.startsWith('tile-');
 }
 
 export interface SrpgPreloadOptions {
@@ -122,7 +149,8 @@ export interface SrpgPreloadOptions {
 }
 
 export class SrpgArtStore implements ArtLookup {
-  version = 0;
+  terrainVersion = 0;
+  unitVersion = 0;
   private readonly x1 = new Map<string, Slot>();
   private readonly x2 = new Map<string, Slot>();
   private readonly listeners = new Set<() => void>();
@@ -155,7 +183,8 @@ export class SrpgArtStore implements ArtLookup {
         }
         slot.img = img;
         slot.state = 'ready';
-        this.version += 1;
+        if (isTerrainFile(file)) this.terrainVersion += 1;
+        else this.unitVersion += 1;
         for (const cb of [...this.listeners]) cb();
       };
       img.onerror = () => {

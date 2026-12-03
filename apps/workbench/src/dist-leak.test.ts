@@ -105,6 +105,21 @@ describe('打包產物（dist）不含標準解', () => {
   });
 });
 
+describe('開發專用的東西不進正式打包', () => {
+  it('`?srpgArt=` 美術資料夾覆寫只在開發環境生效：正式 bundle 完全沒有這個參數名稱，網址帶什麼都用 /art/srpg/', () => {
+    const js = [...files.entries()].filter(([f]) => f.endsWith('.js'));
+    expect(js.length).toBeGreaterThan(0);
+    for (const [name, text] of js) expect(text.includes('srpgArt'), `${name} 還讀得到 srpgArt 參數`).toBe(false);
+    // 正向對照：預設資料夾還在
+    expect(js.some(([, text]) => text.includes('srpg/'))).toBe(true);
+  });
+
+  it('測試盤面（terrain-sandbox）與測試用圖（__fixtures__）不在 dist', () => {
+    expect([...files.keys()].filter((f) => /terrain-sandbox|__fixtures__/.test(f))).toEqual([]);
+    for (const [name, text] of files) expect(/terrain-sandbox|__fixtures__/.test(text), name).toBe(false);
+  });
+});
+
 describe('打包產物只含網站需要的檔案', () => {
   it('dist 裡沒有任何 .md 檔（內部說明文件放在 art-preview/，不隨網站上線）', () => {
     const md = [...files.keys()].filter((f) => f.toLowerCase().endsWith('.md'));
