@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { MemoryKv, SafeLocalKv, readJson, writeJson } from './kv';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MemoryKv, SafeLocalKv, createSessionKv, readJson, writeJson } from './kv';
 import { sha256Hex } from './sha256';
 import { uuidv4 } from './uuid';
 
@@ -51,5 +51,78 @@ describe('SafeLocalKv', () => {
     expect(readJson(kv, 'bad', 7)).toBe(7);
     expect(writeJson(kv, 'good', { a: 1 })).toBe(true);
     expect(readJson(kv, 'good', null)).toEqual({ a: 1 });
+  });
+});
+
+describe('createSessionKv：session token 絕不能落到 localStorage', () => {
+  function fakeLocalStorage(): { storage: Storage; writes: string[]; data: Map<string, string> } {
+    const data = new Map<string, string>();
+    const writes: string[] = [];
+    const storage = {
+      get length() {
+        return data.size;
+      },
+      key: (i: number) => [...data.keys()][i] ?? null,
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        writes.push(k);
+        data.set(k, v);
+      },
+      removeItem: (k: string) => {
+        data.delete(k);
+      },
+      clear: () => data.clear(),
+    } as unknown as Storage;
+    return { storage, writes, data };
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('sessionStorage 存取時丟例外：改用記憶體，localStorage 完全沒有被寫入', () => {
+    const ls = fakeLocalStorage();
+    vi.stubGlobal('localStorage', ls.storage);
+    const kv = createSessionKv(() => {
+      throw new Error('SecurityError');
+    });
+    expect(kv.set('pt.session', JSON.stringify({ sessionToken: 'SECRET-TOKEN' }))).toBe(true);
+    expect(kv.get('pt.session')).toContain('SECRET-TOKEN');
+    expect(ls.writes).toEqual([]);
+    expect([...ls.data.values()].join('')).not.toContain('SECRET-TOKEN');
+  });
+
+  it('sessionStorage 不存在（undefined）：同樣只用記憶體', () => {
+    const ls = fakeLocalStorage();
+    vi.stubGlobal('localStorage', ls.storage);
+    vi.stubGlobal('sessionStorage', undefined);
+    const kv = createSessionKv();
+    kv.set('pt.session', 'SECRET-TOKEN');
+    expect(kv.get('pt.session')).toBe('SECRET-TOKEN');
+    expect(ls.writes).toEqual([]);
+  });
+
+  it('sessionStorage 探測時寫入失敗（滿了或被封鎖）：同樣只用記憶體', () => {
+    const ls = fakeLocalStorage();
+    vi.stubGlobal('localStorage', ls.storage);
+    const broken = {
+      setItem() {
+        throw new Error('quota');
+      },
+      removeItem() {},
+      getItem: () => null,
+    } as unknown as Storage;
+    const kv = createSessionKv(() => broken);
+    kv.set('pt.session', 'SECRET-TOKEN');
+    expect(kv.get('pt.session')).toBe('SECRET-TOKEN');
+    expect(ls.writes).toEqual([]);
+  });
+
+  it('sessionStorage 正常時寫進 sessionStorage，不碰 localStorage', () => {
+    const ls = fakeLocalStorage();
+    const ss = fakeLocalStorage();
+    vi.stubGlobal('localStorage', ls.storage);
+    const kv = createSessionKv(() => ss.storage);
+    kv.set('pt.session', 'SECRET-TOKEN');
+    expect(ss.data.get('pt.session')).toBe('SECRET-TOKEN');
+    expect(ls.writes).toEqual([]);
   });
 });

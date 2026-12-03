@@ -12,7 +12,7 @@ import { MockStorage } from './storage/mock-storage';
 import { selectStorage } from './storage/select-storage';
 import { SessionStore } from './storage/session-store';
 import { h, setChildren } from './ui/dom';
-import { SafeLocalKv } from './util/kv';
+import { SafeLocalKv, createSessionKv } from './util/kv';
 
 async function main(): Promise<void> {
   const root = document.getElementById('app');
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   const busy = Number(query.get('busy'));
 
   // 登入 Session 放 sessionStorage（關掉分頁就失效）；帳號的本機資料放 localStorage（依帳號雜湊分開）
-  const sessionKv = new SafeLocalKv(safeSessionStorage());
+  const sessionKv = createSessionKv();
   const session = new SessionStore(sessionKv);
   const baseKv = new SafeLocalKv();
 
@@ -92,17 +92,6 @@ async function main(): Promise<void> {
       : {}),
   });
   await shell.start();
-}
-
-function safeSessionStorage(): Storage | undefined {
-  try {
-    const s = window.sessionStorage;
-    s.setItem('__pt_probe__', '1');
-    s.removeItem('__pt_probe__');
-    return s;
-  } catch {
-    return undefined;
-  }
 }
 
 void main();
