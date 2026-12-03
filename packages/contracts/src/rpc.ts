@@ -8,7 +8,8 @@
  *
  * ── 登入流程 ──
  * 1. 前端以 Google Identity Services 取得 ID token（只要 openid email profile）。
- * 2. 呼叫 method = 'signIn'，args = [idToken]。後端以 UrlFetchApp 呼叫
+ * 2. 呼叫 method = 'signIn'，args = [idToken]。後端先解開 JWT payload（不驗簽）檢查 aud 與 exp，
+ *    不符直接回 TOKEN_INVALID（省下外連）；通過後再以 UrlFetchApp 呼叫
  *    https://oauth2.googleapis.com/tokeninfo?id_token=… 驗證：
  *    aud === Script Property GOOGLE_CLIENT_ID、iss ∈ {accounts.google.com, https://accounts.google.com}、
  *    exp 未過期、email_verified === 'true'（tokeninfo 回字串）。不檢查網域（開放所有 Google 帳號）。
@@ -16,6 +17,8 @@
  * 4. 前端把 sessionToken 存在 sessionStorage（關掉瀏覽器即失效，適合共用電腦），
  *    之後所有呼叫帶 session，後端只驗 HMAC，不再外連。
  * 5. Session 過期 → 回 AUTH_EXPIRED，前端重新走 GIS 取得 ID token 再 signIn。
+ * 6. 登出：呼叫 signOut，後端把該 Session 的 jti 記入 CacheService 撤銷名單直到 exp
+ *    （TTL 設 6 小時，正好等於 CacheService 的最長保存時間，撤銷不會在 Session 過期前失效）。
  *
  * ── Session token 格式 ──
  * base64url(JSON SessionPayload) + "." + base64url(HMAC-SHA256(payload 部分, Script Property SESSION_SECRET))
@@ -25,12 +28,15 @@
 import type { StorageApi, WhoAmI } from './storage';
 
 export const RPC_PROTOCOL_VERSION = 2;
-/** Session 有效時間：8 小時（涵蓋一天課程） */
-export const SESSION_TTL_SECONDS = 8 * 60 * 60;
+/** Session 有效時間：6 小時（= GAS CacheService 最長保存時間，確保撤銷名單涵蓋整個有效期） */
+export const SESSION_TTL_SECONDS = 6 * 60 * 60;
 
 export interface SessionPayload {
   /** 已驗證的 Google 帳號 email（小寫） */
   email: string;
+  displayName: string;
+  /** 隨機 nonce（≥ 16 bytes），供 signOut 撤銷 */
+  jti: string;
   /** 簽發時間、到期時間（Unix 秒） */
   iat: number;
   exp: number;
@@ -70,5 +76,8 @@ export type RpcResponse<T = unknown> =
   | { ok: true; result: T }
   | { ok: false; error: RpcErrorCode; message: string; retryAfterMs?: number };
 
-/** 可重試的錯誤（前端提交佇列依此決定退避重試） */
-export const RETRYABLE_RPC_ERRORS: readonly RpcErrorCode[] = ['BUSY', 'RATE_LIMITED', 'INTERNAL'];
+/**
+ * 可自動退避重試的錯誤（前端提交佇列依此決定）。
+ * RATE_LIMITED 不自動重試（顯示等待時間給使用者）；AUTH_EXPIRED 暫停佇列、重新登入後續送，不消耗重試次數。
+ */
+export const RETRYABLE_RPC_ERRORS: readonly RpcErrorCode[] = ['BUSY', 'INTERNAL'];
