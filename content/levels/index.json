@@ -8,7 +8,7 @@
       "unit": 1,
       "title": "初陣",
       "file": "js-s1-u01.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s1-u02",
@@ -17,7 +17,7 @@
       "unit": 2,
       "title": "金創藥",
       "file": "js-s1-u02.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s1-u03",
@@ -26,7 +26,7 @@
       "unit": 3,
       "title": "幾下破陣？",
       "file": "js-s1-u03.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s1-u04",
@@ -35,7 +35,7 @@
       "unit": 4,
       "title": "守關的黃巾兵",
       "file": "js-s1-u04.json",
-      "published": false
+      "published": true
     }
   ]
 }
