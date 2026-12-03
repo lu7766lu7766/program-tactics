@@ -53,10 +53,10 @@ export function renderHome(deps: HomeDeps): void {
     class: 'input join-input',
     type: 'text',
     maxLength: 12,
-    placeholder: '例如 K7M2QX',
+    placeholder: 'K7M2QX',
     attrs: { 'aria-label': '加入代碼', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' },
   });
-  const btn = h('button', { class: 'btn btn-primary', type: 'button', text: '加入班級', dataset: { action: 'join' } });
+  const btn = h('button', { class: 'btn btn-primary btn-lg', type: 'button', text: '加入班級', dataset: { action: 'join' } });
   const doJoin = async (): Promise<void> => {
     btn.disabled = true;
     setNotice({ kind: 'info', text: '加入中…' });
@@ -75,20 +75,21 @@ export function renderHome(deps: HomeDeps): void {
   setNotice(deps.notice ?? null);
 
   const classes = sortClasses(me.classes);
+  // 每個班級是一卷「竹簡名冊」：班名、匿名代號、是否已結束（已結束蓋朱砂「已結業」印）
   const classCards = classes.map((c) =>
     h(
-      'div',
-      { class: `class-card ${c.archived ? 'archived' : ''}`, dataset: { classId: c.classId } },
+      'article',
+      { class: `class-card slip ${c.archived ? 'archived' : ''}`, dataset: { classId: c.classId } },
+      h('div', { class: 'slip-cord', attrs: { 'aria-hidden': 'true' } }),
       h(
         'div',
-        { class: 'class-card-main' },
-        h('strong', { text: c.name }),
-        c.archived ? h('span', { class: 'badge badge-ended', text: '已結束' }) : null,
-        c.myRole === 'teacher' ? h('span', { class: 'badge', text: '我開的班' }) : null,
-        h('div', { class: 'muted', text: c.alias ? `你的匿名代號：${c.alias}` : '' }),
-        c.archived ? h('div', { class: 'muted', text: '已結束的班級可以練習與查看排行，但不能再送出成績。' }) : null,
+        { class: 'class-card-main slip-main' },
+        h('h3', { class: 'slip-name' }, c.name, c.myRole === 'teacher' ? h('span', { class: 'badge', text: '我開的班' }) : null),
+        c.alias ? h('div', { class: 'slip-alias' }, h('span', { class: 'muted', text: '你的匿名代號' }), h('strong', { class: 'alias-name', text: c.alias })) : null,
+        c.archived ? h('div', { class: 'muted slip-note', text: '已結束的班級可以練習與查看排行，但不能再送出成績。' }) : null,
       ),
-      h('button', { class: 'btn', type: 'button', text: c.archived ? '進入（只能練習）' : '進入', dataset: { action: 'enter' }, on: { click: () => deps.onEnterClass(c) } }),
+      h('div', { class: 'slip-actions' }, h('button', { class: 'btn btn-lg', type: 'button', text: c.archived ? '進入（只能練習）' : '進入', dataset: { action: 'enter' }, on: { click: () => deps.onEnterClass(c) } })),
+      c.archived ? h('span', { class: 'seal-stamp', text: '已結業', attrs: { role: 'img', 'aria-label': '已結業' } }) : null,
     ),
   );
 
@@ -97,14 +98,14 @@ export function renderHome(deps: HomeDeps): void {
     h(
       'header',
       { class: 'app-header' },
-      h('div', { class: 'brand' }, h('strong', { text: '戰棋程式課' }), h('span', { class: 'muted', text: ' 首頁' })),
+      h('div', { class: 'brand' }, h('strong', { class: 'brand-name', text: '戰棋程式課' }), h('span', { class: 'brand-sub', text: '首頁' })),
       h('div', { class: 'level-title' }),
       h('div', { class: 'header-chips' }, accountBar({ displayName: me.displayName, onSignOut: deps.onSignOut })),
     ),
     h(
       'main',
       { class: 'page home-page' },
-      h('h1', { text: `嗨，${me.displayName}` }),
+      h('h1', { class: 'page-title', text: `嗨，${me.displayName}` }),
       deps.loadError
         ? h('div', { class: 'teacher-msg msg-error' }, deps.loadError, ' ', deps.onReload ? h('button', { class: 'link-btn', type: 'button', text: '重試', on: { click: () => deps.onReload?.() } }) : null)
         : null,
@@ -121,7 +122,7 @@ export function renderHome(deps: HomeDeps): void {
         { class: 'card' },
         h('h2', { class: 'card-title', text: '輸入加入代碼' }),
         h('p', { class: 'muted', text: '老師開班後會給你一組 6 個字元的代碼（英文與數字，不分大小寫）。' }),
-        h('div', { class: 'action-row' }, input, btn),
+        h('div', { class: 'join-row' }, input, btn),
         joinMsg,
       ),
       h(
@@ -129,7 +130,7 @@ export function renderHome(deps: HomeDeps): void {
         { class: 'card' },
         h('h2', { class: 'card-title', text: '自由練習' }),
         h('p', { class: 'muted', text: '不加入班級也可以玩所有開放的關卡，但成績、對戰、出場單都不會送出，也不會出現在排行榜。' }),
-        h('div', { class: 'action-row' }, h('button', { class: 'btn', type: 'button', text: '自由練習（不記錄）', dataset: { action: 'free' }, on: { click: () => deps.onFreePractice() } })),
+        h('div', { class: 'action-row' }, h('button', { class: 'btn btn-lg', type: 'button', text: '自由練習（不記錄）', dataset: { action: 'free' }, on: { click: () => deps.onFreePractice() } })),
       ),
       deps.onOpenTeacher
         ? h(
@@ -137,7 +138,7 @@ export function renderHome(deps: HomeDeps): void {
             { class: 'card' },
             h('h2', { class: 'card-title', text: '老師' }),
             h('p', { class: 'muted', text: '開新班、取得加入代碼、開放標準解、批次結算與匯出成績。' }),
-            h('div', { class: 'action-row' }, h('button', { class: 'btn btn-primary', type: 'button', text: '老師管理頁', dataset: { action: 'teacher' }, on: { click: () => deps.onOpenTeacher?.() } })),
+            h('div', { class: 'action-row' }, h('button', { class: 'btn btn-primary btn-lg', type: 'button', text: '老師管理頁', dataset: { action: 'teacher' }, on: { click: () => deps.onOpenTeacher?.() } })),
           )
         : null,
       h('footer', { class: 'site-footer' }, h('a', { href: '?view=privacy', target: '_blank', rel: 'noopener', text: '隱私權政策' })),

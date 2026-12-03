@@ -9,7 +9,7 @@ describe('sha256Hex', () => {
       Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), (b) =>
         b.toString(16).padStart(2, '0'),
       ).join('');
-    for (const s of ['', 'abc', '史萊姆守門員', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'if (a) {\n}'.repeat(500)]) {
+    for (const s of ['', 'abc', '黃巾守門員', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(64), 'if (a) {\n}'.repeat(500)]) {
       expect(sha256Hex(s)).toBe(await ref(s));
     }
     expect(sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');

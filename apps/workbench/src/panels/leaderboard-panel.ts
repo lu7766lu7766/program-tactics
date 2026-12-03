@@ -134,6 +134,6 @@ export class LeaderboardPanel {
         h('td', {}, ...(v.titles.length ? v.titles.map((t) => h('span', { class: 'lb-title', text: t })) : [h('span', { class: 'muted', text: '—' })])),
       ),
     );
-    setChildren(this.body, h('table', { class: 'lb-table' }, h('thead', {}, head), h('tbody', {}, ...rows)));
+    setChildren(this.body, h('div', { class: 'table-scroll' }, h('table', { class: 'lb-table' }, h('thead', {}, head), h('tbody', {}, ...rows))));
   }
 }

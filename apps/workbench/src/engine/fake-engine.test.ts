@@ -183,7 +183,7 @@ describe('FakeEngine.runBattle：結構', () => {
     expect(outcomes.size).toBeGreaterThan(1);
   });
 
-  it('範例錯誤（用 sampleBug 的重現參數）：騎士不攻擊、一路被打 → lose', async () => {
+  it('範例錯誤（用 sampleBug 的重現參數）：騎兵不攻擊、一路被打 → lose', async () => {
     const sb = L.sampleBug;
     const t = await engine.runBattle({
       level: L,

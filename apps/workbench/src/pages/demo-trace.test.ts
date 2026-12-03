@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { ReplayModel } from '../replay/replay-model';
+import { rawLevels } from '../test-support/raw-levels';
+import { DEMO_CODE, DEMO_FRAME_MS, DEMO_HOLD_MS, buildDemoTrace, demoStillFrame } from './demo-trace';
+import { leakCandidateLines, publicLineSet } from '../solution-leak';
+
+describe('登入頁主視覺的示範重播', () => {
+  const trace = buildDemoTrace();
+  const model = new ReplayModel(trace);
+
+  it('騎兵走向黃巾兵、攻擊、獲勝：最後一格黃巾兵倒下、騎兵還活著', () => {
+    const last = model.frame(model.length - 1);
+    const hero = last.units.find((u) => u.id === 'knight-01');
+    const foe = last.units.find((u) => u.id === 'slime-01');
+    expect(hero?.alive).toBe(true);
+    expect(foe?.alive).toBe(false);
+    expect(foe?.name).toBe('黃巾兵');
+    expect(trace.result.outcome).toBe('win');
+  });
+  it('騎兵確實走過去（x 變大）才攻擊', () => {
+    const xs = model.frames.map((f) => f.units.find((u) => u.id === 'knight-01')?.x ?? -1);
+    expect(xs[0]).toBe(0);
+    expect(Math.max(...xs)).toBeGreaterThan(3);
+    const firstAttack = model.frames.findIndex((f) => f.step?.kind === 'action' && f.step.action.type === 'attack');
+    const firstMove = model.frames.findIndex((f) => f.step?.kind === 'action' && f.step.action.type === 'moveTo');
+    expect(firstMove).toBeGreaterThan(0);
+    expect(firstAttack).toBeGreaterThan(firstMove);
+  });
+  it('每個 exec／action 的行號都在示範程式範圍內；步驟 seq 連續', () => {
+    const lines = DEMO_CODE.split('\n').length;
+    trace.steps.forEach((s, i) => {
+      expect(s.seq).toBe(i);
+      if (s.kind === 'exec' || s.kind === 'action') {
+        expect(s.line).toBeGreaterThanOrEqual(1);
+        expect(s.line).toBeLessThanOrEqual(lines);
+      }
+    });
+  });
+  it('節奏約 6 秒：格數 × 每格時間（不含停留）落在 5～7 秒', () => {
+    const ms = (model.length - 1) * DEMO_FRAME_MS;
+    expect(ms).toBeGreaterThanOrEqual(5000);
+    expect(ms).toBeLessThanOrEqual(7000);
+    expect(DEMO_HOLD_MS).toBeGreaterThan(0);
+  });
+  it('減少動態時的靜態畫面在範圍內，而且有朱筆圈點（有行號）', () => {
+    const i = demoStillFrame(model.length);
+    expect(i).toBeGreaterThan(0);
+    expect(i).toBeLessThan(model.length);
+    expect(model.frame(i).line).not.toBeNull();
+  });
+  it('示範程式碼和任何一關的標準解都不一樣（否則洩漏檢查會擋下建置）', () => {
+    const demoLines = new Set(leakCandidateLines(DEMO_CODE));
+    for (const lv of rawLevels) {
+      expect(DEMO_CODE.trim()).not.toBe(lv.solution.trim());
+      // 和打包時的洩漏檢查同一個標準：關卡公開欄位本來就有的行（例如 function onTurn() {）不算
+      const pub = publicLineSet({ ...lv, solution: '', teacherNotes: [] });
+      for (const line of leakCandidateLines(lv.solution)) if (!pub.has(line)) expect(demoLines.has(line)).toBe(false);
+    }
+  });
+});

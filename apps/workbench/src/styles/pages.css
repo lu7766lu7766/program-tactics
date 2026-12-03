@@ -1,0 +1,538 @@
+/* ── 一般頁面：登入、首頁（竹簡名冊）、隱私權政策、老師頁。360px 以上不出現水平捲軸，左右邊距 16px ── */
+
+.page {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px var(--gutter) 48px;
+}
+.page-title,
+.page h1 {
+  margin: 0 0 8px;
+  font-family: var(--font-kai);
+  font-size: var(--fs-28);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.page > section,
+.home-page > .card {
+  margin-top: 16px;
+}
+.site-footer {
+  margin-top: 28px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-strong);
+  font-size: var(--fs-12);
+  color: var(--ink-soft);
+}
+.site-footer a {
+  display: inline-block;
+  padding: 10px 0;
+}
+
+/* ── 登入頁 ── */
+#app.has-shanshui {
+  background-image: var(--bg-shanshui);
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: cover;
+}
+.login-page {
+  max-width: 1080px;
+  padding-top: 20px;
+}
+.login-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.login-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  color: var(--ink-soft);
+  font-size: var(--fs-14);
+  letter-spacing: 0.06em;
+}
+.login-title {
+  margin: 0 0 8px;
+  font-family: var(--font-kai);
+  font-size: var(--fs-28);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+}
+.login-lead {
+  margin: 0 0 16px;
+  max-width: 34em;
+  color: var(--ink-soft);
+  font-size: var(--fs-16);
+}
+.login-card {
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.login-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.login-panel .field-row {
+  flex-direction: column;
+}
+.login-panel .input,
+.login-panel .select {
+  width: 100%;
+}
+.login-msg {
+  min-height: 1.5em;
+}
+.msg-ok {
+  color: var(--azurite);
+}
+.msg-error {
+  color: var(--cinnabar-ink);
+}
+.msg-info {
+  color: var(--ink-soft);
+}
+.gis-button {
+  min-height: var(--touch);
+}
+
+/* 主視覺：真的在動的小沙盤（左：軍令，右：沙盤） */
+.login-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 4px 0 var(--sand-deep), var(--shadow);
+  overflow: hidden;
+}
+.demo-pane {
+  min-width: 0;
+  padding: 10px 12px 12px;
+}
+.demo-pane-code {
+  display: none;
+  border-right: 2px solid var(--ink);
+  background: var(--paper);
+}
+.demo-pane-board {
+  background: var(--xuan);
+}
+.demo-label {
+  margin-bottom: 6px;
+  font-family: var(--font-kai);
+  font-size: var(--fs-16);
+  letter-spacing: 0.2em;
+  color: var(--ink-soft);
+}
+.demo-code {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--mono);
+  font-size: var(--fs-12);
+  line-height: 1.9;
+}
+.demo-line {
+  display: flex;
+  gap: 8px;
+  padding-right: 6px;
+  white-space: pre;
+}
+.demo-no {
+  position: relative;
+  flex: 0 0 26px;
+  padding-right: 6px;
+  background: var(--sand);
+  color: var(--ink-soft);
+  text-align: right;
+  border-right: 1px solid var(--bronze);
+}
+.demo-text {
+  font: inherit;
+}
+.demo-line.is-exec {
+  background: var(--cinnabar-wash);
+}
+.demo-line.is-exec .demo-no {
+  color: var(--cinnabar-ink);
+  font-weight: 700;
+}
+.demo-line.is-exec .demo-no::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--cinnabar);
+}
+.demo-caption {
+  min-height: 22px;
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: var(--fs-12);
+  text-align: center;
+}
+.demo-canvas {
+  cursor: default;
+}
+
+/* ── 首頁 ── */
+.class-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* 竹簡名冊：左邊一排竹簡用兩道編繩串起，右邊是班名與代號 */
+.class-card {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  padding: 0 16px 0 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.slip-cord {
+  position: relative;
+  flex: 0 0 72px;
+  background: repeating-linear-gradient(90deg, var(--sand) 0 22px, var(--sand-deep) 22px 24px);
+  border-right: 1px solid var(--bronze);
+}
+.slip-cord::before,
+.slip-cord::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, var(--bronze) 0 3px, var(--ink) 3px 5px);
+  opacity: 0.8;
+}
+.slip-cord::before {
+  top: 18%;
+}
+.slip-cord::after {
+  bottom: 18%;
+}
+.slip-main {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 0;
+}
+.slip-name {
+  margin: 0 0 4px;
+  font-family: var(--font-kai);
+  font-size: var(--fs-20);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.slip-alias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.alias-name {
+  font-size: var(--fs-16);
+}
+.slip-note {
+  margin-top: 4px;
+  font-size: var(--fs-12);
+}
+.slip-actions {
+  display: flex;
+  align-items: center;
+  padding: 16px 0;
+}
+.class-card.archived {
+  background: var(--xuan);
+}
+.class-card.archived .slip-name {
+  color: var(--ink-soft);
+}
+/* 桌面／平板：印章蓋在名冊和按鈕之間；手機版（見下方）改蓋在右上角 */
+.class-card.archived .seal-stamp {
+  position: relative;
+  top: auto;
+  right: auto;
+  order: 2;
+  align-self: center;
+  flex: 0 0 auto;
+  margin-right: 4px;
+}
+.class-card .slip-actions {
+  order: 3;
+}
+.join-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: stretch;
+  margin: 10px 0 0;
+}
+.join-input {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 340px;
+  min-height: 60px;
+  padding: 6px 12px;
+  border: 2px solid var(--ink);
+  font-family: var(--mono);
+  font-size: var(--fs-28);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.join-input::placeholder {
+  color: var(--bronze);
+  font-weight: 400;
+  opacity: 0.8;
+}
+.join-row .btn-lg {
+  min-height: 60px;
+  padding: 8px 28px;
+}
+.join-code {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid var(--bronze);
+  border-radius: 4px;
+  background: var(--sand);
+  font-family: var(--mono);
+  font-size: var(--fs-16);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+.teacher-msg {
+  min-height: 1.5em;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+/* ── 隱私權政策 ── */
+.privacy-page {
+  max-width: 760px;
+}
+.privacy-page h2 {
+  margin: 28px 0 6px;
+  font-family: var(--font-kai);
+  font-size: var(--fs-20);
+}
+.privacy-page p,
+.privacy-page li {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.privacy-page a {
+  display: inline-block;
+  padding: 8px 0;
+}
+
+/* ── 老師頁：同一套色票與字體，但保持清楚、偏工具感 ── */
+.teacher-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px var(--gutter) 40px;
+}
+.teacher-page .card {
+  width: 100%;
+  padding: 14px 16px;
+}
+.teacher-scoped {
+  display: contents;
+}
+.teacher-class-list {
+  margin-top: 10px;
+}
+.teacher-ai-list {
+  max-height: 220px;
+  margin-top: 10px;
+  overflow: auto;
+}
+.progress-wrap {
+  margin-top: 12px;
+}
+.progress {
+  height: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--sand);
+  overflow: hidden;
+}
+.progress-fill {
+  width: 0;
+  height: 100%;
+  background: var(--azurite);
+  transition: width 0.12s linear;
+}
+.progress-text {
+  margin-top: 4px;
+  font-size: var(--fs-14);
+}
+.teacher-summary p {
+  margin: 6px 0 0;
+}
+.csv-preview {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: var(--fs-12);
+  resize: vertical;
+}
+
+/* ═════════ 響應式 ═════════ */
+
+/* 平板以上：登入頁左右並排、主視覺的軍令與沙盤並排 */
+@media (min-width: 560px) {
+  .login-hero {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  }
+  .demo-pane-code {
+    display: block;
+  }
+}
+@media (min-width: 900px) {
+  .page {
+    padding-top: 32px;
+  }
+  .login-layout {
+    grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.8fr);
+    gap: 32px;
+    margin-top: 24px;
+  }
+  .login-title {
+    font-size: var(--fs-40);
+  }
+  .login-card {
+    position: sticky;
+    top: 24px;
+  }
+}
+
+/* 手機：竹簡改成上下排，按鈕滿版好按；表格改成卡片 */
+@media (max-width: 639.98px) {
+  .page {
+    padding-top: 16px;
+  }
+  .class-card {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
+  .slip-cord {
+    grid-row: 1 / span 2;
+  }
+  .slip-main {
+    padding: 14px 14px 4px;
+  }
+  .slip-actions {
+    padding: 8px 14px 14px;
+  }
+  .slip-actions .btn {
+    width: 100%;
+  }
+  .class-card.archived .slip-main {
+    padding-right: 104px;
+  }
+  .class-card.archived .seal-stamp {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    margin: 0;
+  }
+  .join-row {
+    flex-direction: column;
+  }
+  .join-input {
+    flex: 0 0 auto;
+    max-width: none;
+    width: 100%;
+  }
+  .join-row .btn-lg {
+    width: 100%;
+  }
+  .action-row .btn,
+  .action-row .select,
+  .action-row .input {
+    flex: 1 1 auto;
+  }
+  .field-row .field,
+  .field-row .select,
+  .field-row .input {
+    width: 100%;
+  }
+  .field {
+    flex: 1 1 100%;
+  }
+}
+@media (max-width: 699.98px) {
+  .table-cards thead {
+    display: none;
+  }
+  .table-cards,
+  .table-cards tbody,
+  .table-cards tr,
+  .table-cards td {
+    display: block;
+  }
+  .table-cards tr {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--paper);
+  }
+  .table-cards td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 4px 0;
+    border: 0;
+  }
+  .table-cards td::before {
+    content: attr(data-label);
+    flex: 0 0 5.5em;
+    color: var(--ink-soft);
+    font-size: var(--fs-12);
+  }
+  .table-cards td.num {
+    text-align: left;
+  }
+  .table-cards .cell-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* 減少動態：登入頁主視覺由程式停止循環；這裡關掉剩餘的過渡 */
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill {
+    transition: none;
+  }
+}
