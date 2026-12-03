@@ -72,6 +72,15 @@
       "title": "戰報",
       "file": "js-s1-u13.json",
       "published": true
+    },
+    {
+      "id": "js-s1-u14",
+      "course": "js",
+      "semester": 1,
+      "unit": 14,
+      "title": "運籌帷幄",
+      "file": "js-s1-u14.json",
+      "published": true
     }
   ]
 }

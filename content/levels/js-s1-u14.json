@@ -1,0 +1,2301 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u14",
+  "course": "js",
+  "semester": 1,
+  "unit": 14,
+  "title": "運籌帷幄",
+  "concept": "綜合：走訪物件陣列、條件判斷，從一群敵人裡挑出該打的那一個，回傳它的 id",
+  "teacherNotes": [
+    "這是 U1–U13 的綜合關：for 走訪陣列、if 與 &&、比較大小、用盒子記住「目前最好的」、null 代表沒有答案。示範先不寫程式：選 3–4 位學生當敵人，每人一張血量卡，老師站在中間說「射程內血量最少的是誰？」",
+    "核心套路「找最小」：盒子 best 先放 null；每遇到更好的就換掉 best；寫成 if (best === null || foe.hp < best.hp) { best = foe; }。示範用另一個情境（找最便宜的糧草）寫過一次，再套到敵人上",
+    "規則分兩輪：第一輪只看射程內的活敵人，挑血量最少的；如果第一輪沒找到（best 還是 null），第二輪看所有活敵人，挑距離最近的。最後 best 不是 null 就回傳 best.id，否則 null。!== 是「不一樣」",
+    "基本題：每題都有敵人在射程內，而且射程外還有一個血量更少的，所以只比血量、不看射程過不了。基本題只要寫好第一輪（骨架也只缺一格）；第二輪（全在射程外 → 最近）、陣亡、全陣亡、空陣列是挑戰題",
+    "挑戰題陷阱：射程內同血量要選陣列裡比較前面的（比較時用 <，不是 <=）；射程內血量最少的已陣亡要跳過；沒有活敵人回傳 null。答案是 id（文字），不是整個敵人物件",
+    "onTurn 已經寫好：用 pickTarget 拿到 id，再用 for 從 getEnemies() 找出那個物件，在射程內就攻擊，否則走過去。學生只要寫 pickTarget。如果 pickTarget 回傳 null，onTurn 什麼都不做",
+    "每個題組的正解 id 都不同（連在陣列裡的位置也盡量不同），抄鄰座答案會被測資擋下；學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：決定這回合要打哪一個敵人。\n//   pickTarget 要回傳那個敵人的 id（編號）。\n// me 是我的單位，enemies 是敵人的陣列，\n//   每個敵人有 id、x、y、hp、alive，\n//   都由測資傳進來。\n// 規則：\n//   1. 射程內有活著的敵人：選其中血量最少的\n//      （血量一樣，選陣列裡比較前面的）\n//   2. 射程內都沒有：選距離最近的活敵人\n//   3. 沒有活著的敵人：回傳 null\n// 例如射程 {{exR}}：射程內有甲（血量 {{exA}}）、\n//   乙（血量 {{exB}}），射程外還有丙（血量 {{exC}}）。\n//   選 {{exPick}}。丙血量最少但打不到，不選丙。\n// 做法：用盒子 best 記住「目前最好的敵人」，\n//   一個一個比較，更好的就換掉它，\n//   走完一遍，best 就是答案。\n// 會用到的工具（都在右邊「兵書」）：\n//   for、陣列.length、陣列[編號]、distance、\n//   me.range、foe.alive、foe.hp、foe.id、\n//   null、===、!==、&&、||\n// 沒有答案時回傳 null（空的）。\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction pickTarget(me, enemies) {\n  let best = null;   // 目前最好的敵人，還沒找到是 null\n  // 在這裡一個一個比較敵人，更新 best\n  // 最後回傳 best 的 id；沒有答案就回傳 null\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const id = pickTarget(me, enemies);\n  if (!id) {\n    return;\n  }\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    if (enemies[i].id === id) {\n      target = enemies[i];\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+  "params": {
+    "exR": 2,
+    "exA": 7,
+    "exB": 5,
+    "exC": 3,
+    "exPick": "乙"
+  },
+  "toolbox": {
+    "new": [
+      "prop-id",
+      "op-neq"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-return-early",
+      "syntax-const",
+      "syntax-let",
+      "op-assign",
+      "syntax-comment",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-moveTo",
+      "fn-attack",
+      "fn-distance",
+      "syntax-array-index",
+      "syntax-dot",
+      "syntax-parameter",
+      "syntax-if",
+      "syntax-else",
+      "syntax-for",
+      "op-lt",
+      "op-lte",
+      "op-increment",
+      "op-eq",
+      "op-not",
+      "op-and",
+      "op-or",
+      "value-null",
+      "prop-length",
+      "prop-hp",
+      "prop-alive",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "value-number"
+    ]
+  },
+  "task": {
+    "functionName": "pickTarget",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "射程 2：射程內有 3 個敵人（血量 6、5、3），射程外另有一個血量 2 的 → 選射程內血量最少的 \"soldier-01\"",
+        "args": [
+          {
+            "x": 6,
+            "y": 5,
+            "range": 2
+          },
+          [
+            {
+              "id": "guard-01",
+              "x": 7,
+              "y": 5,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "guard-02",
+              "x": 5,
+              "y": 5,
+              "hp": 5,
+              "alive": true
+            },
+            {
+              "id": "soldier-01",
+              "x": 5,
+              "y": 6,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "soldier-03",
+              "x": 8,
+              "y": 3,
+              "hp": 2,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": "soldier-01",
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "射程 3：射程內有 3 個敵人（血量 7、9、4），射程外另有一個血量 2 的 → 選射程內血量最少的 \"soldier-02\"",
+        "args": [
+          {
+            "x": 4,
+            "y": 6,
+            "range": 3
+          },
+          [
+            {
+              "id": "guard-01",
+              "x": 6,
+              "y": 6,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 3,
+              "y": 6,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "soldier-02",
+              "x": 3,
+              "y": 5,
+              "hp": 4,
+              "alive": true
+            },
+            {
+              "id": "soldier-03",
+              "x": 5,
+              "y": 2,
+              "hp": 2,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": "soldier-02",
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "射程 1：射程內有 3 個敵人（血量 4、6、7），射程外另有一個血量 1 的 → 選射程內血量最少的 \"archer-02\"",
+        "args": [
+          {
+            "x": 5,
+            "y": 4,
+            "range": 1
+          },
+          [
+            {
+              "id": "archer-02",
+              "x": 4,
+              "y": 4,
+              "hp": 4,
+              "alive": true
+            },
+            {
+              "id": "guard-02",
+              "x": 6,
+              "y": 4,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 5,
+              "y": 0,
+              "hp": 1,
+              "alive": true
+            },
+            {
+              "id": "soldier-02",
+              "x": 5,
+              "y": 5,
+              "hp": 7,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": "archer-02",
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "全都在射程外（射程 1），最近的那個已陣亡 → 選最近的活敵人 \"slime-01\"",
+        "args": [
+          {
+            "x": 4,
+            "y": 4,
+            "range": 1
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 6,
+              "y": 5,
+              "hp": 4,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 2,
+              "y": 2,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "soldier-02",
+              "x": 6,
+              "y": 4,
+              "hp": 0,
+              "alive": false
+            }
+          ]
+        ],
+        "expected": "slime-01",
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "射程內有兩個敵人血量一樣（都是 3）→ 選陣列裡比較前面的 \"soldier-02\"",
+        "args": [
+          {
+            "x": 5,
+            "y": 4,
+            "range": 1
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 5,
+              "y": 3,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "soldier-02",
+              "x": 4,
+              "y": 4,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "soldier-03",
+              "x": 6,
+              "y": 4,
+              "hp": 3,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": "soldier-02",
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "射程內血量最少的那個已陣亡 → 跳過，選 \"guard-02\"",
+        "args": [
+          {
+            "x": 3,
+            "y": 6,
+            "range": 1
+          },
+          [
+            {
+              "id": "guard-01",
+              "x": 3,
+              "y": 7,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "guard-02",
+              "x": 2,
+              "y": 6,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "soldier-02",
+              "x": 4,
+              "y": 6,
+              "hp": 10,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": "guard-02",
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "敵人全部陣亡 → null",
+        "args": [
+          {
+            "x": 6,
+            "y": 3,
+            "range": 1
+          },
+          [
+            {
+              "id": "archer-03",
+              "x": 5,
+              "y": 3,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "guard-01",
+              "x": 6,
+              "y": 5,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "guard-03",
+              "x": 3,
+              "y": 3,
+              "hp": 0,
+              "alive": false
+            }
+          ]
+        ],
+        "expected": null,
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "沒有敵人（空陣列）→ null",
+        "args": [
+          {
+            "x": 4,
+            "y": 4,
+            "range": 2
+          },
+          []
+        ],
+        "expected": null,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "exR": 1,
+          "exA": 6,
+          "exB": 9,
+          "exC": 2,
+          "exPick": "甲"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 3：射程內有 3 個敵人（血量 10、9、7），射程外另有一個血量 2 的 → 選射程內血量最少的 \"guard-03\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 1,
+                  "y": 4,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 7,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-03",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 1：射程內有 3 個敵人（血量 6、3、4），射程外另有一個血量 1 的 → 選射程內血量最少的 \"slime-02\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "range": 1
+              },
+              [
+                {
+                  "id": "guard-03",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 3,
+                  "y": 5,
+                  "hp": 1,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "slime-02",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 2：射程內有 3 個敵人（血量 8、11、7），射程外另有一個血量 4 的 → 選射程內血量最少的 \"soldier-03\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 2,
+                  "y": 3,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 7,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "soldier-03",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "全都在射程外（射程 2），最近的那個已陣亡 → 選最近的活敵人 \"guard-03\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 5,
+                  "y": 9,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 9,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-03",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "射程內有兩個敵人血量一樣（都是 6）→ 選陣列裡比較前面的 \"guard-02\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 9,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "射程內血量最少的那個已陣亡 → 跳過，選 \"slime-01\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 10,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "slime-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 5,
+                  "y": 1,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "x": 1,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "range": 2
+              },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exR": 3,
+          "exA": 8,
+          "exB": 4,
+          "exC": 2,
+          "exPick": "乙"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 1：射程內有 3 個敵人（血量 6、10、7），射程外另有一個血量 3 的 → 選射程內血量最少的 \"archer-02\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 6,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 3,
+                  "y": 5,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "archer-02",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 2：射程內有 3 個敵人（血量 4、12、8），射程外另有一個血量 1 的 → 選射程內血量最少的 \"archer-03\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 6,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 3,
+                  "y": 6,
+                  "hp": 8,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "archer-03",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 3：射程內有 3 個敵人（血量 5、9、11），射程外另有一個血量 2 的 → 選射程內血量最少的 \"guard-01\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 11,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-01",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "全都在射程外（射程 3），最近的那個已陣亡 → 選最近的活敵人 \"soldier-01\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 3,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 2,
+                  "y": 0,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": "soldier-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "射程內有兩個敵人血量一樣（都是 4）→ 選陣列裡比較前面的 \"guard-03\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "range": 3
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 3,
+                  "y": 8,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 2,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "射程內血量最少的那個已陣亡 → 跳過，選 \"soldier-03\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 6,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 5,
+                  "y": 7,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 8,
+                  "y": 7,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "soldier-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "range": 3
+              },
+              [
+                {
+                  "id": "guard-02",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-03",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 8,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "range": 2
+              },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exR": 2,
+          "exA": 5,
+          "exB": 3,
+          "exC": 1,
+          "exPick": "乙"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 2：射程內有 3 個敵人（血量 12、5、8），射程外另有一個血量 4 的 → 選射程內血量最少的 \"guard-02\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 4,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 1,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-02",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 3：射程內有 3 個敵人（血量 9、10、12），射程外另有一個血量 6 的 → 選射程內血量最少的 \"guard-03\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 4,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 2,
+                  "y": 2,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 12,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-03",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 1：射程內有 3 個敵人（血量 8、12、4），射程外另有一個血量 3 的 → 選射程內血量最少的 \"slime-03\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 6,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 3,
+                  "y": 6,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "slime-03",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "全都在射程外（射程 1），最近的那個已陣亡 → 選最近的活敵人 \"soldier-03\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 4,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "x": 3,
+                  "y": 0,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "soldier-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "射程內有兩個敵人血量一樣（都是 4）→ 選陣列裡比較前面的 \"archer-03\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 3,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 9,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "archer-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "射程內血量最少的那個已陣亡 → 跳過，選 \"guard-01\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 3,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-01",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 3,
+                "y": 4,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 3,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "range": 2
+              },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exR": 1,
+          "exA": 9,
+          "exB": 6,
+          "exC": 4,
+          "exPick": "乙"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 3：射程內有 3 個敵人（血量 3、4、5），射程外另有一個血量 1 的 → 選射程內血量最少的 \"archer-03\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 8,
+                  "y": 2,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "archer-03",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 1：射程內有 3 個敵人（血量 10、7、3），射程外另有一個血量 1 的 → 選射程內血量最少的 \"slime-03\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 4,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "slime-03",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 2：射程內有 3 個敵人（血量 4、10、6），射程外另有一個血量 3 的 → 選射程內血量最少的 \"archer-01\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 2,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 4,
+                  "y": 1,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "archer-01",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "全都在射程外（射程 2），最近的那個已陣亡 → 選最近的活敵人 \"guard-01\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 4,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-01",
+                  "x": 9,
+                  "y": 4,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 8,
+                  "y": 2,
+                  "hp": 9,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "射程內有兩個敵人血量一樣（都是 3）→ 選陣列裡比較前面的 \"slime-01\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-03",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 2,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "slime-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "射程內血量最少的那個已陣亡 → 跳過，選 \"archer-01\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": "archer-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 4,
+                "y": 6,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 3,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-01",
+                  "x": 2,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-02",
+                  "x": 1,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "range": 2
+              },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exR": 3,
+          "exA": 4,
+          "exB": 7,
+          "exC": 2,
+          "exPick": "甲"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 1：射程內有 3 個敵人（血量 11、10、6），射程外另有一個血量 1 的 → 選射程內血量最少的 \"soldier-03\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 2,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "soldier-03",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 2：射程內有 3 個敵人（血量 7、12、10），射程外另有一個血量 5 的 → 選射程內血量最少的 \"slime-01\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 1,
+                  "y": 5,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 4,
+                  "y": 1,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 5,
+                  "y": 4,
+                  "hp": 10,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "slime-01",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 3：射程內有 3 個敵人（血量 11、4、5），射程外另有一個血量 1 的 → 選射程內血量最少的 \"slime-01\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 4,
+                  "y": 8,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 5,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "slime-01",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "全都在射程外（射程 3），最近的那個已陣亡 → 選最近的活敵人 \"archer-03\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 8,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 9,
+                  "y": 1,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 8,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": "archer-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "射程內有兩個敵人血量一樣（都是 3）→ 選陣列裡比較前面的 \"archer-02\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "archer-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "射程內血量最少的那個已陣亡 → 跳過，選 \"soldier-01\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "range": 3
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 4,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "soldier-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 5,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 0,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "range": 2
+              },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exR": 2,
+          "exA": 6,
+          "exB": 8,
+          "exC": 3,
+          "exPick": "甲"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 2：射程內有 3 個敵人（血量 3、10、4），射程外另有一個血量 2 的 → 選射程內血量最少的 \"guard-01\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 3,
+                  "y": 4,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 4,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "guard-01",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 3：射程內有 3 個敵人（血量 10、8、3），射程外另有一個血量 2 的 → 選射程內血量最少的 \"soldier-01\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 0,
+                  "y": 1,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 2,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "soldier-01",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 1：射程內有 3 個敵人（血量 8、12、5），射程外另有一個血量 2 的 → 選射程內血量最少的 \"soldier-01\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "range": 1
+              },
+              [
+                {
+                  "id": "guard-03",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "soldier-01",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "全都在射程外（射程 1），最近的那個已陣亡 → 選最近的活敵人 \"guard-02\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "range": 1
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": "guard-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "射程內有兩個敵人血量一樣（都是 4）→ 選陣列裡比較前面的 \"slime-02\"",
+            "args": [
+              {
+                "x": 4,
+                "y": 6,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 3,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "slime-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "射程內血量最少的那個已陣亡 → 跳過，選 \"slime-02\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 4,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-02",
+                  "x": 3,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 10,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": "slime-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-01",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "range": 2
+              },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "做法：用一個盒子 best 記住「目前最好的敵人」，一開始是 null（空的，還沒有）。用 for 把敵人一個一個拿出來比，比 best 更好就換掉它；走完一遍，best 就是答案。\\n語法示範（找最便宜的糧草，不是答案）：if (cheapest === null || price < cheapest) { cheapest = price; }——盒子還是空的，或這個更便宜，就換成它。\\n「更好」要分兩輪：第一輪只看「還活著、而且在射程內」的敵人，血量比較少的更好；如果第一輪完全沒找到（best 還是 null），第二輪改看所有活著的敵人，距離比較近的更好。\\n例如射程 {{exR}}：射程內有甲（血量 {{exA}}）、乙（血量 {{exB}}），射程外還有丙（血量 {{exC}}），選 {{exPick}}。\\n兩輪都沒有，best 還是 null，就回傳 null；有找到就回傳 best 的 id（best.id）。判斷「不是空的」用 !==。",
+    "pseudo": "1. 盒子 best 一開始是 null（程式裡已經有了）\\n2. 第一輪：用 for 走訪每個敵人。如果他還活著而且距離（distance）小於或等於我的射程（me.range），就和 best 比：best 是空的，或他的血量比 best 少，就換成他\\n3. 如果第一輪結束 best 還是 null：第二輪再走一遍，只要他還活著，就和 best 比：best 是空的，或他離我比 best 更近，就換成他\\n4. best 不是 null 就回傳 best.id，否則回傳 null\\n（挑戰題）射程內血量一樣，要留下陣列裡比較前面的（比血量時不要用「少於或等於」）；陣亡的敵人要跳過；空陣列或全部陣亡要回傳 null。",
+    "fillIn": "const foe = enemies[i];\\nif (foe.alive && distance(me, foe) <= ____) {\\n  if (best === null || foe.hp < ____) {\\n    best = foe;\\n  }\\n}"
+  },
+  "skeleton": {
+    "code": "function pickTarget(me, enemies) {\n  let best = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const foe = enemies[i];\n    if (foe.alive && distance(me, foe) <= me.range) {\n      if (best === null || foe.hp < /*__*/) {\n        best = foe;\n      }\n    }\n  }\n  if (best !== null) {\n    return best.id;\n  }\n  return null;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const id = pickTarget(me, enemies);\n  if (!id) {\n    return;\n  }\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    if (enemies[i].id === id) {\n      target = enemies[i];\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "blankLine": 6,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function pickTarget(me, enemies) {\n  let best = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const foe = enemies[i];\n    if (foe.alive) {\n      if (best === null || foe.hp < best.hp) {\n        best = foe;\n      }\n    }\n  }\n  if (best !== null) {\n    return best.id;\n  }\n  return null;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const id = pickTarget(me, enemies);\n  if (!id) {\n    return;\n  }\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    if (enemies[i].id === id) {\n      target = enemies[i];\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "seed": 114,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 5,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 7,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 3,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 1
+        },
+        {
+          "id": "archer-01",
+          "name": "弓兵",
+          "team": "enemy",
+          "hp": 3,
+          "atk": 3,
+          "range": 2,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 3,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 14
+    },
+    "hard": {
+      "board": {
+        "width": 7,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 7,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 1
+        },
+        {
+          "id": "archer-01",
+          "name": "弓兵",
+          "team": "enemy",
+          "hp": 6,
+          "atk": 3,
+          "range": 2,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 7,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 16
+    }
+  },
+  "solution": "function pickTarget(me, enemies) {\n  let best = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const foe = enemies[i];\n    if (foe.alive && distance(me, foe) <= me.range) {\n      if (best === null || foe.hp < best.hp) {\n        best = foe;\n      }\n    }\n  }\n  if (best === null) {\n    for (let i = 0; i < enemies.length; i++) {\n      const foe = enemies[i];\n      if (foe.alive) {\n        if (best === null || distance(me, foe) < distance(me, best)) {\n          best = foe;\n        }\n      }\n    }\n  }\n  if (best !== null) {\n    return best.id;\n  }\n  return null;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const id = pickTarget(me, enemies);\n  if (!id) {\n    return;\n  }\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    if (enemies[i].id === id) {\n      target = enemies[i];\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n"
+}

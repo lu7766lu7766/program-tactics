@@ -21,6 +21,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u11': 'enemies[i].hp',
   // ── U13 ──
   'js-s1-u13': 'hp > 0',
+  // ── U14 ──
+  'js-s1-u14': 'best.hp',
 };
 
 /**
@@ -58,6 +60,11 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s1-u13': {
     replace: ['Math.max(0, unit.hp - damage)', 'unit.hp - damage'],
     failsHard: ['h2'],
+  },
+  // ── U14：漏掉「射程內都沒有 → 選最近的活敵人」那一輪（基本題的射程內都有敵人）──
+  'js-s1-u14': {
+    replace: ['  if (best === null) {\n    for (let i = 0; i < enemies.length; i++) {\n      const foe = enemies[i];\n      if (foe.alive) {\n        if (best === null || distance(me, foe) < distance(me, best)) {\n          best = foe;\n        }\n      }\n    }\n  }\n', ''],
+    failsHard: ['h1'],
   },
 };
 
