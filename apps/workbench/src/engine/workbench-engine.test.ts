@@ -2,6 +2,7 @@ import type { CheckResult, Engine, TestReport, Trace } from '@pt/contracts';
 import { EngineWorkerError, createInlineEngine } from '@pt/engine';
 import { describe, expect, it, vi } from 'vitest';
 import { getLevel } from '../level-source';
+import { solutionOf } from '../test-support/raw-levels';
 import { COMPAT_NOTICE, WorkbenchEngine } from './workbench-engine';
 
 const level = getLevel('js-s1-u04')!;
@@ -49,7 +50,7 @@ describe('WorkbenchEngine', () => {
     const onChange = vi.fn();
     eng.subscribe(onChange);
 
-    const report = await eng.runTests({ level, code: level.solution, usedSkeleton: false });
+    const report = await eng.runTests({ level, code: solutionOf(level), usedSkeleton: false });
     expect(report.actionPoints).toBe(4); // 拿到的是真結果，不是錯誤
     expect(eng.mode).toBe('inline');
     expect(eng.compat).toBe(true);
@@ -57,7 +58,7 @@ describe('WorkbenchEngine', () => {
 
     // 之後不會再碰壞掉的 Worker
     await eng.check('const a = 1;');
-    await eng.runBattle({ level, difficulty: 'normal', code: level.solution, actionPointsPerTurn: 4, seed: 1 });
+    await eng.runBattle({ level, difficulty: 'normal', code: solutionOf(level), actionPointsPerTurn: 4, seed: 1 });
     expect(broken.calls).toBe(1);
     expect(onChange).toHaveBeenCalledTimes(1);
   });
@@ -67,7 +68,7 @@ describe('WorkbenchEngine', () => {
     const eng = new WorkbenchEngine({ createPrimary: () => broken });
     const onChange = vi.fn();
     eng.subscribe(onChange);
-    const [a, b, c] = await Promise.all([eng.check('const a = 1;'), eng.check('let ;'), eng.runTests({ level, code: level.solution, usedSkeleton: false })]);
+    const [a, b, c] = await Promise.all([eng.check('const a = 1;'), eng.check('let ;'), eng.runTests({ level, code: solutionOf(level), usedSkeleton: false })]);
     expect(a.ok).toBe(true);
     expect(b.ok).toBe(false);
     expect(c.actionPoints).toBe(4);

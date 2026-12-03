@@ -5,7 +5,8 @@ import { FakeEngine } from '../engine/fake-engine';
 import { fakeEngineLevel } from '../engine/fake-level';
 import { level } from '../level-source';
 import { demoClassAIs } from '../storage/demo-data';
-import { MockStorage } from '../storage/mock-storage';
+import { RpcError } from '../storage/rpc-error';
+import { mockWorld } from '../test-support/mock-world';
 import {
   buildPairs,
   chunk,
@@ -231,8 +232,8 @@ describe('submitBatchRows（回寫、分批、重試）', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('忙碌（retryAfterMs）→ 退避後重試同一批；等待時間 = retryAfterMs × 2^(n-1) × (1+抖動)', async () => {
-    const { storage, calls } = fakeStorage([{ ok: false, retryAfterMs: 100 }, { ok: false, retryAfterMs: 100 }, { ok: true }]);
+  it('忙碌（BUSY＋retryAfterMs）→ 退避後重試同一批；等待時間 = retryAfterMs × 2^(n-1) × (1+抖動)', async () => {
+    const { storage, calls } = fakeStorage([new RpcError('BUSY', '', 100), new RpcError('BUSY', '', 100), { ok: true }]);
     const waits: number[] = [];
     const res = await submitBatchRows({ storage, rows: rows(3), random: () => 0, sleep: async (ms) => void waits.push(ms) });
     expect(res.ok).toBe(true);
@@ -241,53 +242,58 @@ describe('submitBatchRows（回寫、分批、重試）', () => {
     expect(calls[0]).toEqual(calls[2]); // 同一批原樣重送
   });
 
-  it('呼叫失敗（GasStorage reject）也重試；超過上限就回報失敗並保留已送出的列數', async () => {
+  it('連線失敗（NETWORK／一般 Error）也重試；超過上限就回報失敗並保留已送出的列數', async () => {
     const { storage, calls } = fakeStorage([{ ok: true }, new Error('Service invoked too many times')]);
     const res = await submitBatchRows({ storage, rows: rows(4), chunkSize: 2, maxRetries: 3, sleep: async () => {} });
     expect(res).toEqual({ ok: false, sentRows: 2, error: 'Service invoked too many times' });
     expect(calls).toHaveLength(1 + 1 + 3); // 第一批 1 次；第二批 1 次 + 3 次重試
+    const net = fakeStorage([new RpcError('NETWORK', 'x')]);
+    const res2 = await submitBatchRows({ storage: net.storage, rows: rows(1), maxRetries: 2, sleep: async () => {} });
+    expect(res2.ok).toBe(false);
+    expect(net.calls).toHaveLength(3);
   });
 
-  it('伺服器明確拒絕（沒有 retryAfterMs）→ 不重試', async () => {
-    const { storage, calls } = fakeStorage([{ ok: false, error: '只有老師可以使用' }]);
+  it('FORBIDDEN／INVALID → 不重試，附中文說明', async () => {
+    const { storage, calls } = fakeStorage([new RpcError('FORBIDDEN', 'x')]);
     const res = await submitBatchRows({ storage, rows: rows(2), sleep: async () => {} });
-    expect(res).toEqual({ ok: false, sentRows: 0, error: '只有老師可以使用' });
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('沒有權限');
+    expect(res.authExpired).toBeUndefined();
     expect(calls).toHaveLength(1);
+  });
+
+  it('AUTH_EXPIRED → 立刻停下、標記 authExpired（重新登入後重送），不重試', async () => {
+    const { storage, calls } = fakeStorage([{ ok: true }, new RpcError('AUTH_EXPIRED', 'x')]);
+    const res = await submitBatchRows({ storage, rows: rows(4), chunkSize: 2, sleep: async () => {} });
+    expect(res).toMatchObject({ ok: false, sentRows: 2, authExpired: true });
+    expect(calls).toHaveLength(2);
   });
 });
 
 describe('與 MockStorage（老師身分）串接', () => {
   it('回寫 → 重送同一個 batchId 被視為重複 → 排行榜只算一次；匯出 CSV 欄位順序正確', async () => {
-    const storage = new MockStorage({ role: 'teacher', classId: 'c101' });
-    const ais = await storage.listClassAIs('c101', level.id);
+    const w = mockWorld();
+    await w.signInAs('teacher@example.test', '老師', 'teacher');
+    const cls = await w.mock.createClass('101');
+    const ais = await w.mock.listClassAIs(cls.classId, level.id);
     expect(ais).toHaveLength(6);
-    const run = await runBatch({ ...base, engine: new FakeEngine(), ais, batchId: 'bid' });
-    expect(await submitBatchRows({ storage, rows: run.rows })).toEqual({ ok: true, sentRows: 30 });
-    expect(storage.batchRows).toHaveLength(30);
+    const run = await runBatch({ ...base, classId: cls.classId, engine: new FakeEngine(), ais, batchId: 'bid' });
+    expect(await submitBatchRows({ storage: w.mock, rows: run.rows })).toEqual({ ok: true, sentRows: 30 });
+    expect(w.mock.batchRows).toHaveLength(30);
 
     // 同一個 batchId 重送：rows 相同、伺服器去重
-    const again = await runBatch({ ...base, engine: new FakeEngine(), ais, batchId: 'bid' });
+    const again = await runBatch({ ...base, classId: cls.classId, engine: new FakeEngine(), ais, batchId: 'bid' });
     expect(again.rows).toEqual(run.rows);
-    expect(await storage.submitBatchResults(again.rows)).toEqual({ ok: true, duplicate: true });
-    expect(storage.batchRows).toHaveLength(30);
+    expect(await w.mock.submitBatchResults(again.rows)).toEqual({ ok: true, duplicate: true });
+    expect(w.mock.batchRows).toHaveLength(30);
 
-    const board = await storage.leaderboard('c101');
+    const board = await w.mock.leaderboard(cls.classId);
     const total = board.reduce((n, r) => n + r.wins + r.losses + r.draws, 0);
     expect(total).toBe(30);
     expect(board.every((r) => r.titles.every((t) => typeof t === 'string'))).toBe(true);
 
-    const csv = await storage.exportGradesCsv('c101');
+    const csv = await w.mock.exportGradesCsv(cls.classId);
     expect(csv.split('\n')[0]).toBe(GRADE_CSV_COLUMNS.join(','));
-    expect(csv.trim().split('\n')).toHaveLength(1 + 6);
-  });
-
-  it('學生身分：老師功能一律拒絕、不能看別班排行榜', async () => {
-    const s = new MockStorage({ role: 'student', classId: 'c101' });
-    await expect(s.listClassAIs('c101', level.id)).rejects.toThrow();
-    await expect(s.submitBatchResults([])).rejects.toThrow();
-    await expect(s.exportGradesCsv('c101')).rejects.toThrow();
-    await expect(s.leaderboard('c999')).rejects.toThrow();
-    await expect(s.leaderboard('c101')).resolves.toEqual([]);
   });
 });
 

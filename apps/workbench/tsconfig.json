@@ -6,6 +6,6 @@
     "emitDeclarationOnly": true,
     "types": ["vite/client"]
   },
-  "include": ["src"],
+  "include": ["src", "build"],
   "references": [{ "path": "../../packages/contracts" }, { "path": "../../packages/engine" }]
 }

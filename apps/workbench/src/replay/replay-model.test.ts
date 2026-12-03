@@ -8,7 +8,7 @@ let trace: Trace;
 let model: ReplayModel;
 
 beforeAll(async () => {
-  trace = await new FakeEngine().runBattle({ level, difficulty: 'normal', code: level.solution, actionPointsPerTurn: 2, seed: 7 });
+  trace = await new FakeEngine().runBattle({ level, difficulty: 'normal', code: (level as unknown as { solution: string }).solution, actionPointsPerTurn: 2, seed: 7 });
   model = new ReplayModel(trace);
 });
 

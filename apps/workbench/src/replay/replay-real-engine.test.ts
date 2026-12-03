@@ -3,6 +3,7 @@ import type { Trace } from '@pt/contracts';
 import { buildTimeoutTrace, runBattleSync } from '@pt/engine';
 import { describe, expect, it } from 'vitest';
 import { getLevel } from '../level-source';
+import { solutionOf } from '../test-support/raw-levels';
 import { ReplayModel, describeStep } from './replay-model';
 import { OUTCOME_LABEL, TIMEOUT_NOTE, TRUNCATED_NOTE, resultNotes } from './replayer';
 import { formatVarText } from './var-view';
@@ -12,7 +13,7 @@ const battle = (code: string, extra: Partial<Parameters<typeof runBattleSync>[0]
   runBattleSync({ level, difficulty: 'normal', code, actionPointsPerTurn: 4, seed: 3, ...extra });
 
 describe('真引擎 trace：敵方步驟與 line: null', () => {
-  const trace = battle(level.solution);
+  const trace = battle(solutionOf(level));
   const model = new ReplayModel(trace);
 
   it('內建 AI 的 enemy 步驟 line 是 null，重播不高亮學生的程式', () => {
@@ -35,7 +36,7 @@ describe('真引擎 trace：敵方步驟與 line: null', () => {
   });
 
   it('opponentCode 的敵方步驟有「敵方原始碼」的行號，但重播不能拿來高亮學生的程式', () => {
-    const t = battle(level.solution, { opponentCode: level.solution });
+    const t = battle(solutionOf(level), { opponentCode: solutionOf(level) });
     const enemyWithLine = t.steps.filter((s) => s.kind === 'enemy' && s.line !== null);
     expect(enemyWithLine.length).toBeGreaterThan(0);
     const m = new ReplayModel(t);
@@ -47,7 +48,7 @@ describe('真引擎 trace：敵方步驟與 line: null', () => {
   });
 
   it('敵方程式出錯的 error 步驟（line: null）：不會壞，說明是對手的問題', () => {
-    const t = battle(level.solution, { opponentCode: 'function onTurn() { undefinedFn(); }' });
+    const t = battle(solutionOf(level), { opponentCode: 'function onTurn() { undefinedFn(); }' });
     const m = new ReplayModel(t);
     const idx = m.frames.findIndex((f) => f.step?.kind === 'error');
     expect(idx).toBeGreaterThan(0);
@@ -58,7 +59,7 @@ describe('真引擎 trace：敵方步驟與 line: null', () => {
 });
 
 describe('真引擎 trace：truncated', () => {
-  const trace = battle(level.solution, { limits: { maxTraceSteps: 25 } });
+  const trace = battle(solutionOf(level), { limits: { maxTraceSteps: 25 } });
   const model = new ReplayModel(trace);
 
   it('truncated 為 true，之後只剩行動（沒有 exec）', () => {
@@ -87,13 +88,13 @@ describe('真引擎 trace：truncated', () => {
   });
 
   it('沒被截斷的 trace 沒有說明；沒有 exec 的 trace lastExecFrame 是 -1', () => {
-    expect(resultNotes(battle(level.solution))).toEqual([]);
-    expect(new ReplayModel(buildTimeoutTrace({ level, difficulty: 'normal', code: level.solution, actionPointsPerTurn: 4, seed: 1 }, 2000)).lastExecFrame).toBe(-1);
+    expect(resultNotes(battle(solutionOf(level)))).toEqual([]);
+    expect(new ReplayModel(buildTimeoutTrace({ level, difficulty: 'normal', code: solutionOf(level), actionPointsPerTurn: 4, seed: 1 }, 2000)).lastExecFrame).toBe(-1);
   });
 });
 
 describe('真引擎 trace：timeout', () => {
-  const trace = buildTimeoutTrace({ level, difficulty: 'normal', code: level.solution, actionPointsPerTurn: 4, seed: 1 }, 2000);
+  const trace = buildTimeoutTrace({ level, difficulty: 'normal', code: solutionOf(level), actionPointsPerTurn: 4, seed: 1 }, 2000);
   const model = new ReplayModel(trace);
 
   it('結局是 timeout，只有一個 error 步驟，初始盤面還在', () => {

@@ -1,11 +1,18 @@
 /**
- * 老師批次結算頁：選班級與關卡 → 載入全班 AI → 在瀏覽器兩兩對戰 → 回寫結果 → 匯出成績 CSV。
- * 邏輯在 batch.ts／csv-download.ts，這裡只負責畫面與串接。
+ * 老師頁（以「班」為範圍）：
+ *   ① 我的班級：開新班（取得加入代碼，可複製）、重設代碼、封存／解除封存；
+ *   ② 選一個班，下面所有功能都只作用在這個班：
+ *      標準解開放（每關一個開關，可直接查看標準解）、批次結算、匯出成績 CSV、排行榜。
+ * 老師頁只顯示匿名代號與人數，不顯示任何學生的 email（CSV 匯出檔裡才有，由老師下載到自己電腦）。
  */
 
-import type { BatchResultRow, ClassAIEntry, Difficulty, Engine, Level, StorageApi } from '@pt/contracts';
+import type { BatchResultRow, ClassAIEntry, ClassInfo, Difficulty, Engine, PublicLevel, StorageApi } from '@pt/contracts';
 import { LeaderboardPanel } from '../panels/leaderboard-panel';
+import { describeError } from '../storage/rpc-error';
+import { accountBar } from '../ui/account-bar';
+import { copyText } from '../ui/clipboard';
 import { h, setChildren } from '../ui/dom';
+import { sortClasses } from '../ui/join-messages';
 import { readJson, writeJson, type KeyValueStore } from '../util/kv';
 import {
   expectedBattleCount,
@@ -20,13 +27,16 @@ export interface TeacherPageDeps {
   root: HTMLElement;
   storage: StorageApi;
   engine: Engine;
-  levels: Level[];
+  levels: PublicLevel[];
+  /** 已依帳號分開的本機儲存 */
   kv: KeyValueStore;
-  /** whoami 回傳的班級，當作預設值 */
-  defaultClassId: string;
-  alias: string;
-  /** 回學生工作台；沒給就不顯示按鈕 */
-  onBack?: () => void;
+  /** 目前的班級清單（myRole === 'teacher' 的才是自己開的班） */
+  getClasses: () => ClassInfo[];
+  /** 重新讀取班級清單（開班、重設代碼之後）；回傳最新清單 */
+  refreshClasses: () => Promise<ClassInfo[]>;
+  account: { displayName: string; onSignOut: () => void };
+  /** 回首頁 */
+  onBack: () => void;
 }
 
 const KV_KEY = 'pt.teacher.v1';
@@ -44,16 +54,41 @@ interface PendingBatch {
   rows: BatchResultRow[];
 }
 
+type MsgKind = 'ok' | 'error' | 'info';
+
+function setMsgEl(el: HTMLElement, kind: MsgKind, text: string): void {
+  el.className = `teacher-msg msg-${kind}`;
+  el.textContent = text;
+}
+
 export class TeacherPage {
   private readonly saved: Remembered;
+  private classes: ClassInfo[] = [];
+  private selectedClassId = '';
+  private released = new Set<string>();
+  private releasedLoaded = false;
+  private openSolutionFor: string | null = null;
+  private solutionCache = new Map<string, string>();
   private ais: ClassAIEntry[] = [];
-  private aisFor = ''; // 載入 AI 時的「班級|關卡」，輸入改了就要重新載入
+  private aisFor = ''; // 載入 AI 時的「班級|關卡」，選擇改了就要重新載入
   private pending: PendingBatch | null = null;
   private busy = false;
   private cancelRequested = false;
+  private lastCsv = '';
+  private lastNewClass: ClassInfo | null = null;
 
-  private readonly inClass = h('input', { class: 'input', type: 'text', placeholder: '例如 101', maxLength: 40 });
-  private readonly selLevel = h('select', { class: 'select' });
+  // 班級區
+  private readonly inNewClass = h('input', { class: 'input', type: 'text', maxLength: 40, placeholder: '例如 高一 3 班（一）', attrs: { 'aria-label': '新班級名稱' } });
+  private readonly btnCreate = h('button', { class: 'btn btn-primary', type: 'button', text: '開新班', dataset: { action: 'create-class' }, on: { click: () => void this.createClass() } });
+  private readonly elClassMsg = h('div', { class: 'teacher-msg' });
+  private readonly elClassList = h('div', { class: 'teacher-class-list' });
+  private readonly selClass = h('select', { class: 'select', attrs: { 'aria-label': '目前班級' } });
+
+  // 班級範圍的功能區
+  private readonly elScoped = h('div', { class: 'teacher-scoped' });
+  private readonly elSolutionList = h('div', { class: 'solution-list' });
+  private readonly elSolutionMsg = h('div', { class: 'teacher-msg' });
+  private readonly selLevel = h('select', { class: 'select', attrs: { 'aria-label': '批次結算的關卡' } });
   private readonly selDifficulty = h(
     'select',
     { class: 'select' },
@@ -65,13 +100,13 @@ export class TeacherPage {
   private readonly btnRun = h('button', { class: 'btn btn-primary', type: 'button', text: '② 開始批次結算', on: { click: () => void this.runAll() } });
   private readonly btnCancel = h('button', { class: 'btn', type: 'button', text: '停止', attrs: { hidden: '' }, on: { click: () => { this.cancelRequested = true; } } });
   private readonly btnResend = h('button', { class: 'btn btn-warn', type: 'button', text: '重新送出結果', attrs: { hidden: '' }, on: { click: () => void this.resend() } });
-  private readonly btnCsv = h('button', { class: 'btn btn-primary', type: 'button', text: '匯出成績 CSV', on: { click: () => void this.exportCsv() } });
+  private readonly btnCsv = h('button', { class: 'btn btn-primary', type: 'button', text: '匯出成績 CSV', dataset: { action: 'export-csv' }, on: { click: () => void this.exportCsv() } });
+  private readonly btnCopyCsv = h('button', { class: 'btn', type: 'button', text: '複製 CSV 內容', attrs: { hidden: '' }, on: { click: () => void this.copyCsv() } });
   private readonly elAiList = h('div', { class: 'teacher-ai-list' });
   private readonly elProgress = h('div', { class: 'progress', attrs: { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0' } }, h('div', { class: 'progress-fill' }));
   private readonly elProgressText = h('div', { class: 'progress-text muted', text: '尚未開始' });
   private readonly elSummary = h('div', { class: 'teacher-summary' });
   private readonly elCsvMsg = h('div', { class: 'teacher-msg' });
-  private readonly elCsvPreview = h('textarea', { class: 'csv-preview', attrs: { readonly: '', rows: '6', hidden: '' } });
   private readonly elMsg = h('div', { class: 'teacher-msg' });
   private readonly leaderboard: LeaderboardPanel;
 
@@ -84,13 +119,16 @@ export class TeacherPage {
     });
   }
 
-  /** 輸入欄的班級（去掉前後空白） */
   private classId(): string {
-    return this.inClass.value.trim();
+    return this.selectedClassId;
   }
 
-  private level(): Level {
-    return this.deps.levels.find((l) => l.id === this.selLevel.value) ?? (this.deps.levels[0] as Level);
+  private current(): ClassInfo | undefined {
+    return this.classes.find((c) => c.classId === this.selectedClassId);
+  }
+
+  private level(): PublicLevel {
+    return this.deps.levels.find((l) => l.id === this.selLevel.value) ?? (this.deps.levels[0] as PublicLevel);
   }
 
   private difficulty(): Difficulty {
@@ -102,47 +140,52 @@ export class TeacherPage {
     return Number.isFinite(n) ? Math.min(Math.max(n, 1), 4) : 3;
   }
 
+  // ─────────────────────────── 畫面 ───────────────────────────
+
   start(): void {
     const { root, levels } = this.deps;
     for (const l of levels) this.selLevel.appendChild(h('option', { value: l.id, text: `第 ${l.unit} 關・${l.title}` }));
-    this.inClass.value = this.saved.classId ?? this.deps.defaultClassId;
     if (this.saved.levelId && levels.some((l) => l.id === this.saved.levelId)) this.selLevel.value = this.saved.levelId;
     this.selDifficulty.value = this.saved.difficulty === 'hard' ? 'hard' : 'normal';
     this.inAp.value = String(this.saved.ap ?? 3);
 
-    const onInputChange = (): void => {
+    this.selClass.addEventListener('change', () => {
+      this.selectedClassId = this.selClass.value;
+      this.onClassChanged();
+    });
+    this.selLevel.addEventListener('change', () => {
       this.remember();
-      if (`${this.classId()}|${this.level().id}` !== this.aisFor) {
-        this.ais = [];
-        this.pending = null;
-        this.aisFor = '';
-        setChildren(this.elAiList);
-        this.syncButtons();
-      }
-    };
-    this.inClass.addEventListener('input', onInputChange);
-    this.selLevel.addEventListener('change', onInputChange);
+      this.invalidateAIs();
+    });
     this.selDifficulty.addEventListener('change', () => this.remember());
     this.inAp.addEventListener('change', () => this.remember());
+    this.inNewClass.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') void this.createClass();
+    });
 
     const header = h(
       'header',
       { class: 'app-header' },
-      h('div', { class: 'brand' }, h('strong', { text: '戰棋程式課' }), h('span', { class: 'muted', text: ' 老師批次結算' })),
+      h('div', { class: 'brand' }, h('strong', { text: '戰棋程式課' }), h('span', { class: 'muted', text: ' 老師管理' })),
       h('div', { class: 'level-title' }),
-      h('div', { class: 'header-chips' }, h('span', { class: 'chip', text: this.deps.alias || '老師' }), this.deps.onBack ? h('button', { class: 'btn btn-sm', type: 'button', text: '← 回學生工作台', on: { click: () => this.deps.onBack?.() } }) : null),
+      h('div', { class: 'header-chips' }, h('button', { class: 'btn btn-sm', type: 'button', text: '← 回首頁', dataset: { action: 'home' }, on: { click: () => this.deps.onBack() } }), accountBar(this.deps.account)),
     );
 
     const card = (title: string, ...kids: Array<Node | null>) => h('section', { class: 'card' }, h('h2', { class: 'card-title', text: title }), ...kids);
     const field = (label: string, el: HTMLElement) => h('label', { class: 'field' }, h('span', { class: 'field-label', text: label }), el);
 
-    const page = h(
-      'main',
-      { class: 'teacher-page' },
+    setChildren(
+      this.elScoped,
+      card(
+        '標準解開放',
+        h('p', { class: 'muted', text: '標準解只存在後端。打開開關，這個班的學生才能在「提示」分頁取得那一關的標準解（缺課補看用）；你自己隨時可以查看。' }),
+        this.elSolutionList,
+        this.elSolutionMsg,
+      ),
       card(
         '批次結算',
         h('p', { class: 'muted', text: '把全班最新交出的 AI 兩兩對戰，結果回寫儲存層，並可匯出成績。對戰在這台電腦的瀏覽器裡執行，不需要學生在線。' }),
-        h('div', { class: 'field-row' }, field('班級', this.inClass), field('關卡', this.selLevel), field('難度', this.selDifficulty), field('每回合行動點', this.inAp)),
+        h('div', { class: 'field-row' }, field('關卡', this.selLevel), field('難度', this.selDifficulty), field('每回合行動點', this.inAp)),
         h('div', { class: 'action-row' }, this.btnLoad, this.btnRun, this.btnCancel, this.btnResend),
         this.elMsg,
         this.elAiList,
@@ -151,31 +194,44 @@ export class TeacherPage {
       ),
       card(
         '匯出成績',
-        h('p', { class: 'muted', text: '下載整個班級的成績 CSV（每位學生每關一列），可直接用 Excel 或 Google 試算表開啟。' }),
-        h('div', { class: 'action-row' }, this.btnCsv),
+        h('p', { class: 'muted', text: '下載這個班的成績 CSV（每位學生每關一列，含 email 與匿名代號），可直接用 Excel 或 Google 試算表開啟。檔案只會存到你的電腦。' }),
+        h('div', { class: 'action-row' }, this.btnCsv, this.btnCopyCsv),
         this.elCsvMsg,
-        this.elCsvPreview,
       ),
       card('排行榜', this.leaderboard.el),
     );
 
+    const page = h(
+      'main',
+      { class: 'teacher-page' },
+      card(
+        '我的班級',
+        h('p', { class: 'muted', text: '開新班後會得到一組 6 碼加入代碼，把代碼給學生，學生在首頁輸入就能加入。代碼外流時可以重設，舊代碼立刻失效。' }),
+        h('div', { class: 'action-row' }, this.inNewClass, this.btnCreate),
+        this.elClassMsg,
+        this.elClassList,
+      ),
+      card('目前要管理的班級', h('div', { class: 'action-row' }, this.selClass)),
+      this.elScoped,
+    );
+
     setChildren(root, header, page);
-    this.syncButtons();
+    this.setClasses(this.deps.getClasses());
+    // 進頁面時重新讀一次（別台電腦開的班、剛換過代碼）
+    void this.deps
+      .refreshClasses()
+      .then((cs) => this.setClasses(cs))
+      .catch(() => undefined);
     this.setProgress(0, 1, '尚未開始');
   }
 
   private remember(): void {
     writeJson(this.deps.kv, KV_KEY, {
-      classId: this.classId(),
+      classId: this.selectedClassId,
       levelId: this.selLevel.value,
       difficulty: this.difficulty(),
       ap: this.ap(),
     } satisfies Remembered);
-  }
-
-  private setMsg(kind: 'ok' | 'error' | 'info', text: string): void {
-    this.elMsg.className = `teacher-msg msg-${kind}`;
-    this.elMsg.textContent = text;
   }
 
   private setProgress(done: number, total: number, text: string): void {
@@ -191,25 +247,269 @@ export class TeacherPage {
     this.btnLoad.disabled = this.busy;
     this.btnRun.disabled = this.busy || !enough;
     this.btnCsv.disabled = this.busy;
-    this.inClass.disabled = this.busy;
     this.selLevel.disabled = this.busy;
+    this.selClass.disabled = this.busy;
     this.selDifficulty.disabled = this.busy;
     this.inAp.disabled = this.busy;
     this.btnCancel.hidden = !this.busy;
     this.btnResend.hidden = this.busy || this.pending === null;
   }
 
-  // ─────────────────────────── ① 載入 AI ───────────────────────────
+  // ─────────────────────────── ① 班級 ───────────────────────────
+
+  /** 只看自己開的班 */
+  private setClasses(all: ClassInfo[]): void {
+    this.classes = sortClasses(all.filter((c) => c.myRole === 'teacher'));
+    const stillThere = this.classes.some((c) => c.classId === this.selectedClassId);
+    if (!stillThere) {
+      const remembered = this.saved.classId && this.classes.some((c) => c.classId === this.saved.classId) ? this.saved.classId : '';
+      this.selectedClassId = remembered || (this.classes.find((c) => !c.archived) ?? this.classes[0])?.classId || '';
+      this.onClassChanged(false);
+    }
+    this.renderClassList();
+    setChildren(
+      this.selClass,
+      ...this.classes.map((c) => h('option', { value: c.classId, text: `${c.name}${c.archived ? '（已結束）' : ''}` })),
+    );
+    this.selClass.value = this.selectedClassId;
+    this.elScoped.hidden = this.classes.length === 0;
+    this.selClass.disabled = this.classes.length === 0;
+  }
+
+  private onClassChanged(render = true): void {
+    this.remember();
+    this.released = new Set();
+    this.releasedLoaded = false;
+    this.openSolutionFor = null;
+    this.solutionCache = new Map();
+    this.invalidateAIs();
+    this.elCsvMsg.textContent = '';
+    this.elCsvMsg.className = 'teacher-msg';
+    this.lastCsv = '';
+    this.btnCopyCsv.hidden = true;
+    this.leaderboard.setSource(() => this.deps.storage.leaderboard(this.classId()));
+    if (render) {
+      this.renderClassList();
+      this.selClass.value = this.selectedClassId;
+    }
+    if (this.selectedClassId) void this.loadReleased();
+    else this.renderSolutions();
+  }
+
+  private invalidateAIs(): void {
+    this.ais = [];
+    this.pending = null;
+    this.aisFor = '';
+    setChildren(this.elAiList);
+    this.syncButtons();
+  }
+
+  private renderClassList(): void {
+    if (this.classes.length === 0) {
+      setChildren(this.elClassList, h('p', { class: 'muted', text: '你還沒有開班。在上面輸入班級名稱，按「開新班」。' }));
+      return;
+    }
+    const rows = this.classes.map((c) => {
+      const isNew = this.lastNewClass?.classId === c.classId;
+      return h(
+        'tr',
+        { class: `${c.classId === this.selectedClassId ? 'lb-mine' : ''}`, dataset: { classId: c.classId } },
+        h('td', {}, c.name, c.archived ? h('span', { class: 'badge badge-ended', text: '已結束' }) : null, isNew ? h('span', { class: 'badge', text: '新' }) : null),
+        h(
+          'td',
+          {},
+          h('code', { class: 'join-code', dataset: { role: 'join-code' }, text: c.joinCode ?? '—' }),
+          ' ',
+          c.joinCode ? h('button', { class: 'btn btn-sm', type: 'button', text: '複製', dataset: { action: 'copy-code' }, on: { click: () => void this.copyCode(c) } }) : null,
+        ),
+        h('td', { class: 'num', text: `${c.memberCount ?? 0} / ${c.capacity ?? '—'}` }),
+        h(
+          'td',
+          {},
+          c.classId === this.selectedClassId ? h('span', { class: 'muted', text: '管理中' }) : h('button', { class: 'btn btn-sm', type: 'button', text: '管理這班', on: { click: () => this.selectClass(c.classId) } }),
+          ' ',
+          h('button', { class: 'btn btn-sm', type: 'button', text: '重設代碼', title: '舊代碼立刻失效', dataset: { action: 'reset-code' }, on: { click: () => void this.resetCode(c) } }),
+          ' ',
+          h('button', { class: 'btn btn-sm', type: 'button', text: c.archived ? '解除封存' : '封存', title: c.archived ? '重新開放加入與提交' : '學期結束時封存：不能再加入、不能再提交', dataset: { action: 'toggle-archive' }, on: { click: () => void this.toggleArchive(c) } }),
+        ),
+      );
+    });
+    setChildren(
+      this.elClassList,
+      h(
+        'table',
+        { class: 'lb-table' },
+        h('thead', {}, h('tr', {}, ...['班級', '加入代碼', '學生人數', '操作'].map((t) => h('th', { text: t })))),
+        h('tbody', {}, ...rows),
+      ),
+    );
+  }
+
+  private selectClass(classId: string): void {
+    this.selectedClassId = classId;
+    this.onClassChanged();
+  }
+
+  private async copyCode(c: ClassInfo): Promise<void> {
+    if (!c.joinCode) return;
+    const ok = await copyText(c.joinCode);
+    setMsgEl(this.elClassMsg, ok ? 'ok' : 'error', ok ? `已複製「${c.name}」的加入代碼 ${c.joinCode}。` : '瀏覽器不讓我複製，請直接選取代碼。');
+  }
+
+  private replaceClass(next: ClassInfo): void {
+    const others = this.classes.filter((c) => c.classId !== next.classId);
+    this.setClasses([...others, next]);
+  }
+
+  private async createClass(): Promise<void> {
+    const name = this.inNewClass.value.trim();
+    if (name === '') {
+      setMsgEl(this.elClassMsg, 'error', '請先輸入班級名稱。');
+      return;
+    }
+    this.btnCreate.disabled = true;
+    setMsgEl(this.elClassMsg, 'info', '建立中…');
+    try {
+      const cls = await this.deps.storage.createClass(name);
+      this.lastNewClass = cls;
+      this.inNewClass.value = '';
+      this.selectedClassId = cls.classId;
+      this.replaceClass(cls);
+      this.onClassChanged();
+      setMsgEl(this.elClassMsg, 'ok', `已建立「${cls.name}」。加入代碼：${cls.joinCode ?? '（讀取失敗，請重新整理）'}，請給學生。`);
+      void this.deps.refreshClasses().then((cs) => this.setClasses(cs), () => undefined);
+    } catch (e) {
+      setMsgEl(this.elClassMsg, 'error', `開班失敗：${describeError(e)}`);
+    } finally {
+      this.btnCreate.disabled = false;
+    }
+  }
+
+  private async resetCode(c: ClassInfo): Promise<void> {
+    if (!confirm(`要重設「${c.name}」的加入代碼嗎？\n舊代碼會立刻失效，已經加入的學生不受影響。`)) return;
+    try {
+      const next = await this.deps.storage.resetJoinCode(c.classId);
+      this.replaceClass(next);
+      setMsgEl(this.elClassMsg, 'ok', `「${next.name}」的新加入代碼：${next.joinCode ?? ''}`);
+    } catch (e) {
+      setMsgEl(this.elClassMsg, 'error', `重設失敗：${describeError(e)}`);
+    }
+  }
+
+  private async toggleArchive(c: ClassInfo): Promise<void> {
+    const to = !c.archived;
+    if (to && !confirm(`要封存「${c.name}」嗎？\n封存後學生不能再加入，也不能再提交成績（排行榜、匯出與標準解仍可查看）。可以隨時解除封存。`)) return;
+    try {
+      const next = await this.deps.storage.setClassArchived(c.classId, to);
+      this.replaceClass(next);
+      setMsgEl(this.elClassMsg, 'ok', to ? `已封存「${next.name}」。` : `已解除封存「${next.name}」。`);
+    } catch (e) {
+      setMsgEl(this.elClassMsg, 'error', `操作失敗：${describeError(e)}`);
+    }
+  }
+
+  // ─────────────────────────── ② 標準解開放 ───────────────────────────
+
+  private async loadReleased(): Promise<void> {
+    const classId = this.classId();
+    if (!classId) return;
+    this.renderSolutions();
+    try {
+      const ids = await this.deps.storage.listReleasedSolutions(classId);
+      if (classId !== this.classId()) return;
+      this.released = new Set(ids);
+      this.releasedLoaded = true;
+      setMsgEl(this.elSolutionMsg, 'info', '');
+    } catch (e) {
+      if (classId !== this.classId()) return;
+      setMsgEl(this.elSolutionMsg, 'error', `讀取開放狀態失敗：${describeError(e)}`);
+    }
+    this.renderSolutions();
+  }
+
+  private renderSolutions(): void {
+    const classId = this.classId();
+    const rows = this.deps.levels.map((l) => {
+      const on = this.released.has(l.id);
+      const toggle = h('input', {
+        type: 'checkbox',
+        checked: on,
+        disabled: !this.releasedLoaded,
+        dataset: { levelId: l.id, role: 'release-toggle' },
+        attrs: { 'aria-label': `開放第 ${l.unit} 關標準解` },
+        on: { change: () => void this.toggleRelease(l, toggle.checked, toggle) },
+      });
+      const open = this.openSolutionFor === l.id;
+      return h(
+        'div',
+        { class: 'solution-row', dataset: { levelId: l.id } },
+        h(
+          'div',
+          { class: 'solution-row-head' },
+          h('label', { class: 'solution-toggle' }, toggle, h('span', { text: ` 第 ${l.unit} 關・${l.title}` })),
+          h('span', { class: `badge ${on ? 'badge-on' : ''}`, text: on ? '已開放給學生' : '未開放' }),
+          h('button', { class: 'btn btn-sm', type: 'button', text: open ? '收起標準解' : '查看標準解', dataset: { action: 'view-solution' }, on: { click: () => void this.toggleView(l) } }),
+        ),
+        open ? this.solutionBody(l.id) : null,
+      );
+    });
+    setChildren(this.elSolutionList, ...(classId ? rows : []));
+  }
+
+  private solutionBody(levelId: string): HTMLElement {
+    const code = this.solutionCache.get(levelId);
+    if (code === undefined) return h('p', { class: 'muted', text: '載入中…' });
+    return h(
+      'div',
+      { class: 'solution-body' },
+      h('pre', { class: 'hint-code', dataset: { solution: 'code' }, text: code }),
+      h('button', { class: 'btn btn-sm', type: 'button', text: '複製', on: { click: () => void copyText(code) } }),
+    );
+  }
+
+  private async toggleRelease(l: PublicLevel, released: boolean, box: HTMLInputElement): Promise<void> {
+    const classId = this.classId();
+    box.disabled = true;
+    try {
+      await this.deps.storage.setSolutionReleased(classId, l.id, released);
+      if (released) this.released.add(l.id);
+      else this.released.delete(l.id);
+      setMsgEl(this.elSolutionMsg, 'ok', `第 ${l.unit} 關標準解已${released ? '開放' : '關閉'}。`);
+    } catch (e) {
+      setMsgEl(this.elSolutionMsg, 'error', `設定失敗：${describeError(e)}`);
+    }
+    this.renderSolutions();
+  }
+
+  private async toggleView(l: PublicLevel): Promise<void> {
+    if (this.openSolutionFor === l.id) {
+      this.openSolutionFor = null;
+      this.renderSolutions();
+      return;
+    }
+    this.openSolutionFor = l.id;
+    this.renderSolutions();
+    if (this.solutionCache.has(l.id)) return;
+    try {
+      const res = await this.deps.storage.getSolution(this.classId(), l.id);
+      this.solutionCache.set(l.id, res.released ? res.code : '（後端沒有回傳標準解）');
+    } catch (e) {
+      this.solutionCache.set(l.id, `無法取得標準解：${describeError(e)}`);
+    }
+    this.renderSolutions();
+  }
+
+  // ─────────────────────────── ③ 載入 AI ───────────────────────────
 
   private async loadAIs(): Promise<void> {
     const classId = this.classId();
     if (classId === '') {
-      this.setMsg('error', '請先填班級。');
+      setMsgEl(this.elMsg, 'error', '請先開班或選一個班級。');
       return;
     }
     this.busy = true;
     this.syncButtons();
-    this.setMsg('info', '載入中…');
+    setMsgEl(this.elMsg, 'info', '載入中…');
     try {
       const ais = await this.deps.storage.listClassAIs(classId, this.level().id);
       this.ais = ais;
@@ -217,7 +517,8 @@ export class TeacherPage {
       this.pending = null;
       this.renderAIs();
       const n = ais.length;
-      this.setMsg(
+      setMsgEl(
+        this.elMsg,
         n >= 2 ? 'ok' : 'info',
         n === 0
           ? '這個班級在這一關還沒有學生交出 AI。'
@@ -229,7 +530,7 @@ export class TeacherPage {
       this.ais = [];
       this.aisFor = '';
       setChildren(this.elAiList);
-      this.setMsg('error', `載入失敗：${errText(e)}。請確認你是老師、班級代號沒打錯，再試一次。`);
+      setMsgEl(this.elMsg, 'error', `載入失敗：${describeError(e)}`);
     } finally {
       this.busy = false;
       this.syncButtons();
@@ -255,7 +556,7 @@ export class TeacherPage {
     );
   }
 
-  // ─────────────────────────── ② 批次結算 ───────────────────────────
+  // ─────────────────────────── ④ 批次結算 ───────────────────────────
 
   private async runAll(): Promise<void> {
     if (this.busy || this.ais.length < 2) return;
@@ -265,7 +566,7 @@ export class TeacherPage {
     this.pending = null;
     setChildren(this.elSummary);
     this.syncButtons();
-    this.setMsg('info', '對戰中…請不要關閉這個分頁。');
+    setMsgEl(this.elMsg, 'info', '對戰中…請不要關閉這個分頁。');
     try {
       const total = expectedBattleCount(this.ais.length);
       this.setProgress(0, total, `準備對戰（共 ${total} 場）`);
@@ -280,11 +581,11 @@ export class TeacherPage {
         onProgress: (p) => this.onBattleProgress(p),
       });
       if (run.cancelled) {
-        this.setMsg('info', `已停止，沒有回寫任何結果（已完成 ${run.rows.length} 場）。`);
+        setMsgEl(this.elMsg, 'info', `已停止，沒有回寫任何結果（已完成 ${run.rows.length} 場）。`);
         return;
       }
       if (run.rows.length === 0) {
-        this.setMsg('error', '沒有任何一場對戰成功，沒有結果可以回寫。');
+        setMsgEl(this.elMsg, 'error', '沒有任何一場對戰成功，沒有結果可以回寫。');
         return;
       }
       const pending: PendingBatch = { batchId: run.batchId, rows: run.rows };
@@ -292,7 +593,7 @@ export class TeacherPage {
       this.renderSummary(run.rows, run.batchId, warn);
       await this.send(pending);
     } catch (e) {
-      this.setMsg('error', `批次結算失敗：${errText(e)}`);
+      setMsgEl(this.elMsg, 'error', `批次結算失敗：${describeError(e)}`);
     } finally {
       this.busy = false;
       this.syncButtons();
@@ -314,7 +615,7 @@ export class TeacherPage {
   }
 
   private async send(batch: PendingBatch): Promise<void> {
-    this.setMsg('info', '回寫結果中…');
+    setMsgEl(this.elMsg, 'info', '回寫結果中…');
     const res = await submitBatchRows({
       storage: this.deps.storage,
       rows: batch.rows,
@@ -323,11 +624,11 @@ export class TeacherPage {
     if (res.ok) {
       this.pending = null;
       this.setProgress(1, 1, `完成：已回寫 ${res.sentRows} 列`);
-      this.setMsg('ok', `批次結算完成，已回寫 ${res.sentRows} 列。可以到下方「排行榜」看結果，或匯出成績。`);
+      setMsgEl(this.elMsg, 'ok', `批次結算完成，已回寫 ${res.sentRows} 列。可以到下方「排行榜」看結果，或匯出成績。`);
       void this.leaderboard.refresh();
     } else {
       this.pending = batch;
-      this.setMsg('error', `結果還沒有寫進去（已寫 ${res.sentRows} / ${batch.rows.length} 列）：${res.error ?? '未知原因'}。按「重新送出結果」再試，不會重複計算。`);
+      setMsgEl(this.elMsg, 'error', `結果還沒有寫進去（已寫 ${res.sentRows} / ${batch.rows.length} 列）：${res.error ?? '未知原因'}${res.authExpired ? ' 重新登入後，按「重新送出結果」。' : ' 按「重新送出結果」再試，不會重複計算。'}`);
     }
   }
 
@@ -344,42 +645,44 @@ export class TeacherPage {
     }
   }
 
-  // ─────────────────────────── 匯出 CSV ───────────────────────────
+  // ─────────────────────────── ⑤ 匯出 CSV ───────────────────────────
 
   private async exportCsv(): Promise<void> {
     const classId = this.classId();
     if (classId === '') {
-      this.elCsvMsg.className = 'teacher-msg msg-error';
-      this.elCsvMsg.textContent = '請先填班級。';
+      setMsgEl(this.elCsvMsg, 'error', '請先開班或選一個班級。');
       return;
     }
     this.busy = true;
     this.syncButtons();
-    this.elCsvMsg.className = 'teacher-msg msg-info';
-    this.elCsvMsg.textContent = '產生成績中…';
+    setMsgEl(this.elCsvMsg, 'info', '產生成績中…');
     try {
       const csv = await this.deps.storage.exportGradesCsv(classId);
-      const name = gradesFileName(classId);
+      const name = gradesFileName(this.current()?.name ?? classId);
       const started = downloadCsv(name, csv);
+      this.lastCsv = csv;
+      this.btnCopyCsv.hidden = false;
       const lines = csv.split('\n').filter((l) => l.trim() !== '').length;
-      this.elCsvMsg.className = 'teacher-msg msg-ok';
-      this.elCsvMsg.textContent = started
-        ? `已產生 ${name}（${Math.max(lines - 1, 0)} 筆資料）。如果瀏覽器沒有開始下載，請複製下面的內容貼到試算表。`
-        : '瀏覽器擋住了下載，請複製下面的內容貼到試算表。';
-      this.elCsvPreview.value = csv;
-      this.elCsvPreview.hidden = false;
+      setMsgEl(
+        this.elCsvMsg,
+        started ? 'ok' : 'error',
+        started
+          ? `已產生 ${name}（${Math.max(lines - 1, 0)} 筆資料）。如果瀏覽器沒有開始下載，按「複製 CSV 內容」貼到試算表。`
+          : '瀏覽器擋住了下載，請按「複製 CSV 內容」貼到試算表。',
+      );
     } catch (e) {
-      this.elCsvMsg.className = 'teacher-msg msg-error';
-      this.elCsvMsg.textContent = `匯出失敗：${errText(e)}。請確認你是老師、班級代號沒打錯，再試一次。`;
+      setMsgEl(this.elCsvMsg, 'error', `匯出失敗：${describeError(e)}`);
     } finally {
       this.busy = false;
       this.syncButtons();
     }
   }
-}
 
-function errText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  private async copyCsv(): Promise<void> {
+    if (this.lastCsv === '') return;
+    const ok = await copyText(this.lastCsv);
+    setMsgEl(this.elCsvMsg, ok ? 'ok' : 'error', ok ? '已複製 CSV 內容，貼到試算表即可。' : '瀏覽器不讓我複製，請改用下載。');
+  }
 }
 
 function formatTime(iso: string): string {

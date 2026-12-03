@@ -15,8 +15,8 @@ import type {
   ActionInfo,
   CheckResult,
   Engine,
-  Level,
   Outcome,
+  PublicLevel,
   RunBattleInput,
   RunTestsInput,
   SandboxLimits,
@@ -391,7 +391,7 @@ function lastTurn(steps: TraceStep[]): number {
   return steps.length ? (steps[steps.length - 1] as TraceStep).turn : 1;
 }
 
-function finishReport(level: Level, usedSkeleton: boolean, results: TestCaseResult[]): TestReport {
+function finishReport(level: PublicLevel, usedSkeleton: boolean, results: TestCaseResult[]): TestReport {
   const tierOf = new Map(level.task.tests.map((t) => [t.id, t.tier]));
   const count = (tier: 'basic' | 'hard') => ({
     total: level.task.tests.filter((t) => t.tier === tier).length,

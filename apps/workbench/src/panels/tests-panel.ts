@@ -1,6 +1,6 @@
 /** 測資面板：每題測資的 label、通過／失敗、中文訊息，以及換到的 AP。 */
 
-import type { Level, TestReport, VarValue } from '@pt/contracts';
+import type { PublicLevel, TestReport, VarValue } from '@pt/contracts';
 import { translateError } from '../errors/translate';
 import { renderVarValue } from '../replay/var-view';
 import { h, setChildren } from '../ui/dom';
@@ -14,7 +14,7 @@ export interface TestsPanelState {
   stale: boolean;
 }
 
-export function renderTestsPanel(root: HTMLElement, level: Level, st: TestsPanelState): void {
+export function renderTestsPanel(root: HTMLElement, level: PublicLevel, st: TestsPanelState): void {
   const fn = level.task.functionName;
   const intro = h(
     'div',

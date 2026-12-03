@@ -19,7 +19,6 @@
     "@pt/engine": "*"
   },
   "devDependencies": {
-    "vite": "^8.4.1",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite": "^8.4.1"
   }
 }
