@@ -15,6 +15,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u04': 'me.range',
   // ── U09 ──
   'js-s1-u09': 'unit.maxHp - unit.hp',
+  // ── U10 ──
+  'js-s1-u10': 'retreatHp',
 };
 
 /**
@@ -34,6 +36,14 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s1-u09': {
     replace: ['  if (!unit.alive) {\n    return 0;\n  }\n', ''],
     failsHard: ['h1'],
+  },
+  // ── U10：把「撤退」檢查放到「攻擊」前面（基本題沒有「血低但打得到」的情況）──
+  'js-s1-u10': {
+    replace: [
+      '  if (inAttackRange(me, enemy)) {\n    return "attack";\n  }\n  if (isLow(me, retreatHp)) {\n    return "retreat";\n  }\n',
+      '  if (isLow(me, retreatHp)) {\n    return "retreat";\n  }\n  if (inAttackRange(me, enemy)) {\n    return "attack";\n  }\n',
+    ],
+    failsHard: ['h2'],
   },
 };
 

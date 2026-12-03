@@ -1,0 +1,1089 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u10",
+  "course": "js",
+  "semester": 1,
+  "unit": 10,
+  "title": "三策",
+  "concept": "函式呼叫函式：把大問題拆成小函式，回傳文字 \"attack\"、\"advance\"、\"retreat\"",
+  "teacherNotes": [
+    "三策＝進攻、前進、撤退。chooseAction 回傳一個文字（要加引號），onTurn 用 === 比較這個文字，決定要 attack、moveTo 敵人，還是 moveTo(0, me.y) 往左退",
+    "重點是「函式呼叫函式」：chooseAction 不自己算距離和血量，而是把工作交給 inAttackRange 和 isLow 兩個小函式，用 if (inAttackRange(me, enemy)) 拿到它們 return 的 true／false。畫三個方塊：chooseAction 在上，兩個小函式在下，箭頭是「呼叫」",
+    "規則由上往下檢查，先成立的先做。示範用 v0（撤退門檻 4）：血量 9、敵人距離 2 → \"attack\"；血量 8、敵人距離 4 → \"advance\"；血量 3、敵人距離 3 → \"retreat\"（示範用 v0 的數字；學生題組的數字不同）",
+    "retreatHp 由參數傳入，每題的門檻可能不同：把 4 寫死在 isLow 裡只過得了基本題，挑戰題換了門檻就會失敗；挑戰題還有「血量剛好等於門檻」（要用 <=）",
+    "挑戰題的順序陷阱：血量很低、但敵人在射程內時，要先 \"attack\"（規則 1 在規則 2 前面）；敵人已陣亡時 inAttackRange 要回傳 false（所以要檢查 !enemy.alive）",
+    "對戰：我方弓兵射程 2、移動力 2，敵人是近戰黃巾兵。\"retreat\" 會往最左邊 moveTo(0, me.y)，讓追上來的敵人先走進射程 2，弓兵就能先打；困難戰場要靠撤退才贏",
+    "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：弓兵每回合要決定「做什麼」。\n//   chooseAction 要回傳一個「文字」：\n//   \"attack\"（攻擊）、\"advance\"（前進）、\n//   \"retreat\"（撤退）。文字要加引號。\n// 規則（由上往下檢查，先成立的先做）：\n//   1. 敵人還活著而且打得到 → \"attack\"\n//   2. 否則，我的血量 <= retreatHp → \"retreat\"\n//   3. 否則 → \"advance\"\n// retreatHp（撤退門檻）由測資傳進來，\n//   每個測資的數字不一定一樣。\n//   例如門檻 {{exRetreat}}、血量 {{exHp}}：\n//   {{exHp}} <= {{exRetreat}} 是 {{exAns}}。\n// 這關把工作拆成三個小函式：\n//   inAttackRange：打得到嗎（回傳 true／false）\n//     敵人要活著（enemy.alive），而且\n//     距離 <= 射程（用 distance、me.range）\n//   isLow：血量太低嗎（回傳 true／false）\n//   chooseAction：呼叫上面兩個函式來決定\n// 函式裡可以呼叫別的函式：寫它的名字，\n//   括號裡放要給它的資料，就會拿到\n//   那個函式 return 的答案（true／false）。\n//   例如 twice(5) 會拿到 twice 回傳的 10。\n// 比較兩段文字是不是一樣用 ===\n//   （例如 action === \"attack\"），\n//   onTurn 裡已經幫你寫好了。\n// return 一執行函式就立刻結束，\n//   所以先檢查的規則要寫在前面。\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction inAttackRange(me, enemy) {\n  // 敵人還活著，而且距離 <= 我的射程\n  //   → return true，其他情況 return false\n}\n\nfunction isLow(me, retreatHp) {\n  // 我的血量 <= retreatHp\n  //   → return true，否則 return false\n}\n\nfunction chooseAction(me, enemy, retreatHp) {\n  // 依照規則 1、2、3 回傳文字\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const action = chooseAction(me, enemy, 4);\n  log(\"這回合的策略\", action);\n  if (action === \"attack\") {\n    attack(enemy);\n  }\n  if (action === \"retreat\") {\n    moveTo(0, me.y);\n  }\n  if (action === \"advance\") {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "params": {
+    "exRetreat": 5,
+    "exHp": 7,
+    "exAns": "不成立（false）"
+  },
+  "toolbox": {
+    "new": [
+      "syntax-call-in-function"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "op-assign",
+      "syntax-comment",
+      "fn-log",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "syntax-dot",
+      "syntax-parameter",
+      "syntax-if",
+      "syntax-return-early",
+      "op-not",
+      "op-lte",
+      "op-eq",
+      "fn-distance",
+      "prop-hp",
+      "prop-alive",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "value-boolean",
+      "value-string",
+      "value-number"
+    ]
+  },
+  "task": {
+    "functionName": "chooseAction",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "敵人距離 2、在射程 2 內（血量 9、撤退門檻 4）→ \"attack\"",
+        "args": [
+          {
+            "hp": 9,
+            "range": 2,
+            "x": 2,
+            "y": 2
+          },
+          {
+            "alive": true,
+            "x": 4,
+            "y": 2
+          },
+          4
+        ],
+        "expected": "attack",
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "敵人距離 4、打不到，血量 8 夠（撤退門檻 4）→ \"advance\"",
+        "args": [
+          {
+            "hp": 8,
+            "range": 2,
+            "x": 2,
+            "y": 2
+          },
+          {
+            "alive": true,
+            "x": 5,
+            "y": 3
+          },
+          4
+        ],
+        "expected": "advance",
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "敵人距離 3、打不到，血量 3 太低（撤退門檻 4）→ \"retreat\"",
+        "args": [
+          {
+            "hp": 3,
+            "range": 2,
+            "x": 2,
+            "y": 2
+          },
+          {
+            "alive": true,
+            "x": 5,
+            "y": 2
+          },
+          4
+        ],
+        "expected": "retreat",
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "血量剛好等於撤退門檻（6／門檻 6），敵人距離 4 打不到 → \"retreat\"",
+        "args": [
+          {
+            "hp": 6,
+            "range": 2,
+            "x": 2,
+            "y": 2
+          },
+          {
+            "alive": true,
+            "x": 6,
+            "y": 2
+          },
+          6
+        ],
+        "expected": "retreat",
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "血量很低（2／門檻 6），但敵人距離 2 在射程內 → 還是先 \"attack\"",
+        "args": [
+          {
+            "hp": 2,
+            "range": 2,
+            "x": 2,
+            "y": 2
+          },
+          {
+            "alive": true,
+            "x": 3,
+            "y": 3
+          },
+          6
+        ],
+        "expected": "attack",
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "敵人已陣亡（距離 1）、血量 10 夠（門檻 6）→ \"advance\"",
+        "args": [
+          {
+            "hp": 10,
+            "range": 2,
+            "x": 2,
+            "y": 2
+          },
+          {
+            "alive": false,
+            "x": 3,
+            "y": 2
+          },
+          6
+        ],
+        "expected": "advance",
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "exRetreat": 4,
+          "exHp": 3,
+          "exAns": "成立（true）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人距離 2、在射程 2 內（血量 7、撤退門檻 3）→ \"attack\"",
+            "args": [
+              {
+                "hp": 7,
+                "range": 2,
+                "x": 1,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 2,
+                "y": 4
+              },
+              3
+            ],
+            "expected": "attack",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人距離 4、打不到，血量 6 夠（撤退門檻 3）→ \"advance\"",
+            "args": [
+              {
+                "hp": 6,
+                "range": 2,
+                "x": 1,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 1,
+                "y": 7
+              },
+              3
+            ],
+            "expected": "advance",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人距離 5、打不到，血量 2 太低（撤退門檻 3）→ \"retreat\"",
+            "args": [
+              {
+                "hp": 2,
+                "range": 2,
+                "x": 1,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 4,
+                "y": 5
+              },
+              3
+            ],
+            "expected": "retreat",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "血量剛好等於撤退門檻（5／門檻 5），敵人距離 4 打不到 → \"retreat\"",
+            "args": [
+              {
+                "hp": 5,
+                "range": 2,
+                "x": 1,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 4,
+                "y": 4
+              },
+              5
+            ],
+            "expected": "retreat",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量很低（1／門檻 5），但敵人距離 2 在射程內 → 還是先 \"attack\"",
+            "args": [
+              {
+                "hp": 1,
+                "range": 2,
+                "x": 1,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 3,
+                "y": 3
+              },
+              5
+            ],
+            "expected": "attack",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人已陣亡（距離 2）、血量 8 夠（門檻 5）→ \"advance\"",
+            "args": [
+              {
+                "hp": 8,
+                "range": 2,
+                "x": 1,
+                "y": 3
+              },
+              {
+                "alive": false,
+                "x": 1,
+                "y": 5
+              },
+              5
+            ],
+            "expected": "advance",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exRetreat": 6,
+          "exHp": 6,
+          "exAns": "成立（true）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人距離 1、在射程 2 內（血量 10、撤退門檻 5）→ \"attack\"",
+            "args": [
+              {
+                "hp": 10,
+                "range": 2,
+                "x": 4,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 4,
+                "y": 2
+              },
+              5
+            ],
+            "expected": "attack",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人距離 4、打不到，血量 9 夠（撤退門檻 5）→ \"advance\"",
+            "args": [
+              {
+                "hp": 9,
+                "range": 2,
+                "x": 4,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 8,
+                "y": 1
+              },
+              5
+            ],
+            "expected": "advance",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人距離 4、打不到，血量 4 太低（撤退門檻 5）→ \"retreat\"",
+            "args": [
+              {
+                "hp": 4,
+                "range": 2,
+                "x": 4,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 6,
+                "y": 3
+              },
+              5
+            ],
+            "expected": "retreat",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "血量剛好等於撤退門檻（7／門檻 7），敵人距離 3 打不到 → \"retreat\"",
+            "args": [
+              {
+                "hp": 7,
+                "range": 2,
+                "x": 4,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 4,
+                "y": 4
+              },
+              7
+            ],
+            "expected": "retreat",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量很低（3／門檻 7），但敵人距離 2 在射程內 → 還是先 \"attack\"",
+            "args": [
+              {
+                "hp": 3,
+                "range": 2,
+                "x": 4,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 5,
+                "y": 2
+              },
+              7
+            ],
+            "expected": "attack",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人已陣亡（距離 2）、血量 11 夠（門檻 7）→ \"advance\"",
+            "args": [
+              {
+                "hp": 11,
+                "range": 2,
+                "x": 4,
+                "y": 1
+              },
+              {
+                "alive": false,
+                "x": 6,
+                "y": 1
+              },
+              7
+            ],
+            "expected": "advance",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exRetreat": 3,
+          "exHp": 5,
+          "exAns": "不成立（false）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人距離 2、在射程 2 內（血量 12、撤退門檻 6）→ \"attack\"",
+            "args": [
+              {
+                "hp": 12,
+                "range": 2,
+                "x": 3,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 5,
+                "y": 3
+              },
+              6
+            ],
+            "expected": "attack",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人距離 4、打不到，血量 10 夠（撤退門檻 6）→ \"advance\"",
+            "args": [
+              {
+                "hp": 10,
+                "range": 2,
+                "x": 3,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 4,
+                "y": 6
+              },
+              6
+            ],
+            "expected": "advance",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人距離 4、打不到，血量 5 太低（撤退門檻 6）→ \"retreat\"",
+            "args": [
+              {
+                "hp": 5,
+                "range": 2,
+                "x": 3,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 6,
+                "y": 4
+              },
+              6
+            ],
+            "expected": "retreat",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "血量剛好等於撤退門檻（8／門檻 8），敵人距離 5 打不到 → \"retreat\"",
+            "args": [
+              {
+                "hp": 8,
+                "range": 2,
+                "x": 3,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 8,
+                "y": 3
+              },
+              8
+            ],
+            "expected": "retreat",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量很低（4／門檻 8），但敵人距離 2 在射程內 → 還是先 \"attack\"",
+            "args": [
+              {
+                "hp": 4,
+                "range": 2,
+                "x": 3,
+                "y": 3
+              },
+              {
+                "alive": true,
+                "x": 3,
+                "y": 5
+              },
+              8
+            ],
+            "expected": "attack",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人已陣亡（距離 2）、血量 9 夠（門檻 8）→ \"advance\"",
+            "args": [
+              {
+                "hp": 9,
+                "range": 2,
+                "x": 3,
+                "y": 3
+              },
+              {
+                "alive": false,
+                "x": 4,
+                "y": 4
+              },
+              8
+            ],
+            "expected": "advance",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exRetreat": 4,
+          "exHp": 4,
+          "exAns": "成立（true）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人距離 1、在射程 2 內（血量 6、撤退門檻 2）→ \"attack\"",
+            "args": [
+              {
+                "hp": 6,
+                "range": 2,
+                "x": 5,
+                "y": 2
+              },
+              {
+                "alive": true,
+                "x": 6,
+                "y": 2
+              },
+              2
+            ],
+            "expected": "attack",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人距離 4、打不到，血量 5 夠（撤退門檻 2）→ \"advance\"",
+            "args": [
+              {
+                "hp": 5,
+                "range": 2,
+                "x": 5,
+                "y": 2
+              },
+              {
+                "alive": true,
+                "x": 7,
+                "y": 4
+              },
+              2
+            ],
+            "expected": "advance",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人距離 4、打不到，血量 1 太低（撤退門檻 2）→ \"retreat\"",
+            "args": [
+              {
+                "hp": 1,
+                "range": 2,
+                "x": 5,
+                "y": 2
+              },
+              {
+                "alive": true,
+                "x": 9,
+                "y": 2
+              },
+              2
+            ],
+            "expected": "retreat",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "血量剛好等於撤退門檻（4／門檻 4），敵人距離 3 打不到 → \"retreat\"",
+            "args": [
+              {
+                "hp": 4,
+                "range": 2,
+                "x": 5,
+                "y": 2
+              },
+              {
+                "alive": true,
+                "x": 8,
+                "y": 2
+              },
+              4
+            ],
+            "expected": "retreat",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量很低（2／門檻 4），但敵人距離 2 在射程內 → 還是先 \"attack\"",
+            "args": [
+              {
+                "hp": 2,
+                "range": 2,
+                "x": 5,
+                "y": 2
+              },
+              {
+                "alive": true,
+                "x": 7,
+                "y": 2
+              },
+              4
+            ],
+            "expected": "attack",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人已陣亡（距離 1）、血量 7 夠（門檻 4）→ \"advance\"",
+            "args": [
+              {
+                "hp": 7,
+                "range": 2,
+                "x": 5,
+                "y": 2
+              },
+              {
+                "alive": false,
+                "x": 5,
+                "y": 3
+              },
+              4
+            ],
+            "expected": "advance",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exRetreat": 6,
+          "exHp": 8,
+          "exAns": "不成立（false）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人距離 2、在射程 2 內（血量 11、撤退門檻 7）→ \"attack\"",
+            "args": [
+              {
+                "hp": 11,
+                "range": 2,
+                "x": 0,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 1,
+                "y": 2
+              },
+              7
+            ],
+            "expected": "attack",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人距離 6、打不到，血量 12 夠（撤退門檻 7）→ \"advance\"",
+            "args": [
+              {
+                "hp": 12,
+                "range": 2,
+                "x": 0,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 4,
+                "y": 3
+              },
+              7
+            ],
+            "expected": "advance",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人距離 6、打不到，血量 6 太低（撤退門檻 7）→ \"retreat\"",
+            "args": [
+              {
+                "hp": 6,
+                "range": 2,
+                "x": 0,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 5,
+                "y": 2
+              },
+              7
+            ],
+            "expected": "retreat",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "血量剛好等於撤退門檻（9／門檻 9），敵人距離 6 打不到 → \"retreat\"",
+            "args": [
+              {
+                "hp": 9,
+                "range": 2,
+                "x": 0,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 3,
+                "y": 4
+              },
+              9
+            ],
+            "expected": "retreat",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量很低（5／門檻 9），但敵人距離 2 在射程內 → 還是先 \"attack\"",
+            "args": [
+              {
+                "hp": 5,
+                "range": 2,
+                "x": 0,
+                "y": 1
+              },
+              {
+                "alive": true,
+                "x": 2,
+                "y": 1
+              },
+              9
+            ],
+            "expected": "attack",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人已陣亡（距離 2）、血量 13 夠（門檻 9）→ \"advance\"",
+            "args": [
+              {
+                "hp": 13,
+                "range": 2,
+                "x": 0,
+                "y": 1
+              },
+              {
+                "alive": false,
+                "x": 2,
+                "y": 1
+              },
+              9
+            ],
+            "expected": "advance",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exRetreat": 5,
+          "exHp": 5,
+          "exAns": "成立（true）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人距離 2、在射程 2 內（血量 8、撤退門檻 3）→ \"attack\"",
+            "args": [
+              {
+                "hp": 8,
+                "range": 2,
+                "x": 6,
+                "y": 4
+              },
+              {
+                "alive": true,
+                "x": 6,
+                "y": 2
+              },
+              3
+            ],
+            "expected": "attack",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人距離 4、打不到，血量 7 夠（撤退門檻 3）→ \"advance\"",
+            "args": [
+              {
+                "hp": 7,
+                "range": 2,
+                "x": 6,
+                "y": 4
+              },
+              {
+                "alive": true,
+                "x": 2,
+                "y": 4
+              },
+              3
+            ],
+            "expected": "advance",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人距離 4、打不到，血量 2 太低（撤退門檻 3）→ \"retreat\"",
+            "args": [
+              {
+                "hp": 2,
+                "range": 2,
+                "x": 6,
+                "y": 4
+              },
+              {
+                "alive": true,
+                "x": 3,
+                "y": 3
+              },
+              3
+            ],
+            "expected": "retreat",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "血量剛好等於撤退門檻（6／門檻 6），敵人距離 5 打不到 → \"retreat\"",
+            "args": [
+              {
+                "hp": 6,
+                "range": 2,
+                "x": 6,
+                "y": 4
+              },
+              {
+                "alive": true,
+                "x": 1,
+                "y": 4
+              },
+              6
+            ],
+            "expected": "retreat",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量很低（1／門檻 6），但敵人距離 2 在射程內 → 還是先 \"attack\"",
+            "args": [
+              {
+                "hp": 1,
+                "range": 2,
+                "x": 6,
+                "y": 4
+              },
+              {
+                "alive": true,
+                "x": 5,
+                "y": 3
+              },
+              6
+            ],
+            "expected": "attack",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人已陣亡（距離 1）、血量 9 夠（門檻 6）→ \"advance\"",
+            "args": [
+              {
+                "hp": 9,
+                "range": 2,
+                "x": 6,
+                "y": 4
+              },
+              {
+                "alive": false,
+                "x": 6,
+                "y": 3
+              },
+              6
+            ],
+            "expected": "advance",
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "chooseAction 要回傳一個文字（要加引號）：\"attack\"、\"advance\" 或 \"retreat\"。規則由上往下檢查，先成立的先做：①敵人還活著而且打得到 → \"attack\"；②否則血量 <= retreatHp → \"retreat\"；③否則 → \"advance\"。\n函式裡可以呼叫別的函式：把「打得到嗎」交給 inAttackRange、「血量太低嗎」交給 isLow，它們各自回傳 true 或 false，chooseAction 只要用 if 看結果。\n例如撤退門檻 {{exRetreat}}、血量 {{exHp}}：{{exHp}} <= {{exRetreat}} 是 {{exAns}}（剛好等於也算太低）。retreatHp 每個測資不一樣，要用參數，不要寫死數字。",
+    "pseudo": "1. inAttackRange：敵人已陣亡 → 回傳 false；否則比較「兩者的距離」和「我的射程」（距離用兵書的 distance，射程是 me.range），距離小於或等於射程就回傳 true\n2. isLow：比較「我的血量」和 retreatHp，小於或等於就回傳 true\n3. chooseAction：先問 inAttackRange，成立就回傳文字 \"attack\"；再問 isLow，成立就回傳 \"retreat\"；兩個都不成立回傳 \"advance\"\n（挑戰題）順序很重要：血量很低、但敵人在射程內，還是要先攻擊；敵人已陣亡時不能攻擊。",
+    "fillIn": "function isLow(me, retreatHp) {\n  return me.hp <= ____;\n}\n\nfunction chooseAction(me, enemy, retreatHp) {\n  if (inAttackRange(me, enemy)) {\n    return \"attack\";\n  }\n  if (____(me, retreatHp)) {\n    return \"retreat\";\n  }\n  return \"advance\";\n}"
+  },
+  "skeleton": {
+    "code": "function inAttackRange(me, enemy) {\n  return distance(me, enemy) <= me.range;\n}\n\nfunction isLow(me, retreatHp) {\n  return me.hp <= /*__*/;\n}\n\nfunction chooseAction(me, enemy, retreatHp) {\n  if (inAttackRange(me, enemy)) {\n    return \"attack\";\n  }\n  if (isLow(me, retreatHp)) {\n    return \"retreat\";\n  }\n  return \"advance\";\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const action = chooseAction(me, enemy, 4);\n  log(\"這回合的策略\", action);\n  if (action === \"attack\") {\n    attack(enemy);\n  }\n  if (action === \"retreat\") {\n    moveTo(0, me.y);\n  }\n  if (action === \"advance\") {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "blankLine": 6,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function inAttackRange(me, enemy) {\n  if (!enemy.alive) {\n    return false;\n  }\n  return distance(me, enemy) <= me.range;\n}\n\nfunction isLow(me, retreatHp) {\n  return me.hp >= retreatHp;\n}\n\nfunction chooseAction(me, enemy, retreatHp) {\n  if (inAttackRange(me, enemy)) {\n    return \"attack\";\n  }\n  if (isLow(me, retreatHp)) {\n    return \"retreat\";\n  }\n  return \"advance\";\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const action = chooseAction(me, enemy, 4);\n  log(\"這回合的策略\", action);\n  if (action === \"attack\") {\n    attack(enemy);\n  }\n  if (action === \"retreat\") {\n    moveTo(0, me.y);\n  }\n  if (action === \"advance\") {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "seed": 110,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 9,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 7,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "archer-01",
+          "name": "弓兵",
+          "team": "player",
+          "hp": 8,
+          "atk": 3,
+          "range": 2,
+          "move": 2,
+          "x": 1,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 0
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 14
+    },
+    "hard": {
+      "board": {
+        "width": 7,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "archer-01",
+          "name": "弓兵",
+          "team": "player",
+          "hp": 8,
+          "atk": 3,
+          "range": 2,
+          "move": 2,
+          "x": 1,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 6,
+          "atk": 4,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 9,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 0
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 16
+    }
+  },
+  "solution": "function inAttackRange(me, enemy) {\n  if (!enemy.alive) {\n    return false;\n  }\n  return distance(me, enemy) <= me.range;\n}\n\nfunction isLow(me, retreatHp) {\n  return me.hp <= retreatHp;\n}\n\nfunction chooseAction(me, enemy, retreatHp) {\n  if (inAttackRange(me, enemy)) {\n    return \"attack\";\n  }\n  if (isLow(me, retreatHp)) {\n    return \"retreat\";\n  }\n  return \"advance\";\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const action = chooseAction(me, enemy, 4);\n  log(\"這回合的策略\", action);\n  if (action === \"attack\") {\n    attack(enemy);\n  }\n  if (action === \"retreat\") {\n    moveTo(0, me.y);\n  }\n  if (action === \"advance\") {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n"
+}

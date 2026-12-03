@@ -45,6 +45,15 @@
       "title": "軍師錦囊",
       "file": "js-s1-u09.json",
       "published": true
+    },
+    {
+      "id": "js-s1-u10",
+      "course": "js",
+      "semester": 1,
+      "unit": 10,
+      "title": "三策",
+      "file": "js-s1-u10.json",
+      "published": true
     }
   ]
 }
