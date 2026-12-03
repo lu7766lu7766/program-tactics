@@ -12,11 +12,11 @@
     "修改：hp = hp + 3 的意思是「把盒子裡的數字拿出來加 3，再放回盒子」。強調這不是數學的等號",
     "示範：在黑板畫一個盒子 hp=10，一步一步執行 hp = hp + 3，盒子變 13",
     "示範：log(\"用金創藥後\", hp) 讓學生在紀錄面板看到變數的值",
-    "重要伏筆：基本題的金創藥都是 3，寫死 3 也能過；挑戰題金創藥量不同，才會逼出 unit.potion"
+    "重要伏筆：基本題的金創藥都是 3，寫死 3 也能過；挑戰題金創藥量不同，才會逼出 unit.medicine"
   ],
-  "starterCode": "// 任務：騎兵敷上金創藥後，血量變成多少？\n// unit 是騎兵的資料：unit.hp 是目前的血量，unit.potion 是金創藥能回復的點數。\n// 請算出「用完金創藥後的血量」並回傳。\nfunction drinkPotion(unit) {\n  let hp = unit.hp;     // 先把目前血量放進盒子 hp\n  // 在這裡讓盒子 hp 的數字變大（加上金創藥回復的點數）\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", drinkPotion({ hp: me.hp, potion: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "starterCode": "// 任務：騎兵敷上金創藥後，血量變成多少？\n// unit 是騎兵的資料：unit.hp 是目前的血量，unit.medicine 是金創藥能回復的點數。\n// 請算出「用完金創藥後的血量」並回傳。\nfunction applyMedicine(unit) {\n  let hp = unit.hp;     // 先把目前血量放進盒子 hp\n  // 在這裡讓盒子 hp 的數字變大（加上金創藥回復的點數）\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", applyMedicine({ hp: me.hp, medicine: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
   "task": {
-    "functionName": "drinkPotion",
+    "functionName": "applyMedicine",
     "tests": [
       {
         "id": "t1",
@@ -24,7 +24,7 @@
         "args": [
           {
             "hp": 10,
-            "potion": 3
+            "medicine": 3
           }
         ],
         "expected": 13,
@@ -36,7 +36,7 @@
         "args": [
           {
             "hp": 5,
-            "potion": 3
+            "medicine": 3
           }
         ],
         "expected": 8,
@@ -48,7 +48,7 @@
         "args": [
           {
             "hp": 1,
-            "potion": 3
+            "medicine": 3
           }
         ],
         "expected": 4,
@@ -60,7 +60,7 @@
         "args": [
           {
             "hp": 4,
-            "potion": 6
+            "medicine": 6
           }
         ],
         "expected": 10,
@@ -72,7 +72,7 @@
         "args": [
           {
             "hp": 20,
-            "potion": 12
+            "medicine": 12
           }
         ],
         "expected": 32,
@@ -83,15 +83,15 @@
   "hints": {
     "concept": "變數就像貼了名字的盒子。let hp = unit.hp 是把目前血量放進名叫 hp 的盒子。要換掉盒子裡的數字，就寫 hp = 新的數字（不用再寫 let）。",
     "pseudo": "1. 把 unit.hp 放進盒子 hp（程式裡已經有了）\n2. 讓 hp 變成「原本的 hp 加上金創藥回復的點數」\n3. 把 hp 回傳（交回去）",
-    "fillIn": "let hp = unit.hp;\nhp = hp + ____;   // 金創藥回復的點數放在 unit.potion\nreturn hp;"
+    "fillIn": "let hp = unit.hp;\nhp = hp + ____;   // 金創藥回復的點數放在 unit.medicine\nreturn hp;"
   },
   "skeleton": {
-    "code": "function drinkPotion(unit) {\n  let hp = unit.hp;\n  hp = hp + /*__*/;\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", drinkPotion({ hp: me.hp, potion: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "code": "function applyMedicine(unit) {\n  let hp = unit.hp;\n  hp = hp + /*__*/;\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", applyMedicine({ hp: me.hp, medicine: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
     "blankLine": 3,
     "actionPoints": 1
   },
   "sampleBug": {
-    "code": "function drinkPotion(unit) {\n  let hp = unit.hp;\n  hp + unit.potion;\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", drinkPotion({ hp: me.hp, potion: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "code": "function applyMedicine(unit) {\n  let hp = unit.hp;\n  hp + unit.medicine;\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", applyMedicine({ hp: me.hp, medicine: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
     "seed": 102,
     "difficulty": "normal",
     "actionPointsPerTurn": 3,
@@ -191,5 +191,5 @@
       "maxTurns": 12
     }
   },
-  "solution": "function drinkPotion(unit) {\n  let hp = unit.hp;\n  hp = hp + unit.potion;\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", drinkPotion({ hp: me.hp, potion: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
+  "solution": "function applyMedicine(unit) {\n  let hp = unit.hp;\n  hp = hp + unit.medicine;\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", applyMedicine({ hp: me.hp, medicine: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
 }

@@ -11,11 +11,11 @@
 ## 第二層：虛擬碼
 ```text
 取得棋盤分頁 board 與單位資料分頁 units
-讀出勇者目前的 x = units 的 D2
-讀出勇者目前的 y = units 的 E2
+讀出主將目前的 x = units 的 D2
+讀出主將目前的 y = units 的 E2
 
 把 board 的 (y + 2, x + 2) 設成空白 ''
-把 board 的 (y + 2, x + 3) 設成 '勇者'
+把 board 的 (y + 2, x + 3) 設成 '主將'
 把 units 的 D2 更新成 x + 1
 ```
 
@@ -30,8 +30,8 @@ function moveHeroRight(ss) {
   const y = units.getRange('E2').getValue();
 
   board.getRange(y + 2, x + 2).setValue('');
-  board.getRange(y + 2, ______).setValue('勇者'); // 填入 x + 3
+  board.getRange(y + 2, ______).setValue('主將'); // 填入 x + 3
   units.getRange('D2').setValue(x + 1);
 }
 ```
-> 常見卡關：如果忘記更新 `units.getRange('D2').setValue(x + 1)`，執行第 2 次時勇者會又從舊座標出發，過不了第 3 題測資喔！
+> 常見卡關：如果忘記更新 `units.getRange('D2').setValue(x + 1)`，執行第 2 次時主將會又從舊座標出發，過不了第 3 題測資喔！

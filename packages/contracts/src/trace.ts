@@ -94,7 +94,7 @@ export interface Trace {
   result: {
     outcome: Outcome;
     turns: number;
-    /** 中文說明，例如「騎士在第 5 回合被弓箭手擊倒」 */
+    /** 中文說明，例如「騎兵在第 5 回合被弓兵擊倒」 */
     reason: string;
   };
 }

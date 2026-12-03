@@ -9,10 +9,10 @@ export function unit(partial: Partial<UnitSpec> & Pick<UnitSpec, 'id' | 'team' |
 }
 
 export const knight = (p: Partial<UnitSpec> = {}): UnitSpec =>
-  unit({ id: 'knight-01', name: '騎士', team: 'player', hp: 20, atk: 4, range: 1, move: 3, x: 0, y: 2, controlledByStudent: true, ...p });
+  unit({ id: 'knight-01', name: '騎兵', team: 'player', hp: 20, atk: 4, range: 1, move: 3, x: 0, y: 2, controlledByStudent: true, ...p });
 
 export const slime = (p: Partial<UnitSpec> = {}): UnitSpec =>
-  unit({ id: 'slime-01', name: '史萊姆', team: 'enemy', hp: 10, atk: 2, range: 1, move: 1, x: 7, y: 4, ...p });
+  unit({ id: 'slime-01', name: '黃巾兵', team: 'enemy', hp: 10, atk: 2, range: 1, move: 1, x: 7, y: 4, ...p });
 
 export interface CustomBattle {
   units?: UnitSpec[];

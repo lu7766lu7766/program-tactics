@@ -3,7 +3,7 @@ import { mulberry32 } from '../src';
 import { actions, battle, knight, slime, stepsOf, unit } from './helpers';
 
 const ally = unit({ id: 'ally-01', name: '同伴', team: 'player', x: 1, y: 1, hp: 10 });
-const near = { units: [knight({ x: 5, y: 2 }), slime({ x: 6, y: 2 }), slime({ id: 'slime-02', name: '史萊姆二號', x: 7, y: 4, hp: 30 }), ally] };
+const near = { units: [knight({ x: 5, y: 2 }), slime({ x: 6, y: 2 }), slime({ id: 'slime-02', name: '黃巾兵二號', x: 7, y: 4, hp: 30 }), ally] };
 
 describe('attack 規則', () => {
   it('打友軍 → INVALID_TARGET；打自己、打不存在的 id → INVALID_TARGET；都不花 AP', () => {
@@ -30,7 +30,7 @@ describe('attack 規則', () => {
     const t = battle(`function onTurn() { attack('slime-01'); }`, { units: [knight({ x: 0, y: 2 }), slime({ x: 3, y: 2 })], maxTurns: 1 });
     const a = actions(t)[0];
     expect(a?.result).toMatchObject({ ok: false, reason: 'OUT_OF_RANGE', apSpent: 0 });
-    expect(a?.result.message).toBe('史萊姆不在攻擊範圍內（距離 3，射程 1）');
+    expect(a?.result.message).toBe('黃巾兵不在攻擊範圍內（距離 3，射程 1）');
   });
 
   it('失敗不扣 AP（getAP 在失敗後不變）', () => {

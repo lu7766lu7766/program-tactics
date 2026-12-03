@@ -20,7 +20,7 @@ describe('範例關卡 js-s1-u04：runBattle', () => {
     expect(a).toBe(b);
   });
 
-  it('hard（有暴擊、弓箭手 kiter）同 seed 也可重現', () => {
+  it('hard（有暴擊、弓兵 kiter）同 seed 也可重現', () => {
     const input = { ...normal, difficulty: 'hard' as const, seed: 99 };
     expect(JSON.stringify(runBattleSync(input))).toBe(JSON.stringify(runBattleSync(input)));
   });
