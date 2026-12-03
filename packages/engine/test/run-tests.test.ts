@@ -3,7 +3,7 @@ import { computeActionPoints, runTestsSync } from '../src';
 import { exampleLevel } from './helpers';
 import type { Level, TestCase } from '@pt/contracts';
 
-const lvl = (fn: string, tests: TestCase[]): Level => ({ ...exampleLevel, task: { functionName: fn, tests } });
+const lvl = (fn: string, tests: TestCase[]): Level => ({ ...exampleLevel, task: { functionName: fn, tests, variants: [] } });
 const tc = (id: string, args: unknown[], expected: unknown, tier: 'basic' | 'hard' = 'basic'): TestCase => ({ id, label: id, args, expected, tier });
 
 describe('computeActionPoints（level.ts 的換算規則）', () => {

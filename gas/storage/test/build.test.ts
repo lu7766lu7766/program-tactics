@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import { applyParams } from '@pt/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_CLIENT_ID, TEST_SESSION_SECRET, fakeIdToken } from './fake-adapters';
 import { createFakeGasRuntime, type FakeGasRuntime } from './fake-gas-runtime';
@@ -31,12 +32,15 @@ interface LevelFile {
   id: string;
   solution: string;
   teacherNotes: string[];
+  params?: Record<string, number | string>;
 }
 
+/** 讀關卡檔；標準解的 {{key}} 以 v0（老師示範版）的 params 替換，和 build.mjs 嵌入的內容一致 */
 function readLevels(): LevelFile[] {
   return readdirSync(levelsDir)
     .filter((n) => n.endsWith('.json') && n !== 'index.json')
-    .map((n) => JSON.parse(readFileSync(join(levelsDir, n), 'utf8')) as LevelFile);
+    .map((n) => JSON.parse(readFileSync(join(levelsDir, n), 'utf8')) as LevelFile)
+    .map((lv) => ({ ...lv, solution: applyParams(lv.solution, lv.params ?? {}) }));
 }
 
 let outDir = '';

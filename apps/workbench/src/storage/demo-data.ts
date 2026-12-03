@@ -5,7 +5,7 @@
  * 讓本機的老師批次結算能跑出有勝有負的結果。
  */
 
-import type { ClassAIEntry } from '@pt/contracts';
+import { applyParams, type ClassAIEntry } from '@pt/contracts';
 import { level } from '../level-source';
 import { sha256Hex } from '../util/sha256';
 
@@ -22,8 +22,10 @@ const VARIANTS: Array<{ alias: string; body: string }> = [
 function codeWith(body: string): string {
   // 起始程式在 canAttack 內只放提示註解（契約 v1.3：不回傳值），把 canAttack 整個函式換掉
   const fn = `function canAttack(me, enemy) {\n  ${body}\n}\n`;
-  const replaced = level.starterCode.replace(/function canAttack\(me, enemy\) \{[\s\S]*?\n\}\n/, fn);
-  return replaced === level.starterCode ? fn + level.starterCode : replaced;
+  // 起始碼可能含 {{key}} 佔位符：示範資料一律用老師示範版（v0）的值
+  const starter = applyParams(level.starterCode, level.params ?? {});
+  const replaced = starter.replace(/function canAttack\(me, enemy\) \{[\s\S]*?\n\}\n/, fn);
+  return replaced === starter ? fn + starter : replaced;
 }
 
 export function demoClassAIs(): ClassAIEntry[] {

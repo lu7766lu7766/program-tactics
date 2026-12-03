@@ -7,7 +7,7 @@
  *  - 登出：撤銷 Session、清掉這個帳號的本機暫存，回到登入畫面。
  */
 
-import type { Engine, StorageApi, WhoAmI } from '@pt/contracts';
+import { variantIdsOf, type Engine, type StorageApi, type WhoAmI } from '@pt/contracts';
 import { WorkbenchApp } from './app';
 import type { PlayContext } from './play-context';
 import { AuthController, homeLoadErrorOnSignedIn, type AuthState } from './auth/auth-controller';
@@ -20,6 +20,7 @@ import { buildLoginPanel, disposeLoginHero, renderLoginPage } from './pages/logi
 import { describeError } from './storage/rpc-error';
 import type { StorageKind } from './storage/select-storage';
 import { SubmitQueue } from './submit/queue';
+import { chooseVariantId } from './variants/variant-select';
 import { TeacherPage } from './teacher/teacher-page';
 import { h, setChildren } from './ui/dom';
 import type { Notice } from './ui/join-messages';
@@ -42,7 +43,11 @@ export interface ShellDeps {
   onDebug?: (info: Record<string, unknown>) => void;
 }
 
-type Screen = { name: 'home' } | { name: 'workbench'; ctx: PlayContext; levelId: string | null } | { name: 'teacher' };
+type Screen =
+  | { name: 'home' }
+  /** variant：只有老師會用（工作台的版本下拉）；null = 預設（老師 v0 或網址 ?variant=） */
+  | { name: 'workbench'; ctx: PlayContext; levelId: string | null; variant?: string | null }
+  | { name: 'teacher' };
 
 const LAST_LEVEL_KEY = 'pt.lastLevel.v1';
 
@@ -187,7 +192,7 @@ export class Shell {
     const s = this.screen;
     if (s.name === 'home') this.renderHome(me);
     else if (s.name === 'teacher') this.renderTeacher(me);
-    else void this.renderWorkbench(me, s.ctx, s.levelId);
+    else void this.renderWorkbench(me, s.ctx, s.levelId, s.variant ?? null);
   }
 
   private go(screen: Screen): void {
@@ -230,7 +235,7 @@ export class Shell {
     if (this.screen.name === 'home') this.render();
   }
 
-  private async renderWorkbench(me: WhoAmI, ctx: PlayContext, levelId: string | null): Promise<void> {
+  private async renderWorkbench(me: WhoAmI, ctx: PlayContext, levelId: string | null, variant: string | null): Promise<void> {
     const { root, engine, dev } = this.deps;
     const kv = this.kv();
     const queue = this.queue;
@@ -245,9 +250,16 @@ export class Shell {
     kv.set(LAST_LEVEL_KEY, level.id);
     const idx = this.entries.findIndex((e) => e.id === level.id);
     const prev = idx > 0 ? this.entries[idx - 1] : undefined;
+    // 題目變體：學生依帳號雜湊固定一版；老師預設 v0，可用下拉或 ?variant= 切換（學生忽略）
+    const isTeacher = me.role === 'teacher';
+    const variantId = chooseVariantId({ level, email: me.email, role: me.role, requested: variant ?? this.deps.query.get('variant') });
     const app = new WorkbenchApp({
       root,
       level,
+      variantId,
+      ...(isTeacher
+        ? { variantChoices: variantIdsOf(level), onSelectVariant: (v: string) => this.go({ name: 'workbench', ctx, levelId: level.id, variant: v }) }
+        : {}),
       engine,
       engineStatus: engine,
       levels: this.entries,

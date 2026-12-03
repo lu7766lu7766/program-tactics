@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Difficulty, Level, Trace } from '@pt/contracts';
 import { runBattleSync, runTestsSync } from '@pt/engine';
-import { BLANK_ANSWERS, NAIVE_ANSWERS } from './fixtures';
+import { BLANK_ANSWERS, NAIVE_ANSWERS, applyNaive, blankAnswer } from './fixtures';
 import { BLANK, levelFiles } from './load';
 
 /**
@@ -57,7 +57,7 @@ describe('正式引擎：AP 換算（契約 v1.3）', () => {
   });
 
   it.each(levels)('%s：骨架填入正解後（usedSkeleton）AP = 1', (id, level) => {
-    const filled = level.skeleton.code.replace(BLANK, BLANK_ANSWERS[id] as string);
+    const filled = level.skeleton.code.replace(BLANK, blankAnswer(id, level.params));
     expect(filled).not.toContain(BLANK);
     const r = runTests(level, filled, true);
     expect(r.basicPassed).toBe(r.basicTotal);
@@ -78,7 +78,7 @@ describe('正式引擎：AP 換算（契約 v1.3）', () => {
   it.each(levels.filter(([id]) => NAIVE_ANSWERS[id]))('%s：天真解 basic 全過、hard 沒全過，AP = 3', (id, level) => {
     const naive = NAIVE_ANSWERS[id];
     if (!naive) throw new Error('unreachable');
-    const r = runTests(level, level.solution.replace(naive.replace[0], naive.replace[1]));
+    const r = runTests(level, applyNaive(level.solution, naive, level.params));
     expect(r.basicPassed).toBe(r.basicTotal);
     expect(r.results.filter((x) => !x.passed && level.task.tests.find((t) => t.id === x.id)?.tier === 'hard').map((x) => x.id).sort())
       .toEqual([...naive.failsHard].sort());

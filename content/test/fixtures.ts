@@ -1,8 +1,15 @@
+import { applyParams, type VariantParams } from '@pt/contracts';
+
 /** 各關測試共用的對照表（換關卡要補一列）。 */
+
+/**
+ * 每關至少要有幾個變體（v1…vN）。設計定案是 6；U1–U4 已各補到 6 個以上（v1…v6）。
+ */
+export const MIN_VARIANTS = 6;
 
 /** 骨架空格的「正解填空字串」不在 Level 型別裡，放在這張對照表（換關卡要補一列）。 */
 export const BLANK_ANSWERS: Record<string, string> = {
-  'js-s1-u01': '4',
+  'js-s1-u01': '{{order}}',
   'js-s1-u02': 'unit.medicine',
   'js-s1-u03': 'hp / atk',
   'js-s1-u04': 'me.range',
@@ -14,10 +21,35 @@ export const BLANK_ANSWERS: Record<string, string> = {
  */
 export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHard: string[] } | null> = {
   'js-s1-u01': null,
-  'js-s1-u02': { replace: ['hp = hp + unit.medicine;', 'hp = hp + 3;'], failsHard: ['h1', 'h2'] },
+  // 各版基本題的金創藥回復量都是該版的 potion（寫死那個數字也能過基本題），挑戰題的回復量不同
+  'js-s1-u02': { replace: ['hp = hp + unit.medicine;', 'hp = hp + {{potion}};'], failsHard: ['h1', 'h2'] },
   'js-s1-u03': { replace: ['Math.ceil(hp / atk)', 'hp / atk'], failsHard: ['h1', 'h2', 'h3'] },
   'js-s1-u04': {
     replace: ['  if (!enemy.alive) {\n    return false;\n  }\n', ''],
     failsHard: ['h1'],
   },
 };
+
+/** 天真解：把標準解依該版本的 params 展開後，套用 NAIVE_ANSWERS 的替換（behavior／engine／variants 三支測試共用） */
+export function applyNaive(solution: string, naive: { replace: [string, string] }, params: VariantParams): string {
+  const [from, to] = naive.replace.map((s) => applyParams(s, params)) as [string, string];
+  if (!solution.includes(from)) throw new Error(`標準解找不到天真解要替換的片段：${from}`);
+  return solution.replace(from, to);
+}
+
+/** 骨架空格的正解：可含 {{key}}，依該版本的 params 替換 */
+export function blankAnswer(levelId: string, params: VariantParams): string {
+  return applyParams(BLANK_ANSWERS[levelId] as string, params);
+}
+
+/**
+ * 「宣告型關卡」：起始碼不含任務函式的宣告，學生要自己從空白寫出 function 那一行（例如 U9）。
+ * 列在這裡的關卡，structure.test 不檢查「函式名稱出現在起始碼」。
+ */
+export const STARTER_WITHOUT_TASK_FUNCTION: ReadonlySet<string> = new Set<string>();
+
+/**
+ * 兵書覆蓋測試只檢查「UnitState／陣列的通用屬性」（見 docs/levels-u05-u14-spec.md）：
+ * 任務專屬的測資欄位（medicine、critAt、retreatHp…）由起始碼註解說明，不要求兵書涵蓋。
+ */
+export const GENERIC_PROPS: ReadonlySet<string> = new Set(['hp', 'atk', 'range', 'move', 'alive', 'maxHp', 'x', 'y', 'name', 'id', 'length']);

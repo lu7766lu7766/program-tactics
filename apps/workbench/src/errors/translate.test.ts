@@ -66,6 +66,12 @@ describe('translateError：X is not defined', () => {
     expect(r.text).toContain('第 5 行');
   });
 
+  it('math.ceil 寫成小寫 → 提示「是不是想寫 Math？」', () => {
+    const r = translateError('ReferenceError: math is not defined', 4, { mode: 'task', code: 'function f(a) {\n  return math.ceil(a);\n}' });
+    expect(r.kind).toBe('not-defined');
+    expect(r.text).toContain('Math');
+  });
+
   it('建議學生自己宣告的名稱', () => {
     const r = translateError('enmey is not defined', 6, { code: 'const enemy = getEnemies()[0];\nattack(enmey);' });
     expect(r.text).toContain('enemy');

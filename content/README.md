@@ -7,6 +7,7 @@
 | 路徑 | 內容 |
 |---|---|
 | `levels/` | 每個單位一個關卡檔（`js-s1-u01.json` …）與索引 `index.json`。格式見 `packages/contracts/src/level.ts` |
+| `toolbox.json` | 兵書（工具箱）全域字典：每個條目的白話說明、示範寫法（example）與語意鍵（covers）。關卡以 `toolbox: { new, review }` 引用 |
 | `slides/` | 每關一份 7 分鐘示範講稿（`.md`） |
 | `test/` | 結構驗證、行為驗證（`new Function` 對照組）、正式引擎驗證 |
 
@@ -25,6 +26,13 @@
 - 對戰平衡（用標準解、seed 1–5、正式引擎跑）：
   - 一般：AP 1～4 全勝（保底骨架只給 1 AP，落後的學生不能卡關）。單位 2–4 另外要求：AP 1 險勝（剩餘血量 ≤ 最大血量 40%）、AP 3 快勝（比 AP 1 少至少 2 回合，剩餘血量 ≥ 60%）。單位 1 是破冰關，維持寬鬆。
   - 困難：單位 2–4 在 AP 1 全敗、AP 2 以上至少 4/5 勝。單位 1 不限制。
+
+## 題目變體與兵書（設計見 `docs/design-variants-toolbox.md`）
+
+- 每關有 v0（老師示範版：`task.tests` 與 `params`）與 `task.variants`（v1…vN）。`{{key}}` 佔位符可出現在起始碼、提示、測資 label、骨架；`sampleBug.code` 不得含佔位符；U2 起 `solution` 不得含佔位符。
+- 測試（`test/variants.test.ts`）會替每個版本跑：標準解全過、骨架填正解、sampleBug、起始碼 AP 0、天真解。`test/fixtures.ts` 的 `MIN_VARIANTS` 是每關最少變體數（階段 1a 暫設 1，內容補齊後改回 6）。
+- 兵書覆蓋（`test/toolbox.test.ts`）：用 acorn 從標準解與起始碼抽語意鍵（`test/semantic-keys.ts`），必須都被本關 `toolbox.new ∪ review` 的 `covers` 涵蓋；`review` 必須是更早單元教過的；example 要 < 80 字元、不含 `{{key}}`、不是任何版本的標準解。只檢查通用屬性（`GENERIC_PROPS`），任務專屬的測資欄位由起始碼註解說明。
+- 「宣告型關卡」（起始碼不含任務函式宣告，例如 U9）請加進 `test/fixtures.ts` 的 `STARTER_WITHOUT_TASK_FUNCTION`。
 
 ## 執行測試
 

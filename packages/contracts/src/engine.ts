@@ -26,6 +26,8 @@ export interface RunTestsInput {
   level: PublicLevel;
   code: string;
   usedSkeleton: boolean;
+  /** 題目變體 id（"v0" = task.tests，"v1"… = task.variants）；省略 = "v0" */
+  variantId?: string;
   limits?: Partial<SandboxLimits>;
 }
 

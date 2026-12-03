@@ -182,7 +182,7 @@ describe('maxSteps／錯誤', () => {
       task: { functionName: 'f', tests: [
         { id: 'a', label: '', args: [1], expected: 1, tier: 'basic' as const },
         { id: 'b', label: '', args: [2], expected: 2, tier: 'basic' as const },
-      ] },
+      ], variants: [] },
     };
     const r = runTestsSync({ level, code: 'function f(n) { if (n === 2) { while (true) {} } return n; }', usedSkeleton: false, limits: { maxSteps: 1000 } });
     expect(r.results[0]).toMatchObject({ id: 'a', passed: true });

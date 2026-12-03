@@ -1,4 +1,4 @@
-import { GRADE_CSV_COLUMNS, type ExitTicket, type StorageApi } from '@pt/contracts';
+import { GRADE_CSV_COLUMNS, type ExitTicket, type StorageApi, type Submission } from '@pt/contracts';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   MAX_CODE_LENGTH,
@@ -269,6 +269,38 @@ describe('exportGradesCsv 與出場單初評', () => {
     expect(cell(2, 'pasteEvents')).toBe('2');
     expect(cell(3, 'exitTicketLevel')).toBe('2');
     expect(cell(4, 'exitTicketLevel')).toBe('2');
+  });
+
+  it('CSV 尾端是 variantId：有測資報告帶 variantId、缺欄位（舊資料）是 v0、沒有測資報告是空字串', () => {
+    const { h, tokenA, classA } = createWorld();
+    const id = classA.classId;
+    const [a, b, c] = ['student01', 'student02', 'student03'].map((n) => joinStudent(h, `${n}@example.com`, classA.joinCode ?? ''));
+    expect(GRADE_CSV_COLUMNS.at(-1)).toBe('variantId');
+    const withVariant = testsSubmission(id, 'v-test') as Extract<Submission, { kind: 'tests' }>;
+    h.ok(a!.token, 'submit', { ...withVariant, report: { ...withVariant.report, variantId: 'v3' } });
+    h.ok(b!.token, 'submit', testsSubmission(id, 'old-test')); // 沒有 variantId 的舊報告
+    h.ok(c!.token, 'submit', { ...aiSubmission(id, 'c-ai', 'function onTurn() {}', LEVEL_1) }); // 沒有測資報告
+
+    const lines = h.ok(tokenA, 'exportGradesCsv', id).split('\n');
+    const variantOf = (email: string): string | undefined =>
+      lines.find((l) => l.startsWith(`${email},`))?.split(',')[GRADE_CSV_COLUMNS.indexOf('variantId')];
+    expect(variantOf('student01@example.com')).toBe('v3');
+    expect(variantOf('student02@example.com')).toBe('v0');
+    expect(variantOf('student03@example.com')).toBe('');
+  });
+
+  it('提交測資報告：variantId 選填；有值必須是 ≤ 32 字的字串', () => {
+    const { h, classA } = createWorld();
+    const id = classA.classId;
+    const s = joinStudent(h, 'student01@example.com', classA.joinCode ?? '');
+    const base = testsSubmission(id, 'vv-0') as Extract<Submission, { kind: 'tests' }>;
+    const withVariant = (submissionId: string, variantId: unknown): Submission =>
+      ({ ...base, submissionId, report: { ...base.report, variantId } }) as Submission;
+    h.ok(s.token, 'submit', withVariant('vv-ok', 'v12'));
+    for (const [i, bad] of [123, '', 'x'.repeat(33), {}].entries()) {
+      const res = h.call(s.token, 'submit', withVariant(`vv-bad-${i}`, bad));
+      expect(res.ok, JSON.stringify(bad)).toBe(false);
+    }
   });
 
   it('CSV 公式注入：= + - @ 開頭的文字加單引號，數字不受影響', () => {

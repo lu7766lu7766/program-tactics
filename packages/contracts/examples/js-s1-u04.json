@@ -12,6 +12,25 @@
     "示範：敵人在射程內就攻擊，否則往前走"
   ],
   "starterCode": "function canAttack(me, enemy) {\n  // 敵人在射程內就回傳 true，否則回傳 false\n  // 在這裡寫你的程式\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "params": {},
+  "toolbox": {
+    "new": [
+      "syntax-if",
+      "syntax-else",
+      "op-lte",
+      "op-not",
+      "op-eq",
+      "value-boolean",
+      "fn-distance",
+      "prop-range",
+      "prop-alive",
+      "syntax-return-early"
+    ],
+    "review": [
+      "syntax-function",
+      "syntax-return"
+    ]
+  },
   "task": {
     "functionName": "canAttack",
     "tests": [
@@ -86,6 +105,86 @@
         ],
         "expected": false,
         "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {},
+        "tests": [
+          {
+            "id": "t1",
+            "label": "距離 1、射程 1 → true",
+            "args": [
+              {
+                "x": 0,
+                "y": 0,
+                "range": 1
+              },
+              {
+                "x": 0,
+                "y": 1,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "距離 4、射程 1 → false",
+            "args": [
+              {
+                "x": 0,
+                "y": 0,
+                "range": 1
+              },
+              {
+                "x": 4,
+                "y": 0,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "距離 2、射程 2 → true（剛好等於也算）",
+            "args": [
+              {
+                "x": 0,
+                "y": 0,
+                "range": 2
+              },
+              {
+                "x": 2,
+                "y": 0,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "敵人已陣亡 → false",
+            "args": [
+              {
+                "x": 0,
+                "y": 0,
+                "range": 1
+              },
+              {
+                "x": 0,
+                "y": 1,
+                "alive": false
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          }
+        ]
       }
     ]
   },

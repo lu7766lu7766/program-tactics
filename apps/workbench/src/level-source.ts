@@ -7,7 +7,7 @@
  * 標準解只能由後端 `getSolution` 在老師開放後提供。
  *
  * 顯示規則：
- *  - 只列出 JS 上學期 U1–U4；
+ *  - 只列出 JS 上學期的關卡（依 index.json，不寫死數量）；
  *  - 正式模式只列 published=true 的關卡；
  *  - 網址加 `?all=1`（或本機 `npm run dev`）時列出全部，方便試教前自己走一遍。
  */
@@ -28,9 +28,6 @@ const levelByFile = new Map<string, PublicLevel>(
   Object.entries(rawLevels).map(([path, lv]) => [path.split('/').pop() as string, toPublicLevel(lv)]),
 );
 
-/** 工作台負責的關卡範圍（上學期 JS 的前四單元） */
-export const MAX_UNIT = 4;
-
 const indexJson: LevelIndex | undefined = Object.values(rawIndex)[0];
 
 export interface LevelEntry {
@@ -43,7 +40,7 @@ export interface LevelEntry {
 /** 純函式：由 index 篩出清單（測試用）。 */
 export function selectEntries(index: LevelIndex | undefined, opts: { all: boolean }): LevelEntry[] {
   return (index?.levels ?? [])
-    .filter((e: IndexEntry) => e.course === 'js' && e.semester === 1 && e.unit >= 1 && e.unit <= MAX_UNIT)
+    .filter((e: IndexEntry) => e.course === 'js' && e.semester === 1 && e.unit >= 1)
     .filter((e) => opts.all || e.published)
     .sort((a, b) => a.unit - b.unit)
     .map((e) => ({ id: e.id, unit: e.unit, title: e.title, published: e.published }));
@@ -59,7 +56,12 @@ export function getLevel(id: string): PublicLevel | undefined {
   return entry ? levelByFile.get(entry.file) : undefined;
 }
 
-/** 開發與測試用的預設關卡（U4）。 */
+/** 所有已打包的關卡（不受 published 篩選影響）：兵書的「全部已學」要看更早單元的 toolbox.new */
+export function listAllPublicLevels(): PublicLevel[] {
+  return [...levelByFile.values()];
+}
+
+/** 開發示範與測試用的固定關卡（U4：本機 Mock 的示範 AI、批次結算測試都以它的 canAttack 為準）；不代表關卡數量。 */
 export const level: PublicLevel = getLevel('js-s1-u04') as PublicLevel;
 
 /** 是否顯示全部關卡：`?all=1` 或本機開發模式。 */

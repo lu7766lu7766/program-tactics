@@ -3,11 +3,12 @@
  * 只透過 contracts 的 Engine / StorageApi 與外界溝通（引擎是真引擎，?engine=fake 才用 FakeEngine；本機儲存層是 MockStorage）。
  */
 
+import { resolveLevelVariant, variantIdsOf } from '@pt/contracts';
 import type { ClassInfo, Difficulty, Engine, ExitTicketReason, PublicLevel, StorageApi, Submission, TestReport, Trace } from '@pt/contracts';
 import { CodeEditor } from './editor/code-editor';
 import { PasteCounter } from './editor/paste';
 import { COMPAT_NOTICE, type EngineStatus } from './engine/workbench-engine';
-import type { LevelEntry } from './level-source';
+import { listAllPublicLevels, type LevelEntry } from './level-source';
 import { translateError } from './errors/translate';
 import { buildExitTicket, executedLines } from './exit-ticket/verify';
 import {
@@ -24,6 +25,7 @@ import { canSubmitIn, classIdOf, gateEnqueue, type PlayContext } from './play-co
 import { LeaderboardPanel } from './panels/leaderboard-panel';
 import { SolutionCard } from './panels/solution-card';
 import { renderTestsPanel } from './panels/tests-panel';
+import { renderToolboxPanel } from './panels/toolbox-panel';
 import { Replayer } from './replay/replayer';
 import type { ReplayFrame, ReplayModel } from './replay/replay-model';
 import {
@@ -37,13 +39,22 @@ import type { SubmitQueue, QueueSnapshot } from './submit/queue';
 import { dismissMobileTip, isMobileTipDismissed, MOBILE_TIP_TEXT } from './theme/mobile-tip';
 import { accountBar } from './ui/account-bar';
 import { setButtonLabel } from './ui/button-label';
+import { buildToolboxView, toolbox as toolboxDict } from './toolbox/toolbox-data';
 import { h, setChildren } from './ui/dom';
 import { TallyBar } from './ui/tally-bar';
-import { readJson, writeJson, type KeyValueStore } from './util/kv';
+import { writeJson, type KeyValueStore } from './util/kv';
+import { loadDraft, stateKeyOf } from './variants/draft';
+import { variantLabel } from './variants/variant-select';
 
 export interface AppDeps {
   root: HTMLElement;
+  /** 原始關卡（含 {{key}} 佔位符與 task.variants）；傳給引擎時用它，畫面顯示用依 variantId 替換後的版本 */
   level: PublicLevel;
+  /** 這位使用者這一關的題目變體 id（"v0" 是老師示範版）；由 Shell 依角色決定 */
+  variantId: string;
+  /** 老師專用：可切換的版本清單與切換回呼（學生沒有這兩個，不會顯示下拉選單） */
+  variantChoices?: string[];
+  onSelectVariant?: (variantId: string) => void
   engine: Engine;
   storage: StorageApi;
   /** 已依帳號分開的本機儲存（見 util/account-kv.ts） */
@@ -59,7 +70,7 @@ export interface AppDeps {
   onOpenTeacher?: () => void;
   /** 引擎模式（頁尾小字）與「相容模式」提示；沒給就不顯示 */
   engineStatus?: EngineStatus;
-  /** 關卡選單：可選的關卡（只列 U1–U4）與切換時的回呼；少於兩關時不顯示選單 */
+  /** 關卡選單：可選的關卡（依 index.json 與 published 篩選）與切換時的回呼；少於兩關時不顯示選單 */
   levels?: LevelEntry[];
   onSelectLevel?: (id: string) => void;
   /** 上一關（缺課學生查看標準解用）；第一關沒有 */
@@ -68,6 +79,8 @@ export interface AppDeps {
 }
 
 interface SavedState {
+  /** 存檔當時的起始碼：沒動過的草稿遇到新起始碼時會自動換新（見 variants/draft.ts） */
+  starter: string;
   code: string;
   lastGood: string;
   pasteEvents: number;
@@ -77,13 +90,15 @@ interface SavedState {
   difficulty: Difficulty;
 }
 
-type RightTab = 'tests' | 'battle' | 'hints' | 'exit' | 'rank';
+type RightTab = 'tests' | 'toolbox' | 'battle' | 'hints' | 'exit' | 'rank';
 type LeftView = 'edit' | 'replay';
 type TraceKind = 'battle' | 'sample';
 
 const START_TTL_MS = 3 * 60 * 60 * 1000;
 const RIGHT_TABS: Array<{ id: RightTab; label: string }> = [
   { id: 'tests', label: '① 測資' },
+  // 兵書：常駐分頁，不編號、不算提示
+  { id: 'toolbox', label: '兵書' },
   { id: 'battle', label: '② 對戰與重播' },
   { id: 'hints', label: '③ 提示' },
   { id: 'exit', label: '④ 出場單' },
@@ -93,7 +108,11 @@ const RIGHT_TABS: Array<{ id: RightTab; label: string }> = [
 const RANK_REFRESH_MIN_MS = 20_000;
 
 export class WorkbenchApp {
+  /** 原始關卡：傳給引擎、提交時用（引擎依 variantId 自己選測資） */
+  private readonly rawLevel: PublicLevel;
+  /** 顯示版關卡：依題目變體替換佔位符後的 starterCode、提示、骨架、測資 label */
   private readonly level: PublicLevel;
+  private readonly variantId: string;
   private readonly now: () => number;
   private readonly stateKey: string;
   private readonly startKey: string;
@@ -142,6 +161,7 @@ export class WorkbenchApp {
   private elQueue = h('span', { class: 'chip chip-queue' });
   private elStatus = h('div', { class: 'status-strip' });
   private elTestsPane = h('div', { class: 'pane-scroll' });
+  private elToolboxPane = h('div', { class: 'toolbox-pane' });
   private elBattleControls = h('div', { class: 'battle-controls' });
   private elBattleMsg = h('div', { class: 'battle-msg' });
   private elEditorHost = h('div', { class: 'editor-host' });
@@ -150,6 +170,7 @@ export class WorkbenchApp {
   private elRightTabs = h('div', { class: 'tabs', attrs: { role: 'tablist' } });
   private elPanes: Record<RightTab, HTMLElement> = {
     tests: h('div', { class: 'tab-pane' }),
+    toolbox: h('div', { class: 'tab-pane' }),
     battle: h('div', { class: 'tab-pane' }),
     hints: h('div', { class: 'tab-pane' }),
     exit: h('div', { class: 'tab-pane' }),
@@ -164,13 +185,18 @@ export class WorkbenchApp {
   private tickTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly deps: AppDeps) {
-    this.level = deps.level;
+    this.rawLevel = deps.level;
+    // 變體 id 不在這一關的清單裡（例如網址亂填、關卡更新）→ 退回 v0，不讓畫面壞掉
+    this.variantId = variantIdsOf(deps.level).includes(deps.variantId) ? deps.variantId : 'v0';
+    this.level = resolveLevelVariant(deps.level, this.variantId);
     this.canSubmit = canSubmitIn(deps.context);
     this.gate = gateEnqueue(deps.context, deps.queue);
     this.now = deps.now ?? (() => Date.now());
-    this.stateKey = `pt.state.v1.${this.level.id}`;
+    // 草稿 key 帶入 variantId：學生每關只會有一個版本；老師切版時各版各存，不會互相蓋掉
+    this.stateKey = stateKeyOf(this.level.id, this.variantId);
     this.startKey = `pt.start.v1.${this.level.id}`;
     const fresh: SavedState = {
+      starter: this.level.starterCode,
       code: this.level.starterCode,
       lastGood: this.level.starterCode,
       pasteEvents: 0,
@@ -179,8 +205,8 @@ export class WorkbenchApp {
       completed: false,
       difficulty: 'normal',
     };
-    const loaded = readJson<Partial<SavedState>>(deps.kv, this.stateKey, {});
-    this.saved = { ...fresh, ...loaded, revealed: { ...fresh.revealed, ...(loaded.revealed ?? {}) } };
+    const loaded = loadDraft<SavedState>(deps.kv, { level: this.rawLevel, variantId: this.variantId, starterCode: this.level.starterCode });
+    this.saved = { ...fresh, ...loaded, starter: this.level.starterCode, revealed: { ...fresh.revealed, ...(loaded.revealed ?? {}) } };
     this.paste.reset(this.saved.pasteEvents);
     if (deps.dev.fresh) {
       deps.kv.remove(this.startKey);
@@ -305,6 +331,8 @@ export class WorkbenchApp {
     });
 
     this.elPanes.tests.appendChild(this.elTestsPane);
+    this.elPanes.toolbox.appendChild(this.elToolboxPane);
+    renderToolboxPanel(this.elToolboxPane, buildToolboxView(toolboxDict, this.rawLevel, listAllPublicLevels()));
     this.elPanes.battle.append(this.elBattleControls, this.replayer.el);
     this.elPanes.hints.appendChild(this.hints.el);
     this.elPanes.exit.appendChild(this.exit.el);
@@ -329,7 +357,7 @@ export class WorkbenchApp {
         h('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: '← 首頁', title: '回首頁（換班級或自由練習）', dataset: { action: 'home' }, on: { click: () => this.deps.account.onHome() } }),
         h('strong', { class: 'brand-name', text: '戰棋程式課' }),
       ),
-      h('div', { class: 'level-title' }, this.buildLevelMenu(), h('span', { class: 'level-concept', text: this.level.concept })),
+      h('div', { class: 'level-title' }, this.buildLevelMenu(), this.buildVariantMenu(), h('span', { class: 'level-concept', text: this.level.concept })),
       h('div', { class: 'header-tally' }, this.tally.el),
       h(
         'div',
@@ -428,6 +456,25 @@ export class WorkbenchApp {
       ...entries.map((e) => h('option', { value: e.id, text: `第 ${e.unit} 關・${e.title}${e.published ? '' : '（未公開）'}` })),
     );
     select.value = this.level.id;
+    return select;
+  }
+
+  /** 老師專用的題組版本選單（v0 示範版、v1…vN）；學生沒有 */
+  private buildVariantMenu(): HTMLElement | null {
+    const choices = this.deps.variantChoices;
+    if (!choices || choices.length < 2 || !this.deps.onSelectVariant) return null;
+    const select = h(
+      'select',
+      {
+        class: 'select variant-select',
+        title: '題組版本（老師專用：學生看到的是各自固定的一版）',
+        attrs: { 'aria-label': '題組版本' },
+        dataset: { role: 'variant-select' },
+        on: { change: () => select.value !== this.variantId && this.deps.onSelectVariant?.(select.value) },
+      },
+      ...choices.map((id) => h('option', { value: id, text: variantLabel(id) })),
+    );
+    select.value = this.variantId;
     return select;
   }
 
@@ -625,7 +672,7 @@ export class WorkbenchApp {
 
   private renderTests(): void {
     const stale = this.report !== null && this.reportCode !== this.editor.getCode();
-    renderTestsPanel(this.elTestsPane, this.level, { report: this.report, reportCode: this.reportCode, running: this.testsRunning, stale });
+    renderTestsPanel(this.elTestsPane, this.level, { variantId: this.variantId, report: this.report, reportCode: this.reportCode, running: this.testsRunning, stale });
     this.tally.set(this.report);
   }
 
@@ -652,7 +699,7 @@ export class WorkbenchApp {
     this.setRightTab('tests');
     this.renderTests();
     try {
-      const report = await this.deps.engine.runTests({ level: this.level, code, usedSkeleton: this.saved.usedSkeleton });
+      const report = await this.deps.engine.runTests({ level: this.rawLevel, code, usedSkeleton: this.saved.usedSkeleton, variantId: this.variantId });
       this.report = report;
       this.reportCode = code;
       this.enqueue(buildTestsSubmission(this.baseInfo(this.saved.difficulty, code), report));
@@ -698,7 +745,7 @@ export class WorkbenchApp {
     setButtonLabel(this.btnBattle, '對戰中…');
     this.renderBattleMsg();
     try {
-      const trace = await this.deps.engine.runBattle({ level: this.level, difficulty, code, actionPointsPerTurn: ap, seed: this.newSeed() });
+      const trace = await this.deps.engine.runBattle({ level: this.rawLevel, difficulty, code, actionPointsPerTurn: ap, seed: this.newSeed() });
       this.lastBattle = trace;
       this.enqueue(buildBattleSubmission(this.baseInfo(difficulty, code), trace));
       if (trace.result.outcome === 'win' && !this.saved.completed) {
@@ -825,7 +872,7 @@ export class WorkbenchApp {
     if (!this.sampleTrace) {
       try {
         this.sampleTrace = await this.deps.engine.runBattle({
-          level: this.level,
+          level: this.rawLevel,
           difficulty: sb.difficulty,
           code: sb.code,
           actionPointsPerTurn: sb.actionPointsPerTurn,

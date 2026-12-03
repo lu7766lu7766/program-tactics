@@ -6,6 +6,8 @@ import { renderVarValue } from '../replay/var-view';
 import { h, setChildren } from '../ui/dom';
 
 export interface TestsPanelState {
+  /** 這位學生的題組（例如 "v3"）；顯示在面板角落，老師看得出現在是哪一版 */
+  variantId?: string;
   report: TestReport | null;
   /** 跑這份報告時的程式碼（錯誤轉譯要用） */
   reportCode: string;
@@ -33,8 +35,23 @@ export function renderTestsPanel(root: HTMLElement, level: PublicLevel, st: Test
     ),
   );
 
+  const variantTag = st.variantId ? h('div', { class: 'variant-tag', text: `題組 ${st.variantId}`, dataset: { role: 'variant-tag' } }) : null;
+
   if (!st.report) {
-    setChildren(root, intro, st.running ? h('p', { class: 'running', text: '測資執行中…' }) : null);
+    // 還沒執行：先列出自己這個版本的題目（不顯示通過／失敗），一進關卡就知道會被考什麼
+    const preview = h(
+      'ul',
+      { class: 'test-list', dataset: { role: 'tests-preview' } },
+      ...level.task.tests.map((t) =>
+        h(
+          'li',
+          { class: 'test-row pending', dataset: { testId: t.id } },
+          h('span', { class: 'test-icon', text: '·', attrs: { role: 'img', 'aria-label': '尚未執行' } }),
+          h('div', { class: 'test-main' }, h('div', { class: 'test-label' }, h('span', { class: `tier tier-${t.tier}`, text: t.tier === 'hard' ? '挑戰' : '基本' }), t.label)),
+        ),
+      ),
+    );
+    setChildren(root, variantTag, intro, h('h3', { class: 'toolbox-heading', text: '這一關的題目' }), preview, st.running ? h('p', { class: 'running', text: '測資執行中…' }) : null);
     return;
   }
   const r = st.report;
@@ -99,5 +116,5 @@ export function renderTestsPanel(root: HTMLElement, level: PublicLevel, st: Test
     );
   });
 
-  setChildren(root, summary, errBox, h('ul', { class: 'test-list' }, ...rows), h('details', { class: 'card-sm' }, h('summary', { text: '任務說明' }), intro));
+  setChildren(root, variantTag, summary, errBox, h('ul', { class: 'test-list' }, ...rows), h('details', { class: 'card-sm' }, h('summary', { text: '任務說明' }), intro));
 }

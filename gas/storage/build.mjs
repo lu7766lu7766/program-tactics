@@ -35,7 +35,13 @@ function collectSolutions(dir) {
     if (typeof level.solution !== 'string' || level.solution.trim() === '') {
       throw new Error(`[gas-storage] ${name}：缺少 solution（標準解）`);
     }
-    solutions[level.id] = level.solution;
+    // 常數型關卡（例如 U1）的標準解可含 {{key}} 佔位符：嵌入老師示範版（v0）的值，後端只存一份標準解
+    solutions[level.id] = level.solution.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g, (whole, key) =>
+      level.params && Object.hasOwn(level.params, key) ? String(level.params[key]) : whole,
+    );
+    if (/\{\{/.test(solutions[level.id])) {
+      throw new Error(`[gas-storage] ${name}：標準解裡有未定義的佔位符，請在 level.params 補上`);
+    }
   }
   if (Object.keys(solutions).length === 0) {
     throw new Error(`[gas-storage] 在 ${dir} 找不到任何關卡 JSON，無法嵌入標準解`);

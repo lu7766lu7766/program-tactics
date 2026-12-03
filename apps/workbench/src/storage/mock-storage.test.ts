@@ -233,9 +233,11 @@ describe('MockStorage：老師功能與 CSV', () => {
     await signInAs(T, '老師', 'teacher');
     const csv = await mock.exportGradesCsv(cls.classId);
     const lines = csv.trim().split('\n');
-    expect(lines[0]).toBe('email,alias,classId,levelId,basicPassed,basicTotal,hardPassed,hardTotal,usedSkeleton,exitTicketLevel,pasteEvents,lastSubmittedAt');
+    expect(lines[0]).toBe('email,alias,classId,levelId,basicPassed,basicTotal,hardPassed,hardTotal,usedSkeleton,exitTicketLevel,pasteEvents,lastSubmittedAt,variantId');
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain(A);
+    // 測資報告沒有 variantId（舊資料）→ v0
+    expect(lines[1]?.split(',').at(-1)).toBe('v0');
     expect(csv).not.toContain(T);
   });
 

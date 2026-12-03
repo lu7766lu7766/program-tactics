@@ -125,6 +125,21 @@ describe('FakeEngine.runTests', () => {
   });
 });
 
+describe('FakeEngine.runTests：題目變體', () => {
+  it('variantId "v1" 用 v1 的測資，報表帶 variantId；沒給就是 v0', async () => {
+    const v0 = await engine.runTests({ level: L, code: L.solution, usedSkeleton: false });
+    expect(v0.variantId).toBe('v0');
+    const v1 = await engine.runTests({ level: L, code: L.solution, usedSkeleton: false, variantId: 'v1' });
+    expect(v1.variantId).toBe('v1');
+    expect(v1.results.map((x) => x.id)).toEqual(L.task.variants[0]?.tests.map((t) => t.id));
+    expect(v1.actionPoints).toBe(4);
+  });
+
+  it('未知的 variantId 丟錯', async () => {
+    await expect(engine.runTests({ level: L, code: L.solution, usedSkeleton: false, variantId: 'v99' })).rejects.toThrow(/Unknown variant/);
+  });
+});
+
 describe('computeActionPoints（level.ts 規則）', () => {
   it('basicAP = round(passed/total×3)，hard 全過 +1，上限 4', () => {
     const ap = (bp: number, bt: number, hp: number, ht: number, sk = false) =>

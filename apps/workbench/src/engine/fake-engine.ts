@@ -20,6 +20,7 @@ import type {
   RunBattleInput,
   RunTestsInput,
   SandboxLimits,
+  TestCase,
   TestCaseResult,
   TestReport,
   Trace,
@@ -27,7 +28,7 @@ import type {
   UnitState,
   VarValue,
 } from '@pt/contracts';
-import { DEFAULT_LIMITS, STUDENT_ENTRY_POINT, TRACE_SCHEMA_VERSION } from '@pt/contracts';
+import { BASE_VARIANT_ID, DEFAULT_LIMITS, STUDENT_ENTRY_POINT, TRACE_SCHEMA_VERSION, selectTests } from '@pt/contracts';
 import { findAnchors, pickReturnLine } from './anchors';
 import { checkSyntax, hasInfiniteLoop, hasLoop, maskCode } from './fake-syntax';
 import { MiniBattle, initialState, manhattan } from './mini-battle';
@@ -201,7 +202,7 @@ export class FakeEngine implements Engine {
   async runTests(input: RunTestsInput): Promise<TestReport> {
     await this.delay();
     const { level, code, usedSkeleton } = input;
-    const tests = level.task.tests;
+    const tests = selectTests(level, input.variantId);
     const basicTotal = tests.filter((t) => t.tier === 'basic').length;
     const hardTotal = tests.filter((t) => t.tier === 'hard').length;
     const lineCount = code.split('\n').length;
@@ -211,6 +212,8 @@ export class FakeEngine implements Engine {
         level,
         usedSkeleton,
         tests.map((t) => ({ id: t.id, passed: false, message: '', error: { raw, line, column } })),
+        tests,
+        input.variantId,
       );
 
     const syntax = checkSyntax(code);
@@ -244,7 +247,7 @@ export class FakeEngine implements Engine {
         };
       }
     });
-    return finishReport(level, usedSkeleton, results);
+    return finishReport(level, usedSkeleton, results, tests, input.variantId);
   }
 
   async runBattle(input: RunBattleInput): Promise<Trace> {
@@ -391,10 +394,16 @@ function lastTurn(steps: TraceStep[]): number {
   return steps.length ? (steps[steps.length - 1] as TraceStep).turn : 1;
 }
 
-function finishReport(level: PublicLevel, usedSkeleton: boolean, results: TestCaseResult[]): TestReport {
-  const tierOf = new Map(level.task.tests.map((t) => [t.id, t.tier]));
+function finishReport(
+  level: PublicLevel,
+  usedSkeleton: boolean,
+  results: TestCaseResult[],
+  tests: TestCase[],
+  variantId: string = BASE_VARIANT_ID,
+): TestReport {
+  const tierOf = new Map(tests.map((t) => [t.id, t.tier]));
   const count = (tier: 'basic' | 'hard') => ({
-    total: level.task.tests.filter((t) => t.tier === tier).length,
+    total: tests.filter((t) => t.tier === tier).length,
     passed: results.filter((r) => r.passed && tierOf.get(r.id) === tier).length,
   });
   const basic = count('basic');
@@ -402,6 +411,7 @@ function finishReport(level: PublicLevel, usedSkeleton: boolean, results: TestCa
   return {
     levelId: level.id,
     usedSkeleton,
+    variantId,
     results,
     basicPassed: basic.passed,
     basicTotal: basic.total,

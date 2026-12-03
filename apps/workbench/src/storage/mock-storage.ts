@@ -468,6 +468,8 @@ export class MockStorage implements StorageApi, SignInApi {
           exitTicketLevel: String(ticket ? previewExitTicketLevel(ticket.ticket) : 0),
           pasteEvents: String(Math.max(0, ...subs.map((s) => s.pasteEvents))),
           lastSubmittedAt: subs.map((s) => s.clientCreatedAt).sort().at(-1) ?? '',
+          // 沒有測資報告 → ''；有報告但缺欄位（舊資料）→ 'v0'
+          variantId: best ? (best.report.variantId || 'v0') : '',
         };
         lines.push(GRADE_CSV_COLUMNS.map((c) => csvCell(cells[c])).join(','));
       }

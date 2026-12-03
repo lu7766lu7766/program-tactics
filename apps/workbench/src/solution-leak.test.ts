@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { isLevelFileName, isLevelModuleId, readRawLevels, stripLevelJson, stripLevelSecrets } from '../build/strip-levels';
 import { MIN_LEAK_LINE_LENGTH, findLeaks, leakCandidateLines } from './solution-leak';
 import { getLevel, listLevelEntries, toPublicLevel } from './level-source';
-import { rawLevel, rawLevels } from './test-support/raw-levels';
+import { indexedLevels, leakLevels, rawLevel, rawLevels } from './test-support/raw-levels';
 
 describe('leakCandidateLines：長度 ≥ 15 的非空行（去前後空白、去重）', () => {
   it('短行、空行被略過', () => {
@@ -59,8 +59,9 @@ describe('findLeaks：能偵測各種形式的洩漏（正向對照組，確保�
 });
 
 describe('PublicLevel：前端關卡資料沒有標準解與老師講義', () => {
-  it('四關都有完整原始資料（含 solution、teacherNotes），所以下面的檢查是有意義的', () => {
-    expect(rawLevels.length).toBe(4);
+  it('index 裡的每一關都有完整原始資料（含 solution、teacherNotes），所以下面的檢查是有意義的', () => {
+    expect(rawLevels.length).toBe(indexedLevels.length);
+    expect(rawLevels.length).toBeGreaterThan(0);
     for (const lv of rawLevels) {
       expect(lv.solution.length).toBeGreaterThan(20);
       expect(lv.teacherNotes.length).toBeGreaterThan(0);
@@ -73,7 +74,7 @@ describe('PublicLevel：前端關卡資料沒有標準解與老師講義', () =>
       expect(lv).toBeDefined();
       expect('solution' in lv).toBe(false);
       expect('teacherNotes' in lv).toBe(false);
-      expect(findLeaks(JSON.stringify(lv), rawLevels)).toEqual([]);
+      expect(findLeaks(JSON.stringify(lv), leakLevels)).toEqual([]);
     }
   });
 
@@ -99,7 +100,21 @@ describe('建置外掛 stripLevelJson（打包時剝除）', () => {
   });
 
   it('readRawLevels 讀得到每一關的完整資料（給洩漏檢查用）', () => {
-    expect(readRawLevels().map((l) => l.id)).toEqual(['js-s1-u01', 'js-s1-u02', 'js-s1-u03', 'js-s1-u04']);
+    expect([...new Set(readRawLevels().map((l) => l.id))].sort()).toEqual(indexedLevels.map((l) => l.id).sort());
+  });
+
+  it('readRawLevels：常數型關卡（標準解含 {{key}}）另外列出展開後的標準解，洩漏檢查才抓得到具體數字', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pt-levels-'));
+    try {
+      const lv = { id: 'js-s1-u01', solution: 'function f() {\n  return {{atk}};\n}\n', teacherNotes: [], params: { atk: 4 }, task: { variants: [{ params: { atk: 6 } }] } };
+      writeFileSync(join(dir, 'js-s1-u01.json'), JSON.stringify(lv), 'utf8');
+      const sols = readRawLevels(dir).map((l) => l.solution);
+      expect(sols).toContain(lv.solution);
+      expect(sols).toContain('function f() {\n  return 4;\n}\n');
+      expect(sols).toContain('function f() {\n  return 6;\n}\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
