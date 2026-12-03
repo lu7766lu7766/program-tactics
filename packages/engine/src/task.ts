@@ -5,7 +5,7 @@
 import {
   DEFAULT_LIMITS,
   ENGINE_ERROR_PREFIX,
-  type Level,
+  type PublicLevel,
   type RunTestsInput,
   type TestCaseResult,
   type TestReport,
@@ -57,7 +57,7 @@ export function runTestsSync(input: RunTestsInput, onResult?: (index: number, re
 
 function runOneTest(
   program: CompiledProgram,
-  t: Level['task']['tests'][number],
+  t: PublicLevel['task']['tests'][number],
   fnName: string,
   maxSteps: number,
   errorResult: (id: string, error: RawError) => TestCaseResult,
@@ -90,7 +90,7 @@ function runOneTest(
 }
 
 /** 由各題結果組成報表（計分與 AP 換算）。 */
-export function assembleReport(level: Level, usedSkeleton: boolean, results: TestCaseResult[]): TestReport {
+export function assembleReport(level: PublicLevel, usedSkeleton: boolean, results: TestCaseResult[]): TestReport {
   const tests = level.task.tests;
   let basicPassed = 0;
   let basicTotal = 0;
