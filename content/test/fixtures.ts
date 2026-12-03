@@ -19,6 +19,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u06': 'dmg',
   // U7
   'js-s1-u07': 'hp > 0',
+  // U12
+  'js-s1-u12': 'distance(me, e) < distance(me, best)',
 };
 
 /**
@@ -51,6 +53,14 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s1-u07': {
     replace: ['if (hp > atk && atk <= regen)', 'if (atk <= regen)'],
     failsHard: ['h3'],
+  },
+  // U12：漏掉 e.alive 檢查，全陣亡或首敵陣亡時會誤選已陣亡敵人
+  'js-s1-u12': {
+    replace: [
+      '    if (e.alive) {\n      if (best === null || distance(me, e) < distance(me, best)) {\n        best = e;\n      }\n    }',
+      '    if (best === null || distance(me, e) < distance(me, best)) {\n      best = e;\n    }',
+    ],
+    failsHard: ['h2', 'h3'],
   },
 };
 
