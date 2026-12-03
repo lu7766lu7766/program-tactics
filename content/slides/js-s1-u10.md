@@ -3,7 +3,7 @@
 - 關卡：`js-s1-u10`
 - 概念：**函式呼叫函式**（把大問題拆成小函式）、回傳文字（`"attack"`、`"advance"`、`"retreat"`）、用 `===` 比較文字
 - 學生任務：寫 `chooseAction(me, enemy, retreatHp)`：打得到就 `"attack"`；否則血量 `<=` 撤退門檻就 `"retreat"`；否則 `"advance"`。起始碼有三個空函式：`inAttackRange`、`isLow`、`chooseAction`，學生都要填
-- 難度：前面學過的 `if`、`<=`、`distance`、`!enemy.alive` 全部再用一次，新的只有「小函式被大函式呼叫」與「回傳文字」。基本題三題各對應一種結果，只做前半也穩拿 3 AP；挑戰題考「血量剛好等於門檻」、「血低但打得到（順序）」、「敵人已陣亡」。
+- 難度：前面學過的 `if`、`<=`、`distance`、`!foe.alive` 全部再用一次，新的只有「小函式被大函式呼叫」與「回傳文字」。基本題三題各對應一種結果，只做前半也穩拿 3 AP；挑戰題考「血量剛好等於門檻」、「血低但打得到（順序）」、「敵人已陣亡」。
 - **每位學生的數字不一樣**：老師帳號預設是示範版 v0；學生看自己的題組（頁首「題組版本」下拉可切換）。撤退門檻 `retreatHp` 從參數傳進來，基本題和挑戰題用不同的門檻，把門檻寫死只過得了基本題。學生舉手時請他們指給你看測資面板右上角的「題組 vN」。
 
 ## 開始前的準備
@@ -18,7 +18,7 @@
 |---|---|---|
 | 0:00–1:30 | **先不寫程式**：三位學生演弓兵和敵人，問「現在該攻擊、前進還是撤退？」 | 「弓兵射程 2。敵人打得到就射；打不到但血還夠就靠近；血快沒了就往後退，讓敵人自己走進射程。」 |
 | 1:30–2:30 | 板書規則與三個方塊 | 「規則由上往下檢查，先成立的先做。大函式 `chooseAction` 不自己算，它去問兩個小函式。」 |
-| 2:30–4:00 | 寫 `inAttackRange`：陣亡先回 `false`，否則 `distance(me, enemy) <= me.range`；寫 `isLow`：`me.hp <= retreatHp` | 「小函式只負責回答『是』或『不是』：`true` 或 `false`。」 |
+| 2:30–4:00 | 寫 `inAttackRange(unit, foe)`：陣亡先回 `false`，否則 `distance(unit, foe) <= unit.range`；寫 `isLow`：`me.hp <= retreatHp` | 「小函式只負責回答『是』或『不是』：`true` 或 `false`。」 |
 | 4:00–5:30 | 寫 `chooseAction`：`if (inAttackRange(me, enemy)) { return "attack"; }`，再 `isLow`，最後 `return "advance"` | 「呼叫小函式就是寫名字加括號，括號裡放要給它的資料，它回傳的 `true`／`false` 直接放進 `if`。文字要加引號。」 |
 | 5:30–6:30 | 執行，通過基本題；對戰，看紀錄面板印出的策略 | 「`onTurn` 裡用 `===` 比較文字，決定要攻擊、往最左邊撤退，還是走向敵人。」 |
 | 6:30–7:00 | 預告挑戰題 | 「血快沒了、但敵人就在射程裡，要攻擊還是撤退？規則的順序就是答案。」 |
@@ -60,8 +60,8 @@ chooseAction(me, enemy, retreatHp)
 | `isLow` 寫成 `me.hp >= retreatHp`（方向反了） | 讀錯題目 | 代入基本題：血量 3、門檻 4，是低還是不低？（這是出場單的範例錯誤） |
 | 把 4（或自己的門檻）寫死 | 沒用參數 | 挑戰題換了門檻就會失敗；回頭看 `retreatHp` |
 | 先檢查血量、後檢查攻擊 | 規則順序顛倒 | 挑戰題 h2：血很低但敵人就在射程裡，真的要退嗎？ |
-| 敵人陣亡還回傳 `"attack"` | 沒檢查 `enemy.alive` | `inAttackRange` 一開頭就先檢查陣亡 |
-| `distance(me.x, enemy.x)`（只傳座標） | 以為 distance 收數字 | 「要把整個單位交給它：`distance(me, enemy)`」 |
+| 敵人陣亡還回傳 `"attack"` | 沒檢查 `foe.alive` | `inAttackRange` 一開頭就先檢查陣亡 |
+| `distance(unit.x, foe.x)`（只傳座標） | 以為 distance 收數字 | 「要把整個單位交給它：`distance(unit, foe)`」 |
 
 ## 判斷學生有沒有跟上
 
