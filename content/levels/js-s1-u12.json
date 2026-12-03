@@ -8,14 +8,14 @@
   "concept": "走訪找最小值：用 best = null 與 || 找出離我最近的存活敵人，沒有時回傳 null",
   "teacherNotes": [
     "這關教經典演算法「走訪找最小值」：先把目前找到的最好人選設成 null（表示「還沒有人」）",
-    "回圈檢查每個敵人 e = enemies[i]：只看活著的敵人（if (e.alive)），如果 best === null || distance(me, e) < distance(me, best)，就把 best 換成 e",
+    "迴圈檢查每個敵人 e = enemies[i]：只看活著的敵人（if (e.alive)），如果 best === null || distance(me, e) < distance(me, best)，就把 best 換成 e",
     "重點講解 ||（或者）的短路效果：第一輪 best 是 null，best === null 成立就不會算後面 distance(me, best)，安全換成第一個活著的敵人",
     "這關不用 Infinity，也不用 continue（用 if (e.alive) { ... } 就夠清楚）",
     "挑戰題四個陷阱：空陣列回傳 null、全陣亡回傳 null、enemies[0] 已陣亡要跳過、同距離要取排在前面的（所以用 <，不用 <=）",
     "onTurn 一定要先寫 if (!target) { return; } 防護：起始碼回傳 null 時直接結束回合，才不會讀 target.x 當機",
     "戰場故意把 slime-01 放最遠：如果偷懶直接打 getEnemies()[0] 會穿過近敵被打死；用 nearestEnemy 逐個清掉近敵才贏得了"
   ],
-  "starterCode": "// 任務：從 enemies 陣列找出「離 me 最近且還活著」的敵人。\n// 規則：\n//   沒有活著的敵人（空陣列或全陣亡）→ 回傳 null。\n//   兩個敵人一樣近時 → 回傳排在前面的那一個。\n//   每個敵人物件都有 x、y、alive 等欄位。\n// 範例（me 在 ({{meX}}, {{meY}})）：\n//   敵人 A 在 ({{e1X}}, {{e1Y}}) 距離 {{d1}}、敵人 B 在 ({{e2X}}, {{e2Y}}) 距離 {{d2}}\n//   → 比較近的是 {{pickId}}\n// 找最小值的想法（不用 Infinity，也不用 continue）：\n//   1. 用一個盒子記住「目前找到最近的敵人」，\n//      一開始還沒選到人，用 null 表示空的\n//   2. 用 for 與陣列的 length 屬性，一個一個看每個敵人\n//   3. 只考慮還活著的敵人（看 alive 欄位）\n//   4. 如果還沒選到人，或者目前這個比記住的更近，就換成它\n// 工具指引（可查右邊「兵書」分頁）：\n//   null、||、for、.length、distance()\nfunction nearestEnemy(me, enemies) {\n  let best = null;\n  // 在這裡用 for 走訪 enemies，找出最近的存活敵人\n  return best;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const target = nearestEnemy(me, getEnemies());\n  if (!target) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+  "starterCode": "// 任務：從 enemies 陣列找出「離 me 最近且還活著」的敵人。\n// 規則：\n//   沒有活著的敵人（空陣列或全陣亡）→ 回傳 null。\n//   兩個敵人一樣近時 → 回傳排在前面的那一個。\n//   每個敵人物件都有 x、y、alive 等欄位。\n// 範例（me 在 ({{meX}}, {{meY}})）：\n//   敵人 A 在 ({{e1X}}, {{e1Y}}) 距離 {{d1}}、敵人 B 在 ({{e2X}}, {{e2Y}}) 距離 {{d2}}\n//   → 比較近的是 {{pickId}}\n// 找最小值的想法：\n//   1. 用一個盒子記住「目前找到最近的敵人」，\n//      一開始還沒選到人，用 null 表示空的\n//   2. 用 for 與陣列的 length 屬性，一個一個看每個敵人\n//   3. 只考慮還活著的敵人（看 alive 欄位）\n//   4. 如果還沒選到人，或者目前這個比記住的更近，就換成它\n// 工具指引（可查右邊「兵書」分頁）：\n//   null、||、for、.length、distance()\nfunction nearestEnemy(me, enemies) {\n  let best = null;\n  // 在這裡用 for 走訪 enemies，找出最近的存活敵人\n  return best;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const target = nearestEnemy(me, getEnemies());\n  if (!target) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
   "params": {
     "meX": 1,
     "meY": 1,
@@ -1756,7 +1756,7 @@
   "hints": {
     "concept": "找最小值就像在一排候選人裡挑距離最近的那位：手上先拿一張寫著 null（空的）的牌子，表示「還沒選出任何人」。\n接著從第一個看到最後一個（用 for 配上陣列的 .length 屬性）：遇到已陣亡的就跳過不看；看到活著的敵人時，如果「手上還是空的（null）」或者（||）「這個人的距離比手上那位更小」，就把牌子換成這個人。\n注意兩件事：1) 「或者」|| 只要左邊成立就會直接進去，所以檢查是不是 null 要寫在左邊；2) 距離一樣近時不能換人（用 < 不用 <=），才會留住排在前面的。\n範例：me 在 ({{meX}}, {{meY}})，A 在 ({{e1X}}, {{e1Y}}) 距離 {{d1}}、B 在 ({{e2X}}, {{e2Y}}) 距離 {{d2}} → 選 {{pickId}}。",
     "pseudo": "1. 已有盒子 best = null（代表目前還沒找到人）\n2. 用 for 迴圈從頭到尾走訪 enemies（長度是 enemies.length）：\n   - 取出這一個敵人 e\n   - 如果 e 還活著（檢查 e.alive）：\n     - 若 best 還是 null，或者 e 離 me 的距離比 best 離 me 更小（用 <）\n       → 把 best 換成 e\n3. 走訪結束後回傳 best",
-    "fillIn": "let best = null;\nfor (let i = 0; i < enemies.length; i++) {\n  const e = enemies[i];\n  if (e.alive) {\n    if (best === ____ || distance(me, e) < distance(me, ____)) {\n      best = e;\n    }\n  }\n}\nreturn best;"
+    "fillIn": "for (let i = 0; i < enemies.length; i++) {\n  const e = enemies[i];\n  if (e.alive) {\n    if (best === ____ || distance(me, e) < distance(me, ____)) {\n      best = e;\n    }\n  }\n}"
   },
   "skeleton": {
     "code": "function nearestEnemy(me, enemies) {\n  let best = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (best === null || /*__*/) {\n      best = e;\n    }\n  }\n  return best;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const target = nearestEnemy(me, getEnemies());\n  if (!target) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",

@@ -11,11 +11,11 @@
     "for (let i = 0; i < shots; i++) 的三格：從 i = 0 開始、只要 i < shots 就繼續、每圈結束 i++（加 1），剛好會跑 shots 次",
     "累加寫法：total += dmg 就是 total = total + dmg，把每一箭的傷害加進總傷害盒子",
     "示範用 v0 數字（atk=6, shots=3, drop=1 → 6+5+4=15）：先在黑板畫 total=0、dmg=6、i=0，一圈一圈追蹤兩個盒子的變化",
-    "強調這關不用 Math.max，用學過的 if：if (dmg < 0) { dmg = 0; }；也不要用 -=（下一關才教），寫 dmg = dmg - drop;",
+    "強調這關要用學過的 if 守住最小值（if (dmg < 0) { dmg = 0; }），不用 Math.max（U13 才教，勿對學生提前提及）；也不要用 -=（下一關才教），寫 dmg = dmg - drop;",
     "挑戰題兩個陷阱：連射到後面傷害減到負數時要停在 0（不能倒扣總傷害）；shots = 0 時迴圈一次都不會跑，直接回傳 0",
     "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
   ],
-  "starterCode": "// 任務：連環弩一次連射 shots 箭，算出總傷害。\n// 規則：\n//   第 1 箭傷害是 atk，之後每箭減少 drop。\n//   傷害最少停在 0，不能變成負數。\n//   （如果連射 0 箭，總傷害是 0。）\n// 範例（atk={{exAtk}}, shots={{exShots}}, drop={{drop}}）：\n//   每箭少 {{drop}} → {{exExpr}} = {{exTotal}}\n// 工具指引（可點右邊「兵書」分頁查寫法）：\n//   重複固定次數 shots 次 → 用 for 迴圈\n//   把每箭傷害加進 total → 用 +=\n//   每箭減少 drop、守住最小值 0 → 用 - 與 if\n//   （本關請用 if 處理最小值，不用 Math.max）\nfunction volleyDamage(atk, shots, drop) {\n  let total = 0;   // 總傷害盒子（從 0 開始累加）\n  let dmg = atk;   // 這一箭的傷害（第 1 箭是 atk）\n  // 在這裡寫 for 迴圈累加每一箭的傷害\n  return total;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估連射 3 箭傷害\", volleyDamage(me.atk, 3, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "starterCode": "// 任務：連環弩一次連射 shots 箭，算出總傷害。\n// 規則：\n//   第 1 箭傷害是 atk，之後每箭減少 drop。\n//   傷害最少停在 0，不能變成負數。\n//   （如果連射 0 箭，總傷害是 0。）\n// 範例（atk={{exAtk}}, shots={{exShots}}, drop={{drop}}）：\n//   每箭少 {{drop}} → {{exExpr}} = {{exTotal}}\n// 工具指引（可點右邊「兵書」分頁查寫法）：\n//   重複固定次數 shots 次 → 用 for 迴圈\n//   把每箭傷害加進 total → 用 +=\n//   每箭減少 drop、守住最小值 0 → 用 - 與 if\n//   （本關請用 if 處理最小值）\nfunction volleyDamage(atk, shots, drop) {\n  let total = 0;   // 總傷害盒子（從 0 開始累加）\n  let dmg = atk;   // 這一箭的傷害（第 1 箭是 atk）\n  // 在這裡寫 for 迴圈累加每一箭的傷害\n  return total;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估連射 3 箭傷害\", volleyDamage(me.atk, 3, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
   "params": {
     "drop": 1,
     "exAtk": 6,
