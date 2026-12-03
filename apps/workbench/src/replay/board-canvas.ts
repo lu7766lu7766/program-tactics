@@ -1,13 +1,20 @@
 /**
- * 沙盤 Canvas 繪製：沙色底與淡格線、障礙物（山／城牆的簡筆符號）、單位（圓形印璽＋楷書大字＋血條）、
- * 行動者光圈、傷害浮字。顏色全部來自 :root 的色票（theme/palette.ts）。
+ * 戰場 Canvas 繪製（SRPG 戰棋）：地形圖塊層、單位精靈（腳底血條、角落楷書兵種印）、行動者光圈、傷害浮字。
+ * 顏色全部來自 :root 的色票（theme/palette.ts）。
+ *
+ * 缺圖退回（每一張圖各自判斷，畫面不會壞）：
+ *  - 某格的地形圖塊沒有 → 那一格用程式畫的沙盤底（沙色、淡明暗、沙粒）與山／城牆簡筆符號
+ *  - 某個單位的精靈沒有 → 那個單位用圓形印璽棋子（楷書大字）
+ * 動畫由呼叫端算好每個單位的外觀（`visuals`，見 board-anim.ts）傳進來；沒傳就畫靜態畫面。
  */
 
 import type { BoardSpec, UnitState } from '@pt/contracts';
 import { ART_FILES, artUrl } from '../theme/art';
 import { KAI_FONT, readPalette, type Palette } from '../theme/palette';
 import { unitGlyph } from '../theme/units';
+import { easeOut, staticFloaters, staticVisual, type Floater, type UnitVisual } from './board-anim';
 import type { DamageEvent } from './replay-model';
+import { cellHash, grassTileFile, obstacleTileFile, resolveSrpgBase, srpgArt, unitSpriteFile, type ArtLookup } from './srpg-art';
 
 export { fitCell, pointToCell } from './board-geometry';
 
@@ -20,6 +27,14 @@ export interface BoardDrawOptions {
   cell: number;
   /** 點選查看中的單位（畫一圈虛線） */
   selectedUnitId?: string | null;
+  /** 滑鼠停在哪一格（淡淡的金框） */
+  hoverCell?: { x: number; y: number } | null;
+  /** 動畫中每個單位的外觀（依單位 id）；沒傳就依 units 畫靜態畫面 */
+  visuals?: ReadonlyMap<string, UnitVisual>;
+  /** 動畫中的傷害浮字；沒傳就依 damage 畫停在定位的浮字 */
+  floaters?: readonly Floater[];
+  /** 圖塊與精靈來源（預設是整個網站共用的那一份；測試可換成假的） */
+  art?: ArtLookup;
 }
 
 export function boardPixelSize(board: BoardSpec, cell: number): { width: number; height: number } {
@@ -34,14 +49,7 @@ export function withAlpha(color: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
-/** 決定性的小亂數（沙粒位置、障礙物種類），同一格永遠長一樣，重播時不會閃 */
-function cellHash(x: number, y: number, k = 0): number {
-  let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-/** 這一格的障礙物畫成山還是城牆（只影響外觀） */
+/** 這一格的障礙物畫成山還是城牆（缺 SRPG 圖塊時的退回外觀） */
 export function obstacleKind(x: number, y: number): 'mountain' | 'wall' {
   return cellHash(x, y, 7) < 0.5 ? 'mountain' : 'wall';
 }
@@ -110,15 +118,17 @@ function drawWall(ctx: CanvasRenderingContext2D, px: number, py: number, cell: n
 }
 
 /**
- * 棋盤美術圖（Hydrogen 的印泥質感、山、城牆）。drawBoard 是同步的，所以啟動時先預載；
+ * 舊版棋盤美術圖（印泥質感、山、城牆）。drawBoard 是同步的，所以啟動時先預載；
  * 圖還沒載到（或不存在、或在 Node 測試環境）就照原本用程式畫的版本。
  */
 const boardArt: { grain?: HTMLImageElement; mountain?: HTMLImageElement; wall?: HTMLImageElement } = {};
 let boardArtRequested = false;
+/** 舊版美術每載好一張就 +1（地形快取依此失效） */
+let legacyArtVersion = 0;
 const boardArtListeners = new Set<() => void>();
 
 /**
- * 訂閱「棋盤圖載好了」：每載好一張圖就呼叫一次回呼，讓畫面重繪一次。
+ * 訂閱「棋盤圖載好了」（舊版美術與 SRPG 圖塊／精靈都算）：每載好一張圖就呼叫一次回呼，讓畫面重繪一次。
  * 沒有循環動畫的畫面（reduced-motion 的登入頁、還沒按播放的重播器）不訂閱的話，會一直停在程式畫的佔位版。
  * 回傳取消訂閱的函式。
  */
@@ -134,6 +144,10 @@ export function boardArtListenerCount(): number {
   return boardArtListeners.size;
 }
 
+function emitBoardArtReady(): void {
+  for (const cb of [...boardArtListeners]) cb();
+}
+
 export function preloadBoardArt(): void {
   if (boardArtRequested || typeof Image === 'undefined') return;
   boardArtRequested = true;
@@ -143,16 +157,25 @@ export function preloadBoardArt(): void {
     img.onload = () => {
       if (img.naturalWidth <= 0) return;
       boardArt[key] = img;
-      for (const cb of [...boardArtListeners]) cb();
+      legacyArtVersion += 1;
+      emitBoardArtReady();
     };
     img.src = artUrl(file);
   };
   load(ART_FILES.sealGrain, 'grain');
   load(ART_FILES.obstacleMountain, 'mountain');
   load(ART_FILES.obstacleWall, 'wall');
+
+  // SRPG 圖塊與單位精靈（每張各自載入、各自退回）；高 DPR 螢幕另外載 @2x
+  srpgArt.onChange(emitBoardArtReady);
+  srpgArt.preload({
+    baseUrl: resolveSrpgBase(typeof location !== 'undefined' ? location.search : '', artUrl('srpg/')),
+    hiDpi: (globalThis.devicePixelRatio || 1) >= 1.5,
+    createImage: () => new Image(),
+  });
 }
 
-function drawObstacle(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, pal: Palette): void {
+function drawLegacyObstacle(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, pal: Palette): void {
   const kind = obstacleKind(x, y);
   const img = kind === 'mountain' ? boardArt.mountain : boardArt.wall;
   if (img) {
@@ -164,11 +187,162 @@ function drawObstacle(ctx: CanvasRenderingContext2D, x: number, y: number, cell:
   else drawWall(ctx, x * cell, y * cell, cell, pal);
 }
 
-function drawSeal(ctx: CanvasRenderingContext2D, u: UnitState, cx: number, cy: number, cell: number, pal: Palette): void {
+/** Canvas 的 font 字串要的是實際字型名稱，不能放 var()：JetBrains Mono 載入前先用等寬備援 */
+function getComputedFontMono(): string {
+  return '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
+}
+
+// ───────────────────────── 地形層 ─────────────────────────
+
+/** 程式畫的沙盤底（缺圖塊時用）：棋盤格的淡明暗、幾粒沙（沙色底已先鋪滿） */
+function drawSandCell(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, pal: Palette): void {
+  if ((x + y) % 2 === 0) {
+    ctx.fillStyle = withAlpha(pal.xuan, 0.18);
+    ctx.fillRect(x * cell, y * cell, cell, cell);
+  }
+  ctx.fillStyle = withAlpha(pal.bronze, 0.22);
+  for (let k = 0; k < 3; k += 1) {
+    const sx = x * cell + cellHash(x, y, k * 2 + 1) * cell;
+    const sy = y * cell + cellHash(x, y, k * 2 + 2) * cell;
+    ctx.fillRect(sx, sy, 1.2, 1.2);
+  }
+}
+
+/** 畫整個地形層（圖塊或退回的沙盤、格線、座標刻度）。回傳是否有用到任何 SRPG 圖塊 */
+function drawTerrain(ctx: CanvasRenderingContext2D, board: BoardSpec, cell: number, pal: Palette, art: ArtLookup): boolean {
+  const { width, height } = boardPixelSize(board, cell);
+  ctx.fillStyle = pal.sand;
+  ctx.fillRect(0, 0, width, height);
+  const blocked = new Set<number>();
+  for (const o of board.obstacles) blocked.add(o.y * board.width + o.x);
+  const tiled = new Uint8Array(board.width * board.height);
+  let usedArt = false;
+  for (let y = 0; y < board.height; y += 1) {
+    for (let x = 0; x < board.width; x += 1) {
+      const isObstacle = blocked.has(y * board.width + x);
+      const tile = art.get(isObstacle ? obstacleTileFile(x, y) : grassTileFile(x, y));
+      if (tile) {
+        // 多蓋 0.5px，避免縮放後格與格之間透出縫
+        ctx.drawImage(tile, x * cell, y * cell, cell + 0.5, cell + 0.5);
+        tiled[y * board.width + x] = 1;
+        usedArt = true;
+      } else {
+        drawSandCell(ctx, x, y, cell, pal);
+      }
+    }
+  }
+  for (const o of board.obstacles) {
+    if (!tiled[o.y * board.width + o.x]) drawLegacyObstacle(ctx, o.x, o.y, cell, pal);
+  }
+
+  // 格線：整張都沒有圖塊時維持舊版的沙盤淡格線；有圖塊的格子只留很淡的描線
+  ctx.lineWidth = 1;
+  if (!usedArt) {
+    ctx.strokeStyle = withAlpha(pal.bronze, 0.32);
+    for (let x = 0; x <= board.width; x += 1) {
+      ctx.beginPath();
+      ctx.moveTo(x * cell + 0.5, 0);
+      ctx.lineTo(x * cell + 0.5, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= board.height; y += 1) {
+      ctx.beginPath();
+      ctx.moveTo(0, y * cell + 0.5);
+      ctx.lineTo(width, y * cell + 0.5);
+      ctx.stroke();
+    }
+  } else {
+    for (const withArt of [true, false]) {
+      ctx.strokeStyle = withArt ? withAlpha(pal.ink, 0.12) : withAlpha(pal.bronze, 0.32);
+      ctx.beginPath();
+      for (let y = 0; y < board.height; y += 1) {
+        for (let x = 0; x < board.width; x += 1) {
+          if ((tiled[y * board.width + x] === 1) === withArt) ctx.rect(x * cell + 0.5, y * cell + 0.5, cell, cell);
+        }
+      }
+      ctx.stroke();
+    }
+  }
+
+  // 座標刻度（幫學生對 moveTo 的座標）；壓在圖塊上時加一圈淡色描邊才讀得清楚
+  ctx.font = `${Math.max(9, Math.floor(cell * 0.2))}px ${getComputedFontMono()}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.lineJoin = 'round';
+  const tick = (text: string, tx: number, ty: number): void => {
+    if (usedArt) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = withAlpha(pal.paper, 0.85);
+      ctx.strokeText(text, tx, ty);
+    }
+    ctx.fillStyle = withAlpha(pal.ink, usedArt ? 0.85 : 0.62);
+    ctx.fillText(text, tx, ty);
+  };
+  for (let x = 0; x < board.width; x += 1) tick(String(x), x * cell + 3, 2);
+  for (let y = 1; y < board.height; y += 1) tick(String(y), 3, y * cell + 2);
+  return usedArt;
+}
+
+interface TerrainLayer {
+  canvas: HTMLCanvasElement;
+  board: BoardSpec;
+  cell: number;
+  dpr: number;
+  artVersion: number;
+  legacyVersion: number;
+  pal: Palette;
+  art: ArtLookup;
+}
+const terrainLayers = new WeakMap<object, TerrainLayer>();
+
+/**
+ * 地形（圖塊＋格線＋刻度）每一幀都一樣：畫到離屏畫布快取起來，每幀只貼一張圖。
+ * 棋盤、格寬、DPR、色票、任何一張圖載好（版本號）改變時才重畫。沒有 document（Node 測試）就直接畫。
+ */
+function paintTerrain(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, board: BoardSpec, cell: number, dpr: number, pal: Palette, art: ArtLookup): void {
+  if (typeof document === 'undefined') {
+    drawTerrain(ctx, board, cell, pal, art);
+    return;
+  }
+  let layer = terrainLayers.get(canvas);
+  const stale =
+    !layer ||
+    layer.board !== board ||
+    layer.cell !== cell ||
+    layer.dpr !== dpr ||
+    layer.artVersion !== art.version ||
+    layer.legacyVersion !== legacyArtVersion ||
+    layer.pal !== pal ||
+    layer.art !== art ||
+    layer.canvas.width !== canvas.width ||
+    layer.canvas.height !== canvas.height;
+  if (stale) {
+    const off = layer?.canvas ?? document.createElement('canvas');
+    off.width = canvas.width;
+    off.height = canvas.height;
+    const octx = off.getContext('2d');
+    if (!octx) {
+      drawTerrain(ctx, board, cell, pal, art);
+      return;
+    }
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawTerrain(octx, board, cell, pal, art);
+    layer = { canvas: off, board, cell, dpr, artVersion: art.version, legacyVersion: legacyArtVersion, pal, art };
+    terrainLayers.set(canvas, layer);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage((layer as TerrainLayer).canvas, 0, 0);
+  ctx.restore();
+}
+
+// ───────────────────────── 單位層 ─────────────────────────
+
+function drawSeal(ctx: CanvasRenderingContext2D, u: UnitState, alive: boolean, cx: number, cy: number, cell: number, pal: Palette): void {
   const r = cell * 0.38;
   const player = u.team === 'player';
-  const body = u.alive ? (player ? pal.azurite : pal.ochre) : pal.sandDeep;
-  const face = u.alive ? (player ? pal.xuan : pal.ink) : pal.ink;
+  const body = alive ? (player ? pal.azurite : pal.ochre) : pal.sandDeep;
+  const face = alive ? (player ? pal.xuan : pal.ink) : pal.ink;
   // 落影
   ctx.fillStyle = withAlpha(pal.ink, 0.22);
   ctx.beginPath();
@@ -185,7 +359,7 @@ function drawSeal(ctx: CanvasRenderingContext2D, u: UnitState, cx: number, cy: n
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.clip();
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha *= 0.55;
     ctx.drawImage(boardArt.grain, cx - r, cy - r, r * 2, r * 2);
     ctx.restore();
   }
@@ -208,73 +382,146 @@ function drawSeal(ctx: CanvasRenderingContext2D, u: UnitState, cx: number, cy: n
   ctx.fillText(unitGlyph(u), cx, cy + cell * 0.02);
 }
 
-export function drawBoard(canvas: HTMLCanvasElement, opts: BoardDrawOptions): void {
-  const { board, units, actingUnitId, damage, cell, selectedUnitId } = opts;
-  const pal = readPalette();
-  const dpr = Math.max(1, Math.min(2, globalThis.devicePixelRatio || 1));
-  const { width, height } = boardPixelSize(board, cell);
-  if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-  }
-  // 繪圖尺寸固定，顯示尺寸交給 CSS（max-width:100% 時會等比縮小；點擊座標用比例換算，見 board-geometry.ts）
-  canvas.style.width = `${width}px`;
-  canvas.style.aspectRatio = `${board.width} / ${board.height}`;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
+/** 血條：外框（墨）→ 失去的血量是淡底 → 剩餘血量是陣營實色（我方石青、敵方赭黃）；剩 40% 以下改朱砂示警 */
+function drawHpBar(ctx: CanvasRenderingContext2D, left: number, top: number, cell: number, ratio: number, team: 'player' | 'enemy', pal: Palette, bottomGap: number): void {
+  const bw = cell * 0.7;
+  const bh = Math.max(3, cell * 0.08);
+  const bx = left + (cell - bw) / 2;
+  const by = top + cell - bh - bottomGap;
+  const r = Math.max(0, Math.min(1, ratio));
+  const teamColor = team === 'player' ? pal.azurite : pal.ochre;
+  ctx.fillStyle = withAlpha(pal.ink, 0.6);
+  ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+  ctx.fillStyle = withAlpha(pal.xuan, 0.4);
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.fillStyle = r > 0.4 ? teamColor : pal.cinnabar;
+  ctx.fillRect(bx, by, bw * r, bh);
+}
 
-  // 沙盤底：沙色，格子之間有極淡的明暗，再撒一點沙粒
-  ctx.fillStyle = pal.sand;
-  ctx.fillRect(0, 0, width, height);
-  for (let y = 0; y < board.height; y += 1) {
-    for (let x = 0; x < board.width; x += 1) {
-      if ((x + y) % 2 === 0) {
-        ctx.fillStyle = withAlpha(pal.xuan, 0.18);
-        ctx.fillRect(x * cell, y * cell, cell, cell);
+/** 角落的小印章徽記：寫楷書的兵種字（騎、弓、步、盾、賊）；缺精靈時不畫（印璽本身就有字） */
+function drawBadge(ctx: CanvasRenderingContext2D, u: UnitState, left: number, top: number, cell: number, pal: Palette): void {
+  const r = Math.max(7, cell * 0.14);
+  const cx = left + cell - r - 2;
+  const cy = top + r + 2;
+  const player = u.team === 'player';
+  ctx.fillStyle = player ? pal.azurite : pal.ochre;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = pal.ink;
+  ctx.lineWidth = Math.max(1, cell * 0.03);
+  ctx.stroke();
+  ctx.fillStyle = player ? pal.xuan : pal.ink;
+  ctx.font = `bold ${Math.round(r * 1.3)}px ${KAI_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(unitGlyph(u), cx, cy + r * 0.06);
+}
+
+let scratch: HTMLCanvasElement | null = null;
+/** 受擊閃白用：把精靈的輪廓填成白色（只填有像素的地方）。沒有 document 時回 null（不閃） */
+function whiteSilhouette(img: CanvasImageSource, size: number): CanvasImageSource | null {
+  if (typeof document === 'undefined') return null;
+  scratch ??= document.createElement('canvas');
+  if (scratch.width !== size || scratch.height !== size) {
+    scratch.width = size;
+    scratch.height = size;
+  }
+  const c = scratch.getContext('2d');
+  if (!c) return null;
+  c.globalCompositeOperation = 'source-over';
+  c.clearRect(0, 0, size, size);
+  c.drawImage(img, 0, 0, size, size);
+  c.globalCompositeOperation = 'source-atop';
+  c.fillStyle = '#ffffff';
+  c.fillRect(0, 0, size, size);
+  c.globalCompositeOperation = 'source-over';
+  return scratch;
+}
+
+interface UnitDrawEnv {
+  cell: number;
+  dpr: number;
+  pal: Palette;
+  art: ArtLookup;
+  acting: boolean;
+  selected: boolean;
+}
+
+/** 腳底在畫布底部往上 6px（規格：64px 畫布 → 58/64） */
+const FOOT_RATIO = 58 / 64;
+
+function drawUnit(ctx: CanvasRenderingContext2D, u: UnitState, v: UnitVisual, env: UnitDrawEnv): void {
+  const { cell, pal, art } = env;
+  const left = (v.x + v.offX) * cell;
+  const top = (v.y + v.offY + v.sink) * cell;
+  const hop = v.hop * cell;
+  const idleFile = unitSpriteFile(u, 'idle');
+  const attackFile = v.pose === 'attack' ? unitSpriteFile(u, 'attack') : null;
+  // 缺哪張退哪張：attack 圖缺就用 idle，兩張都缺（或這個兵種沒有這個陣營的版本）才退回印璽
+  const sprite = (attackFile ? art.get(attackFile) : null) ?? (idleFile ? art.get(idleFile) : null);
+
+  ctx.save();
+  ctx.globalAlpha = v.alpha;
+  if (sprite) {
+    const footY = top + cell * FOOT_RATIO;
+    const cx = left + cell / 2;
+    // 行動者光圈／選取圈：踩在腳下的橢圓
+    if ((env.acting && v.alive) || env.selected) {
+      ctx.save();
+      ctx.globalAlpha = 1;
+      if (env.acting && v.alive) {
+        ctx.strokeStyle = pal.gold;
+        ctx.lineWidth = Math.max(2.5, cell * 0.06);
+        ctx.beginPath();
+        ctx.ellipse(cx, footY, cell * 0.36, cell * 0.12, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(cx, footY, cell * 0.36 + Math.max(1.5, cell * 0.035), cell * 0.12 + Math.max(1.5, cell * 0.035), 0, 0, Math.PI * 2);
+        ctx.stroke();
       }
-      ctx.fillStyle = withAlpha(pal.bronze, 0.22);
-      for (let k = 0; k < 3; k += 1) {
-        const sx = x * cell + cellHash(x, y, k * 2 + 1) * cell;
-        const sy = y * cell + cellHash(x, y, k * 2 + 2) * cell;
-        ctx.fillRect(sx, sy, 1.2, 1.2);
+      if (env.selected) {
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, footY, cell * 0.42, cell * 0.16, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // 落影（跳起時留在地上）
+    ctx.fillStyle = withAlpha(pal.ink, 0.25);
+    ctx.beginPath();
+    ctx.ellipse(cx, footY, cell * (0.24 - v.hop * 0.4), cell * 0.07, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 精靈：面向左就水平翻轉
+    ctx.save();
+    if (v.facing < 0) {
+      ctx.translate(left + cell, top - hop);
+      ctx.scale(-1, 1);
+    } else {
+      ctx.translate(left, top - hop);
+    }
+    ctx.drawImage(sprite, 0, 0, cell, cell);
+    if (v.flash > 0) {
+      const white = whiteSilhouette(sprite, Math.max(8, Math.round(cell * env.dpr)));
+      if (white) {
+        ctx.globalAlpha = v.alpha * Math.min(1, v.flash) * 0.9;
+        ctx.drawImage(white, 0, 0, cell, cell);
       }
     }
-  }
-  // 淡格線
-  ctx.strokeStyle = withAlpha(pal.bronze, 0.32);
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= board.width; x += 1) {
-    ctx.beginPath();
-    ctx.moveTo(x * cell + 0.5, 0);
-    ctx.lineTo(x * cell + 0.5, height);
-    ctx.stroke();
-  }
-  for (let y = 0; y <= board.height; y += 1) {
-    ctx.beginPath();
-    ctx.moveTo(0, y * cell + 0.5);
-    ctx.lineTo(width, y * cell + 0.5);
-    ctx.stroke();
-  }
-
-  // 座標刻度（幫學生對 moveTo 的座標）
-  ctx.fillStyle = withAlpha(pal.ink, 0.62);
-  ctx.font = `${Math.max(9, Math.floor(cell * 0.2))}px ${getComputedFontMono()}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  for (let x = 0; x < board.width; x += 1) ctx.fillText(String(x), x * cell + 3, 2);
-  for (let y = 1; y < board.height; y += 1) ctx.fillText(String(y), 3, y * cell + 2);
-
-  for (const o of board.obstacles) drawObstacle(ctx, o.x, o.y, cell, pal);
-
-  // 死亡的單位先畫（淡化），活著的後畫
-  const ordered = [...units].sort((a, b) => Number(a.alive) - Number(b.alive));
-  for (const u of ordered) {
-    const cx = u.x * cell + cell / 2;
-    const cy = u.y * cell + cell / 2;
+    ctx.restore();
+    drawBadge(ctx, u, left, top, cell, pal);
+  } else {
+    const cx = left + cell / 2;
+    const cy = top + cell / 2 - hop;
     const r = cell * 0.38;
-    if (u.id === actingUnitId && u.alive) {
+    if (env.acting && v.alive) {
+      ctx.save();
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = pal.gold;
       ctx.lineWidth = Math.max(2.5, cell * 0.07);
       ctx.beginPath();
@@ -285,9 +532,11 @@ export function drawBoard(canvas: HTMLCanvasElement, opts: BoardDrawOptions): vo
       ctx.beginPath();
       ctx.arc(cx, cy, r + cell * 0.1 + Math.max(1.5, cell * 0.035), 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
-    if (u.id === selectedUnitId) {
+    if (env.selected) {
       ctx.save();
+      ctx.globalAlpha = 1;
       ctx.setLineDash([4, 3]);
       ctx.strokeStyle = pal.ink;
       ctx.lineWidth = 1.5;
@@ -296,47 +545,86 @@ export function drawBoard(canvas: HTMLCanvasElement, opts: BoardDrawOptions): vo
       ctx.stroke();
       ctx.restore();
     }
-    ctx.globalAlpha = u.alive ? 1 : 0.5;
-    drawSeal(ctx, u, cx, cy, cell, pal);
-    if (u.alive) {
-      const bw = cell * 0.7;
-      const bh = Math.max(3, cell * 0.08);
-      const bx = cx - bw / 2;
-      const by = u.y * cell + cell - bh - 3;
-      const ratio = Math.max(0, Math.min(1, u.hp / u.maxHp));
-      const teamColor = u.team === 'player' ? pal.azurite : pal.ochre;
-      // 外框（墨）→ 失去的血量是淡底 → 剩餘血量是陣營實色（我方石青、敵方赭黃）；血量剩 40% 以下改朱砂示警
-      ctx.fillStyle = withAlpha(pal.ink, 0.6);
-      ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
-      ctx.fillStyle = withAlpha(pal.xuan, 0.4);
-      ctx.fillRect(bx, by, bw, bh);
-      ctx.fillStyle = ratio > 0.4 ? teamColor : pal.cinnabar;
-      ctx.fillRect(bx, by, bw * ratio, bh);
+    drawSeal(ctx, u, v.alive, cx, cy, cell, pal);
+    if (v.flash > 0) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, v.flash) * 0.75})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.globalAlpha = 1;
   }
+  if (v.alive) drawHpBar(ctx, left, top, cell, u.maxHp > 0 ? v.hp / u.maxHp : 0, u.team, pal, sprite ? 1 : 3);
+  ctx.restore();
+}
 
-  // 傷害浮字（朱砂字加淡色描邊，在沙底上也看得清楚）
-  for (const d of damage) {
-    const u = units.find((x) => x.id === d.unitId);
+/** 傷害浮字（朱砂楷書加淡色描邊，在草地上也看得清楚）：從頭上彈出、往上浮到定位後停住；暴擊更大並加「暴擊」字樣 */
+function drawFloaters(ctx: CanvasRenderingContext2D, units: readonly UnitState[], floaters: readonly Floater[], cell: number, pal: Palette): void {
+  for (const f of floaters) {
+    const u = units.find((x) => x.id === f.unitId);
     if (!u) continue;
-    const size = Math.floor(cell * (d.crit ? 0.42 : 0.36));
-    ctx.font = `bold ${size}px ${getComputedFontMono()}`;
+    const rise = easeOut(Math.min(1, Math.max(0, f.progress)));
+    const pop = 1 + 0.35 * (1 - Math.min(1, f.progress * 3));
+    const size = Math.floor(cell * (f.crit ? 0.46 : 0.38));
+    const tx = u.x * cell + cell / 2;
+    const ty = u.y * cell + cell * 0.3 + cell * 0.28 * (1 - rise);
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.scale(pop, pop);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    const text = `-${d.amount}${d.crit ? '!' : ''}`;
-    const tx = u.x * cell + cell / 2;
-    const ty = u.y * cell + cell * 0.3;
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3.5;
     ctx.strokeStyle = pal.paper;
-    ctx.strokeText(text, tx, ty);
     ctx.fillStyle = pal.cinnabar;
-    ctx.fillText(text, tx, ty);
+    ctx.font = `bold ${size}px ${KAI_FONT}`;
+    const text = `-${f.amount}`;
+    ctx.strokeText(text, 0, 0);
+    ctx.fillText(text, 0, 0);
+    if (f.crit) {
+      ctx.font = `bold ${Math.max(10, Math.floor(size * 0.55))}px ${KAI_FONT}`;
+      ctx.strokeText('暴擊', 0, -size * 0.95);
+      ctx.fillText('暴擊', 0, -size * 0.95);
+    }
+    ctx.restore();
   }
 }
 
-/** Canvas 的 font 字串要的是實際字型名稱，不能放 var()：JetBrains Mono 載入前先用等寬備援 */
-function getComputedFontMono(): string {
-  return '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
+export function drawBoard(canvas: HTMLCanvasElement, opts: BoardDrawOptions): void {
+  const { board, units, actingUnitId, damage, cell, selectedUnitId, hoverCell, visuals, floaters } = opts;
+  const art = opts.art ?? srpgArt;
+  const pal = readPalette();
+  const dpr = Math.max(1, Math.min(2, globalThis.devicePixelRatio || 1));
+  const { width, height } = boardPixelSize(board, cell);
+  if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+  }
+  // 繪圖尺寸固定，顯示尺寸交給 CSS（max-width:100% 時會等比縮小；點擊座標用比例換算，見 board-geometry.ts）
+  const cssW = `${width}px`;
+  if (canvas.style.width !== cssW) canvas.style.width = cssW;
+  const ratio = `${board.width} / ${board.height}`;
+  if (canvas.style.aspectRatio !== ratio) canvas.style.aspectRatio = ratio;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  paintTerrain(canvas, ctx, board, cell, dpr, pal, art);
+
+  if (hoverCell && hoverCell.x >= 0 && hoverCell.y >= 0 && hoverCell.x < board.width && hoverCell.y < board.height) {
+    ctx.fillStyle = withAlpha(pal.gold, 0.14);
+    ctx.fillRect(hoverCell.x * cell, hoverCell.y * cell, cell, cell);
+    ctx.strokeStyle = withAlpha(pal.gold, 0.9);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(hoverCell.x * cell + 1, hoverCell.y * cell + 1, cell - 2, cell - 2);
+  }
+
+  // 倒下的單位先畫（淡化殘影），活著的後畫；同一類由上往下畫，下面的人蓋住上面的人
+  const drawn = units.map((u) => ({ u, v: visuals?.get(u.id) ?? staticVisual(u, units) }));
+  drawn.sort((a, b) => Number(a.v.alive) - Number(b.v.alive) || a.v.y - b.v.y);
+  for (const { u, v } of drawn) {
+    drawUnit(ctx, u, v, { cell, dpr, pal, art, acting: u.id === actingUnitId && u.alive, selected: u.id === selectedUnitId });
+  }
+
+  drawFloaters(ctx, units, floaters ?? staticFloaters(damage), cell, pal);
 }
