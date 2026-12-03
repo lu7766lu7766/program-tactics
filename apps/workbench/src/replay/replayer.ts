@@ -293,7 +293,7 @@ export class Replayer {
     if (!model) return;
     if (this.cell <= 0) {
       const wrapW = this.canvasWrap.clientWidth || 420;
-      const maxH = Math.max(220, Math.min(340, Math.round((globalThis.innerHeight || 720) * 0.42)));
+      const maxH = Math.max(220, Math.min(360, Math.round((globalThis.innerHeight || 720) * 0.42)));
       this.cell = fitCell(model.trace.initial.board, wrapW, maxH);
     }
     const frame = model.frame(this.idx);
@@ -348,7 +348,7 @@ export class Replayer {
     const { board } = model.trace.initial;
 
     const wrapW = this.canvasWrap.clientWidth || 420;
-    const maxH = Math.max(220, Math.min(340, Math.round((globalThis.innerHeight || 720) * 0.42)));
+    const maxH = Math.max(220, Math.min(360, Math.round((globalThis.innerHeight || 720) * 0.42)));
     this.cell = fitCell(board, wrapW, maxH);
     if (this.selectedUnitId && !frame.units.some((u) => u.id === this.selectedUnitId)) this.selectedUnitId = null;
     this.drawCanvas();

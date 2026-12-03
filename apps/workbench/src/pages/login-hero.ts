@@ -50,7 +50,8 @@ export function buildLoginHero(): LoginHero {
   const drawCanvas = (): void => {
     const frame = model.frame(idx);
     const w = wrap.clientWidth || 300;
-    const cell = fitCell(board, w, 200, 24, 64);
+    // 示範棋盤放大：單格最大 88px、高度上限 300px（兵將是 1.15 倍格高，格子太小就看不清楚）
+    const cell = fitCell(board, w, 300, 24, 88);
     const scene = anim ? anim.sample(animT) : null;
     drawBoard(canvas, { board, units: frame.units, actingUnitId: frame.actingUnitId, damage: frame.damage, cell, visuals: scene?.visuals, floaters: scene?.floaters });
   };
