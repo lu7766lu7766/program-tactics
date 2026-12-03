@@ -45,6 +45,15 @@
       "title": "暴擊之刃",
       "file": "js-s1-u05.json",
       "published": true
+    },
+    {
+      "id": "js-s1-u06",
+      "course": "js",
+      "semester": 1,
+      "unit": 6,
+      "title": "連環弩",
+      "file": "js-s1-u06.json",
+      "published": true
     }
   ]
 }

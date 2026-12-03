@@ -15,6 +15,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u04': 'me.range',
   // U5
   'js-s1-u05': 'atk * rule.critMul',
+  // U6
+  'js-s1-u06': 'dmg',
 };
 
 /**
@@ -37,6 +39,11 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
       '  if (roll >= {{critAt}}) {\n    return atk * {{critMul}};\n  } else if (roll <= {{missAt}}) {',
     ],
     failsHard: ['h1', 'h2', 'h3'],
+  },
+  // U6：漏掉 dmg < 0 歸零，basic 保證不減到負，但挑戰題會失敗
+  'js-s1-u06': {
+    replace: ['    if (dmg < 0) {\n      dmg = 0;\n    }\n', ''],
+    failsHard: ['h1', 'h2'],
   },
 };
 

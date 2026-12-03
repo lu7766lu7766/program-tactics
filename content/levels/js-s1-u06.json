@@ -1,0 +1,726 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u06",
+  "course": "js",
+  "semester": 1,
+  "unit": 6,
+  "title": "連環弩",
+  "concept": "計次迴圈 for：用 += 累加每箭傷害，用 if 守住最小值 0",
+  "teacherNotes": [
+    "這關第一次教迴圈（for）：不用手寫好幾次重複的程式，交給 for 重複執行",
+    "for (let i = 0; i < shots; i++) 的三格：從 i = 0 開始、只要 i < shots 就繼續、每圈結束 i++（加 1），剛好會跑 shots 次",
+    "累加寫法：total += dmg 就是 total = total + dmg，把每一箭的傷害加進總傷害盒子",
+    "示範用 v0 數字（atk=6, shots=3, drop=1 → 6+5+4=15）：先在黑板畫 total=0、dmg=6、i=0，一圈一圈追蹤兩個盒子的變化",
+    "強調這關不用 Math.max，用學過的 if：if (dmg < 0) { dmg = 0; }；也不要用 -=（下一關才教），寫 dmg = dmg - drop;",
+    "挑戰題兩個陷阱：連射到後面傷害減到負數時要停在 0（不能倒扣總傷害）；shots = 0 時迴圈一次都不會跑，直接回傳 0",
+    "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：連環弩一次連射 shots 箭，算出總傷害。\n//   第 1 箭傷害是 atk，之後每箭減少 drop。\n//   傷害最少停在 0，不能變成負數。\n// 範例（atk={{exAtk}}, shots={{exShots}}, drop={{drop}}）：\n//   每箭少 {{drop}} → {{exExpr}} = {{exTotal}}\n// for 迴圈會把大括號裡的動作重複 shots 次：\n//   for (let i = 0; i < shots; i++) { ... }\n//   total += dmg; 是「把 dmg 加進 total 再放回去」\n//   每箭結束後：dmg = dmg - drop;\n//   如果減到小於 0（if (dmg < 0)），要讓 dmg = 0\n// 本關請用 if 處理最小值，不要用 Math.max。\n// 看不懂的字可以查右邊「兵書」分頁。\nfunction volleyDamage(atk, shots, drop) {\n  let total = 0;   // 總傷害盒子（從 0 開始累加）\n  let dmg = atk;   // 下一箭的傷害（第 1 箭是 atk）\n  // 在這裡寫 for 迴圈累加每一箭的傷害\n  return total;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估連射 3 箭傷害\", volleyDamage(me.atk, 3, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "params": {
+    "drop": 1,
+    "exAtk": 6,
+    "exShots": 3,
+    "exExpr": "6 + 5 + 4",
+    "exTotal": 15
+  },
+  "toolbox": {
+    "new": [
+      "syntax-for",
+      "op-add-assign",
+      "op-increment",
+      "op-lt",
+      "op-sub"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "syntax-let",
+      "op-assign",
+      "syntax-comment",
+      "syntax-parameter",
+      "syntax-dot",
+      "syntax-if",
+      "syntax-else",
+      "op-lte",
+      "fn-log",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-distance",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "prop-atk",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "volleyDamage",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "第 1 箭 8、連射 3 箭、每箭少 {{drop}} → 8 + 7 + 6 = 21",
+        "args": [
+          8,
+          3,
+          1
+        ],
+        "expected": 21,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "第 1 箭 5、連射 4 箭、每箭少 {{drop}} → 5 + 4 + 3 + 2 = 14",
+        "args": [
+          5,
+          4,
+          1
+        ],
+        "expected": 14,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "第 1 箭 10、連射 2 箭、每箭少 {{drop}} → 10 + 9 = 19",
+        "args": [
+          10,
+          2,
+          1
+        ],
+        "expected": 19,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "減到 0 就停住（第 1 箭 7、連射 5 箭、每箭少 2 → 7+5+3+1+0 = 16）",
+        "args": [
+          7,
+          5,
+          2
+        ],
+        "expected": 16,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "不能扣成負數（第 1 箭 4、連射 4 箭、每箭少 3 → 4+1+0+0 = 5）",
+        "args": [
+          4,
+          4,
+          3
+        ],
+        "expected": 5,
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "連射 0 箭（第 1 箭 9、0 箭、每箭少 2 → 0）",
+        "args": [
+          9,
+          0,
+          2
+        ],
+        "expected": 0,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "drop": 2,
+          "exAtk": 8,
+          "exShots": 3,
+          "exExpr": "8 + 6 + 4",
+          "exTotal": 18
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "第 1 箭 10、連射 3 箭、每箭少 {{drop}} → 10 + 8 + 6 = 24",
+            "args": [
+              10,
+              3,
+              2
+            ],
+            "expected": 24,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "第 1 箭 11、連射 4 箭、每箭少 {{drop}} → 11 + 9 + 7 + 5 = 32",
+            "args": [
+              11,
+              4,
+              2
+            ],
+            "expected": 32,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "第 1 箭 7、連射 2 箭、每箭少 {{drop}} → 7 + 5 = 12",
+            "args": [
+              7,
+              2,
+              2
+            ],
+            "expected": 12,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "減到 0 就停住（第 1 箭 5、連射 4 箭、每箭少 2 → 5+3+1+0 = 9）",
+            "args": [
+              5,
+              4,
+              2
+            ],
+            "expected": 9,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "不能扣成負數（第 1 箭 6、連射 5 箭、每箭少 4 → 6+2+0+0+0 = 8）",
+            "args": [
+              6,
+              5,
+              4
+            ],
+            "expected": 8,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "連射 0 箭（第 1 箭 8、0 箭、每箭少 3 → 0）",
+            "args": [
+              8,
+              0,
+              3
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "drop": 3,
+          "exAtk": 10,
+          "exShots": 3,
+          "exExpr": "10 + 7 + 4",
+          "exTotal": 21
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "第 1 箭 12、連射 3 箭、每箭少 {{drop}} → 12 + 9 + 6 = 27",
+            "args": [
+              12,
+              3,
+              3
+            ],
+            "expected": 27,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "第 1 箭 13、連射 4 箭、每箭少 {{drop}} → 13 + 10 + 7 + 4 = 34",
+            "args": [
+              13,
+              4,
+              3
+            ],
+            "expected": 34,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "第 1 箭 8、連射 2 箭、每箭少 {{drop}} → 8 + 5 = 13",
+            "args": [
+              8,
+              2,
+              3
+            ],
+            "expected": 13,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "減到 0 就停住（第 1 箭 6、連射 4 箭、每箭少 3 → 6+3+0+0 = 9）",
+            "args": [
+              6,
+              4,
+              3
+            ],
+            "expected": 9,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "不能扣成負數（第 1 箭 7、連射 5 箭、每箭少 4 → 7+3+0+0+0 = 10）",
+            "args": [
+              7,
+              5,
+              4
+            ],
+            "expected": 10,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "連射 0 箭（第 1 箭 10、0 箭、每箭少 1 → 0）",
+            "args": [
+              10,
+              0,
+              1
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "drop": 2,
+          "exAtk": 7,
+          "exShots": 3,
+          "exExpr": "7 + 5 + 3",
+          "exTotal": 15
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "第 1 箭 9、連射 3 箭、每箭少 {{drop}} → 9 + 7 + 5 = 21",
+            "args": [
+              9,
+              3,
+              2
+            ],
+            "expected": 21,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "第 1 箭 12、連射 4 箭、每箭少 {{drop}} → 12 + 10 + 8 + 6 = 36",
+            "args": [
+              12,
+              4,
+              2
+            ],
+            "expected": 36,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "第 1 箭 6、連射 2 箭、每箭少 {{drop}} → 6 + 4 = 10",
+            "args": [
+              6,
+              2,
+              2
+            ],
+            "expected": 10,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "減到 0 就停住（第 1 箭 8、連射 5 箭、每箭少 3 → 8+5+2+0+0 = 15）",
+            "args": [
+              8,
+              5,
+              3
+            ],
+            "expected": 15,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "不能扣成負數（第 1 箭 3、連射 4 箭、每箭少 2 → 3+1+0+0 = 4）",
+            "args": [
+              3,
+              4,
+              2
+            ],
+            "expected": 4,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "連射 0 箭（第 1 箭 7、0 箭、每箭少 4 → 0）",
+            "args": [
+              7,
+              0,
+              4
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "drop": 4,
+          "exAtk": 12,
+          "exShots": 3,
+          "exExpr": "12 + 8 + 4",
+          "exTotal": 24
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "第 1 箭 15、連射 3 箭、每箭少 {{drop}} → 15 + 11 + 7 = 33",
+            "args": [
+              15,
+              3,
+              4
+            ],
+            "expected": 33,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "第 1 箭 18、連射 4 箭、每箭少 {{drop}} → 18 + 14 + 10 + 6 = 48",
+            "args": [
+              18,
+              4,
+              4
+            ],
+            "expected": 48,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "第 1 箭 11、連射 2 箭、每箭少 {{drop}} → 11 + 7 = 18",
+            "args": [
+              11,
+              2,
+              4
+            ],
+            "expected": 18,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "減到 0 就停住（第 1 箭 9、連射 4 箭、每箭少 4 → 9+5+1+0 = 15）",
+            "args": [
+              9,
+              4,
+              4
+            ],
+            "expected": 15,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "不能扣成負數（第 1 箭 6、連射 5 箭、每箭少 3 → 6+3+0+0+0 = 9）",
+            "args": [
+              6,
+              5,
+              3
+            ],
+            "expected": 9,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "連射 0 箭（第 1 箭 12、0 箭、每箭少 5 → 0）",
+            "args": [
+              12,
+              0,
+              5
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "drop": 3,
+          "exAtk": 11,
+          "exShots": 3,
+          "exExpr": "11 + 8 + 5",
+          "exTotal": 24
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "第 1 箭 14、連射 3 箭、每箭少 {{drop}} → 14 + 11 + 8 = 33",
+            "args": [
+              14,
+              3,
+              3
+            ],
+            "expected": 33,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "第 1 箭 15、連射 4 箭、每箭少 {{drop}} → 15 + 12 + 9 + 6 = 42",
+            "args": [
+              15,
+              4,
+              3
+            ],
+            "expected": 42,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "第 1 箭 9、連射 2 箭、每箭少 {{drop}} → 9 + 6 = 15",
+            "args": [
+              9,
+              2,
+              3
+            ],
+            "expected": 15,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "減到 0 就停住（第 1 箭 10、連射 5 箭、每箭少 4 → 10+6+2+0+0 = 18）",
+            "args": [
+              10,
+              5,
+              4
+            ],
+            "expected": 18,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "不能扣成負數（第 1 箭 5、連射 4 箭、每箭少 4 → 5+1+0+0 = 6）",
+            "args": [
+              5,
+              4,
+              4
+            ],
+            "expected": 6,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "連射 0 箭（第 1 箭 11、0 箭、每箭少 2 → 0）",
+            "args": [
+              11,
+              0,
+              2
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "drop": 2,
+          "exAtk": 9,
+          "exShots": 3,
+          "exExpr": "9 + 7 + 5",
+          "exTotal": 21
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "第 1 箭 8、連射 3 箭、每箭少 {{drop}} → 8 + 6 + 4 = 18",
+            "args": [
+              8,
+              3,
+              2
+            ],
+            "expected": 18,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "第 1 箭 10、連射 4 箭、每箭少 {{drop}} → 10 + 8 + 6 + 4 = 28",
+            "args": [
+              10,
+              4,
+              2
+            ],
+            "expected": 28,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "第 1 箭 11、連射 2 箭、每箭少 {{drop}} → 11 + 9 = 20",
+            "args": [
+              11,
+              2,
+              2
+            ],
+            "expected": 20,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "減到 0 就停住（第 1 箭 7、連射 4 箭、每箭少 3 → 7+4+1+0 = 12）",
+            "args": [
+              7,
+              4,
+              3
+            ],
+            "expected": 12,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "不能扣成負數（第 1 箭 4、連射 5 箭、每箭少 3 → 4+1+0+0+0 = 5）",
+            "args": [
+              4,
+              5,
+              3
+            ],
+            "expected": 5,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "連射 0 箭（第 1 箭 6、0 箭、每箭少 1 → 0）",
+            "args": [
+              6,
+              0,
+              1
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "重複固定次數用 for 迴圈：for (let i = 0; i < shots; i++) 會從 0 數到 shots - 1，剛好執行 shots 次（shots 是 0 時一次都不會跑）。\n每一圈把目前的 dmg 加進 total：total += dmg;，再把下一箭傷害減掉 drop：dmg = dmg - drop;。\n（挑戰題）如果 dmg 減到小於 0，要用 if 把它拉回 0（if (dmg < 0) { dmg = 0; }），才不會倒扣總傷害！\n以範例（atk={{exAtk}}, shots={{exShots}}, drop={{drop}}）來說：{{exExpr}} = {{exTotal}}。",
+    "pseudo": "1. 已有 total = 0、dmg = atk\n2. for (let i = 0; i < shots; i++)\n     - total += dmg\n     - dmg = dmg - drop\n     - 如果 dmg < 0，就讓 dmg = 0\n3. 回傳 total",
+    "fillIn": "for (let i = 0; i < ____; i++) {\n  total += ____;\n  dmg = dmg - ____;\n  if (dmg < 0) {\n    dmg = 0;\n  }\n}"
+  },
+  "skeleton": {
+    "code": "function volleyDamage(atk, shots, drop) {\n  let total = 0;\n  let dmg = atk;\n  for (let i = 0; i < shots; i++) {\n    total += /*__*/;\n    dmg = dmg - drop;\n  }\n  return total;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估連射 3 箭傷害\", volleyDamage(me.atk, 3, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "blankLine": 5,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function volleyDamage(atk, shots, drop) {\n  let total = 0;\n  let dmg = atk;\n  for (let i = 0; i <= shots; i++) {\n    total += dmg;\n    dmg = dmg - drop;\n    if (dmg < 0) {\n      dmg = 0;\n    }\n  }\n  return total;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估連射 3 箭傷害\", volleyDamage(me.atk, 3, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "seed": 601,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 4,
+    "expectedReason": "loop-range"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "archer-01",
+          "name": "弓兵",
+          "team": "player",
+          "hp": 14,
+          "atk": 4,
+          "range": 3,
+          "move": 1,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 12,
+          "atk": 5,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 12,
+          "atk": 5,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15
+    },
+    "hard": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "archer-01",
+          "name": "弓兵",
+          "team": "player",
+          "hp": 14,
+          "atk": 4,
+          "range": 3,
+          "move": 1,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 16,
+          "atk": 5,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 16,
+          "atk": 5,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15
+    }
+  },
+  "solution": "function volleyDamage(atk, shots, drop) {\n  let total = 0;\n  let dmg = atk;\n  for (let i = 0; i < shots; i++) {\n    total += dmg;\n    dmg = dmg - drop;\n    if (dmg < 0) {\n      dmg = 0;\n    }\n  }\n  return total;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估連射 3 箭傷害\", volleyDamage(me.atk, 3, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n"
+}
