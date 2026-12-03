@@ -15,7 +15,7 @@
     "挑戰題兩個陷阱：連射到後面傷害減到負數時要停在 0（不能倒扣總傷害）；shots = 0 時迴圈一次都不會跑，直接回傳 0",
     "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
   ],
-  "starterCode": "// 任務：連環弩一次連射 shots 箭，算出總傷害。\n//   第 1 箭傷害是 atk，之後每箭減少 drop。\n//   傷害最少停在 0，不能變成負數。\n// 範例（atk={{exAtk}}, shots={{exShots}}, drop={{drop}}）：\n//   每箭少 {{drop}} → {{exExpr}} = {{exTotal}}\n// for 迴圈會把大括號裡的動作重複 shots 次：\n//   for (let i = 0; i < shots; i++) { ... }\n//   total += dmg; 是「把 dmg 加進 total 再放回去」\n//   每箭結束後：dmg = dmg - drop;\n//   如果減到小於 0（if (dmg < 0)），要讓 dmg = 0\n// 本關請用 if 處理最小值，不要用 Math.max。\n// 看不懂的字可以查右邊「兵書」分頁。\nfunction volleyDamage(atk, shots, drop) {\n  let total = 0;   // 總傷害盒子（從 0 開始累加）\n  let dmg = atk;   // 下一箭的傷害（第 1 箭是 atk）\n  // 在這裡寫 for 迴圈累加每一箭的傷害\n  return total;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估連射 3 箭傷害\", volleyDamage(me.atk, 3, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "starterCode": "// 任務：連環弩一次連射 shots 箭，算出總傷害。\n// 規則：\n//   第 1 箭傷害是 atk，之後每箭減少 drop。\n//   傷害最少停在 0，不能變成負數。\n//   （如果連射 0 箭，總傷害是 0。）\n// 範例（atk={{exAtk}}, shots={{exShots}}, drop={{drop}}）：\n//   每箭少 {{drop}} → {{exExpr}} = {{exTotal}}\n// 工具指引（可點右邊「兵書」分頁查寫法）：\n//   重複固定次數 shots 次 → 用 for 迴圈\n//   把每箭傷害加進 total → 用 +=\n//   每箭減少 drop、守住最小值 0 → 用 - 與 if\n//   （本關請用 if 處理最小值，不用 Math.max）\nfunction volleyDamage(atk, shots, drop) {\n  let total = 0;   // 總傷害盒子（從 0 開始累加）\n  let dmg = atk;   // 這一箭的傷害（第 1 箭是 atk）\n  // 在這裡寫 for 迴圈累加每一箭的傷害\n  return total;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估連射 3 箭傷害\", volleyDamage(me.atk, 3, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
   "params": {
     "drop": 1,
     "exAtk": 6,
@@ -601,8 +601,8 @@
     ]
   },
   "hints": {
-    "concept": "重複固定次數用 for 迴圈：for (let i = 0; i < shots; i++) 會從 0 數到 shots - 1，剛好執行 shots 次（shots 是 0 時一次都不會跑）。\n每一圈把目前的 dmg 加進 total：total += dmg;，再把下一箭傷害減掉 drop：dmg = dmg - drop;。\n（挑戰題）如果 dmg 減到小於 0，要用 if 把它拉回 0（if (dmg < 0) { dmg = 0; }），才不會倒扣總傷害！\n以範例（atk={{exAtk}}, shots={{exShots}}, drop={{drop}}）來說：{{exExpr}} = {{exTotal}}。",
-    "pseudo": "1. 已有 total = 0、dmg = atk\n2. for (let i = 0; i < shots; i++)\n     - total += dmg\n     - dmg = dmg - drop\n     - 如果 dmg < 0，就讓 dmg = 0\n3. 回傳 total",
+    "concept": "重複做固定次數的事，可以用 for 迴圈，例如兵書裡的寫法：\n  for (let i = 0; i < 5; i++) { ... }（從 0 數到 4，剛好跑 5 次）\n累加的意思是把新數字加上去再放回同一個盒子，就像 gold += 5; 會讓金幣多 5，減法則是 gold = gold - 2;。\n（挑戰題）如果減到變成負數，要用 if 檢查是不是小於 0，把它改回 0，才不會倒扣總和。\n以這版的範例（atk={{exAtk}}, shots={{exShots}}, drop={{drop}}）來說：{{exExpr}} = {{exTotal}}。",
+    "pseudo": "1. 已有 total = 0、dmg = atk\n2. 用 for 迴圈重複 shots 次，每一輪依序做：\n   - 把這一箭的 dmg 累加進 total（用 +=）\n   - 把 dmg 減掉 drop，準備下一箭\n   - 如果 dmg 小於 0，就把 dmg 設回 0\n3. 迴圈結束後回傳 total",
     "fillIn": "for (let i = 0; i < ____; i++) {\n  total += ____;\n  dmg = dmg - ____;\n  if (dmg < 0) {\n    dmg = 0;\n  }\n}"
   },
   "skeleton": {
