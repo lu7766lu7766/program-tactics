@@ -3,7 +3,7 @@
  * 全部在 Web Worker 內執行；主執行緒只拿到可序列化結果。
  */
 
-import type { Difficulty, Level } from './level';
+import type { Difficulty, PublicLevel } from './level';
 import type { TestReport, Trace } from './trace';
 
 export interface SandboxLimits {
@@ -22,14 +22,16 @@ export const DEFAULT_LIMITS: SandboxLimits = {
 };
 
 export interface RunTestsInput {
-  level: Level;
+  /** 引擎不需要標準解；傳完整 Level 也相容 */
+  level: PublicLevel;
   code: string;
   usedSkeleton: boolean;
   limits?: Partial<SandboxLimits>;
 }
 
 export interface RunBattleInput {
-  level: Level;
+  /** 引擎不需要標準解；傳完整 Level 也相容 */
+  level: PublicLevel;
   difficulty: Difficulty;
   code: string;
   actionPointsPerTurn: number;

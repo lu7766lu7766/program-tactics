@@ -128,6 +128,12 @@ export interface Level {
   solution: string;
 }
 
+/**
+ * 送到前端（學生瀏覽器）的關卡：去掉標準解與老師講義。
+ * 打包前端時必須剝除這兩個欄位；標準解只存在 GAS 後端，經 StorageApi.getSolution 取得。
+ */
+export type PublicLevel = Omit<Level, 'solution' | 'teacherNotes'>;
+
 /** content/levels/index.json */
 export interface LevelIndex {
   schemaVersion: typeof LEVEL_SCHEMA_VERSION;

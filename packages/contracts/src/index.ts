@@ -4,3 +4,4 @@ export * from './level';
 export * from './trace';
 export * from './engine';
 export * from './storage';
+export * from './rpc';
