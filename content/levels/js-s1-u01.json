@@ -9,7 +9,7 @@
   "teacherNotes": [
     "目標不是教語法，而是讓每位學生完成一次「改程式 → 按『執行測資』 → 看重播」的循環",
     "每位學生的軍令編號（題組）不一樣：老師示範用的是 v0（老師帳號預設），學生抄示範的數字會被測資擋下；學生舉手時，請他們指給你看測資面板右上角的「題組 vN」",
-    "示範：打開工作台，指出左邊是程式、右邊是戰場；把 return 0 改成 return {{order}}，按「執行測資」",
+    "示範：打開工作台，指出左邊是程式、右邊是戰場；把 return 0 改成 return 7，按「執行測資」",
     "先故意改錯（例如 return 8，不是任何一版的編號）按一次執行測資，讓學生看到「沒通過」長什麼樣子，再改對",
     "return 的白話：「把答案交回去」。函式就像一台機器，return 後面是它吐出來的東西",
     "數字不加引號：寫成 \"編號\"（有引號）就變成文字，電腦會判成錯；起始碼註解與提示都提醒了",
@@ -17,7 +17,7 @@
     "通過後換到 AP，按「對戰」，一起看重播：騎兵走過去、攻擊；打開「紀錄」面板找到「今天的軍令編號是 …」",
     "常見狀況：把數字打成全形、加了引號、或刪掉 return；巡堂時先看這三種。看不懂的字請學生查右邊的「兵書」分頁"
   ],
-  "starterCode": "// 歡迎來到戰棋學院！\n// 任務：傳令兵送來軍令，編號是 {{order}}。\n//   請讓 getOrderNumber 回傳這個編號。\n// 做法：把 return 後面的 0 改成 {{order}}，\n//   再按右邊的「執行測資」。\n// 注意：數字不要加引號。\"{{order}}\" 加了\n//   引號就變成文字，電腦會當成不一樣的東西。\n// 看不懂的字（function、return、log…）\n//   可以點右邊的「兵書」分頁查。\nfunction getOrderNumber() {\n  return 0;\n}\n\n// onTurn 是輪到你的單位時，電腦自動\n//   執行的函式：不要刪掉，也不用自己呼叫。\nfunction onTurn() {\n  log(\"今天的軍令編號是\", getOrderNumber());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "starterCode": "// 歡迎來到戰棋學院！\n// 任務：傳令兵送來軍令，編號是 {{order}}。\n//   請讓 getOrderNumber 回傳這個編號。\n// 做法：把 return 後面的 0 改成 {{order}}，\n//   再按上方的「執行測資」。\n// 注意：數字不要加引號。\"{{order}}\" 加了\n//   引號就變成文字，電腦會當成不一樣的東西。\n// 看不懂的字（function、return、log…）\n//   可以點右邊的「兵書」分頁查。\nfunction getOrderNumber() {\n  return 0;\n}\n\n// onTurn 是輪到你的單位時，電腦自動\n//   執行的函式：不要刪掉，也不用自己呼叫。\nfunction onTurn() {\n  log(\"今天的軍令編號是\", getOrderNumber());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
   "params": {
     "order": 7
   },
@@ -67,7 +67,7 @@
       },
       {
         "id": "h1",
-        "label": "挑戰：答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
+        "label": "答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
         "args": [],
         "expected": 7,
         "tier": "hard"
@@ -103,7 +103,7 @@
           },
           {
             "id": "h1",
-            "label": "挑戰：答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
+            "label": "答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
             "args": [],
             "expected": 3,
             "tier": "hard"
@@ -139,7 +139,7 @@
           },
           {
             "id": "h1",
-            "label": "挑戰：答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
+            "label": "答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
             "args": [],
             "expected": 5,
             "tier": "hard"
@@ -175,7 +175,7 @@
           },
           {
             "id": "h1",
-            "label": "挑戰：答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
+            "label": "答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
             "args": [],
             "expected": 9,
             "tier": "hard"
@@ -211,7 +211,7 @@
           },
           {
             "id": "h1",
-            "label": "挑戰：答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
+            "label": "答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
             "args": [],
             "expected": 12,
             "tier": "hard"
@@ -247,7 +247,7 @@
           },
           {
             "id": "h1",
-            "label": "挑戰：答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
+            "label": "答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
             "args": [],
             "expected": 15,
             "tier": "hard"
@@ -283,7 +283,7 @@
           },
           {
             "id": "h1",
-            "label": "挑戰：答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
+            "label": "答案要是「數字」{{order}}，不是文字 \"{{order}}\"",
             "args": [],
             "expected": 21,
             "tier": "hard"
@@ -294,7 +294,7 @@
   },
   "hints": {
     "concept": "return 的意思是「把答案交回去」。這一關的答案很簡單：軍令編號是 {{order}}，所以要交回數字 {{order}}。\n注意：數字不要加引號——寫成 \"{{order}}\" 就變成文字，電腦會判成錯。（「文字」和「數字」的差別可以查右邊的「兵書」分頁。）",
-    "pseudo": "getOrderNumber 這台機器要做的事：\n交回 {{order}}（數字，不加引號）\n改好後按右邊的「執行測資」；onTurn 是每回合自動執行的，不用動它。",
+    "pseudo": "getOrderNumber 這台機器要做的事：\n交回 {{order}}（數字，不加引號）\n改好後按「執行測資」；onTurn 是每回合自動執行的，不用動它。",
     "fillIn": "function getOrderNumber() {\n  return ____;   // 把 ____ 換成數字 {{order}}，不加引號\n}"
   },
   "skeleton": {

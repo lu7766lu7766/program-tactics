@@ -17,8 +17,8 @@ const KEY_RE = /^(syntax|op|fn|method|prop|value):\S+$/;
 const MAX_EXAMPLE_LENGTH = 80;
 /** example 的行如果和某關標準解的行相同（且不是該關起始碼等公開欄位本來就有的行），就是洩漏解答 */
 const MIN_ANSWER_LINE = 8;
-/** 純結構行（`}`、`{`、`} else {`、`} else if (…) {`…）不含解答資訊，不拿來比對 */
-const STRUCTURE_LINE = /^(?:[{}()[\];,\s]*|\}?\s*else(?:\s+if\s*\(.*\))?\s*\{)$/;
+/** 純結構行（只有括號、標點的行，以及 `} else {`）不含解答資訊，不拿來比對；`} else if (條件) {` 的條件是解答邏輯，仍要比對 */
+const STRUCTURE_LINE = /^(?:[{}()[\];,\s]*|\}?\s*else\s*\{)$/;
 
 const byId = new Map<string, ToolboxEntry>(toolbox.entries.map((e) => [e.id, e]));
 const levels = rawLevelFiles.map((f) => f.level);

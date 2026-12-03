@@ -23,7 +23,8 @@
       "value-boolean",
       "fn-distance",
       "prop-range",
-      "prop-alive"
+      "prop-alive",
+      "syntax-return-early"
     ],
     "review": [
       "syntax-function",

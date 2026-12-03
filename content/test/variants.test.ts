@@ -122,6 +122,10 @@ describe.each(levels.map((l) => [l.id, l] as const))('%s 題目變體', (levelId
       }
     });
 
+    it('teacherNotes 不做佔位符替換，不得含 {{', () => {
+      for (const n of level.teacherNotes) expect(n, n).not.toMatch(/\{\{/);
+    });
+
     it('sampleBug.code 不含佔位符；U2 起 solution 不含佔位符', () => {
       expect(level.sampleBug.code).not.toMatch(/\{\{/);
       if (level.unit >= 2) expect(level.solution).not.toMatch(/\{\{/);
