@@ -108,6 +108,12 @@ describe('正式引擎：程式可正常執行', () => {
     // 引擎回報 error 是預期的（學生還沒動手寫）；其他關卡仍然不可以 error。
     const allowed = STARTER_WITHOUT_TASK_FUNCTION.has(level.id) ? ['win', 'lose', 'draw', 'error'] : ['win', 'lose', 'draw'];
     expect(allowed).toContain(t.result.outcome);
+    // 白名單關卡允許 error，但必須是「任務函式還沒宣告」造成的（raw 訊息含函式名稱），不能是別的錯
+    if (t.result.outcome === 'error') {
+      expect(STARTER_WITHOUT_TASK_FUNCTION.has(level.id)).toBe(true);
+      const err = t.steps.find((s) => s.kind === 'error');
+      expect(err && err.kind === 'error' ? err.raw : '', 'error 的原始訊息要含任務函式名稱').toContain(level.task.functionName);
+    }
   });
 });
 

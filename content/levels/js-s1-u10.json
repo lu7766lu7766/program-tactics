@@ -15,7 +15,7 @@
     "對戰：我方弓兵射程 2、移動力 2，敵人是近戰黃巾兵。\"retreat\" 會往最左邊 moveTo(0, me.y)，讓追上來的敵人先走進射程 2，弓兵就能先打；困難戰場要靠撤退才贏",
     "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
   ],
-  "starterCode": "// 任務：弓兵每回合要決定「做什麼」。\n//   chooseAction 要回傳一個「文字」：\n//   \"attack\"（攻擊）、\"advance\"（前進）、\n//   \"retreat\"（撤退）。文字要加引號。\n// 規則（由上往下檢查，先成立的先做）：\n//   1. 敵人還活著而且打得到 → \"attack\"\n//   2. 否則，我的血量 <= retreatHp → \"retreat\"\n//   3. 否則 → \"advance\"\n// retreatHp（撤退門檻）由測資傳進來，\n//   每個測資的數字不一定一樣。\n//   例如門檻 {{exRetreat}}、血量 {{exHp}}：\n//   {{exHp}} <= {{exRetreat}} 是 {{exAns}}。\n// 這關把工作拆成三個小函式：\n//   inAttackRange：打得到嗎（回傳 true／false）\n//     敵人要活著（foe.alive），而且\n//     距離 <= 射程（用 distance、unit.range）\n//   isLow：血量太低嗎（回傳 true／false）\n//   chooseAction：呼叫上面兩個函式來決定\n// 函式裡可以呼叫別的函式：寫它的名字，\n//   括號裡放要給它的資料，就會拿到\n//   那個函式 return 的答案（true／false）。\n//   例如 twice(5) 會拿到 twice 回傳的 10。\n// 比較兩段文字是不是一樣用 ===\n//   （例如 action === \"attack\"），\n//   onTurn 裡已經幫你寫好了。\n// return 一執行函式就立刻結束，\n//   所以先檢查的規則要寫在前面。\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction inAttackRange(unit, foe) {\n  // 敵人還活著，而且距離 <= 我的射程\n  //   → return true，其他情況 return false\n}\n\nfunction isLow(me, retreatHp) {\n  // 我的血量 <= retreatHp\n  //   → return true，否則 return false\n}\n\nfunction chooseAction(me, enemy, retreatHp) {\n  // 依照規則 1、2、3 回傳文字\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const action = chooseAction(me, enemy, 4);\n  log(\"這回合的策略\", action);\n  if (action === \"attack\") {\n    attack(enemy);\n  }\n  if (action === \"retreat\") {\n    moveTo(0, me.y);\n  }\n  if (action === \"advance\") {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "starterCode": "// 任務：弓兵每回合要決定「做什麼」。\n//   chooseAction 要回傳一個「文字」：\n//   \"attack\"（攻擊）、\"advance\"（前進）、\n//   \"retreat\"（撤退）。文字要加引號。\n// 規則（由上往下檢查，先成立的先做）：\n//   1. 敵人還活著而且打得到 → \"attack\"\n//   2. 否則，我的血量 <= retreatHp → \"retreat\"\n//   3. 否則 → \"advance\"\n// retreatHp（撤退門檻）由測資傳進來，\n//   每個測資的數字不一定一樣。\n//   例如門檻 {{exRetreat}}、血量 {{exHp}}：\n//   {{exHp}} <= {{exRetreat}} 是 {{exAns}}。\n// 這關把工作拆成三個小函式：\n//   inAttackRange：打得到嗎（回傳 true／false）\n//     敵人要活著（foe.alive），而且\n//     距離 <= 射程（用 distance、unit.range）\n//   isLow：血量太低嗎（回傳 true／false）\n//   chooseAction：呼叫上面兩個函式來決定\n// 函式裡可以呼叫別的函式：寫它的名字，\n//   括號裡放要給它的資料，就會拿到\n//   那個函式 return 的答案（true／false）。\n//   例如 twice(5) 會拿到 twice 回傳的 10。\n//   傳進去的資料叫什麼名字不用一樣，位置對就好：\n//   chooseAction 的 me、enemy 傳進\n//   inAttackRange 後，在裡面叫 unit、foe。\n// 比較兩段文字是不是一樣用 ===\n//   （例如 action === \"attack\"），\n//   onTurn 裡已經幫你寫好了。\n// return 一執行函式就立刻結束，\n//   所以先檢查的規則要寫在前面。\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction inAttackRange(unit, foe) {\n  // 敵人還活著，而且距離 <= 我的射程\n  //   → return true，其他情況 return false\n}\n\nfunction isLow(me, retreatHp) {\n  // 我的血量 <= retreatHp\n  //   → return true，否則 return false\n}\n\nfunction chooseAction(me, enemy, retreatHp) {\n  // 依照規則 1、2、3 回傳文字\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const action = chooseAction(me, enemy, 4);\n  log(\"這回合的策略\", action);\n  if (action === \"attack\") {\n    attack(enemy);\n  }\n  if (action === \"retreat\") {\n    moveTo(0, me.y);\n  }\n  if (action === \"advance\") {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
   "params": {
     "exRetreat": 5,
     "exHp": 7,
@@ -1044,31 +1044,31 @@
           "id": "archer-01",
           "name": "弓兵",
           "team": "player",
-          "hp": 8,
-          "atk": 3,
+          "hp": 7,
+          "atk": 2,
           "range": 2,
           "move": 2,
           "x": 1,
-          "y": 1,
+          "y": 2,
           "controlledByStudent": true
         },
         {
           "id": "slime-01",
           "name": "黃巾兵",
           "team": "enemy",
-          "hp": 6,
-          "atk": 4,
+          "hp": 7,
+          "atk": 3,
           "range": 1,
           "move": 1,
           "x": 4,
-          "y": 1
+          "y": 2
         },
         {
           "id": "slime-02",
           "name": "黃巾兵",
           "team": "enemy",
-          "hp": 9,
-          "atk": 3,
+          "hp": 7,
+          "atk": 4,
           "range": 1,
           "move": 1,
           "x": 6,
