@@ -63,6 +63,15 @@
       "title": "點兵",
       "file": "js-s1-u11.json",
       "published": true
+    },
+    {
+      "id": "js-s1-u13",
+      "course": "js",
+      "semester": 1,
+      "unit": 13,
+      "title": "戰報",
+      "file": "js-s1-u13.json",
+      "published": true
     }
   ]
 }

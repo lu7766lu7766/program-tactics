@@ -19,6 +19,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u10': 'retreatHp',
   // ── U11 ──
   'js-s1-u11': 'enemies[i].hp',
+  // ── U13 ──
+  'js-s1-u13': 'hp > 0',
 };
 
 /**
@@ -51,6 +53,11 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s1-u11': {
     replace: ['  for (let i = 0; i < enemies.length; i++) {\n    total += enemies[i].hp;\n  }\n', '  total = enemies[0].hp + enemies[1].hp;\n'],
     failsHard: ['h1', 'h2', 'h3'],
+  },
+  // ── U13：沒用 Math.max（基本題傷害都不會超過血量）──
+  'js-s1-u13': {
+    replace: ['Math.max(0, unit.hp - damage)', 'unit.hp - damage'],
+    failsHard: ['h2'],
   },
 };
 
