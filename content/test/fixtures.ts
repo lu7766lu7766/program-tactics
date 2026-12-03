@@ -13,6 +13,14 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u02': 'unit.medicine',
   'js-s1-u03': 'hp / atk',
   'js-s1-u04': 'me.range',
+  // U5
+  'js-s1-u05': 'atk * rule.critMul',
+  // U6
+  'js-s1-u06': 'dmg',
+  // U7
+  'js-s1-u07': 'hp > 0',
+  // U12
+  'js-s1-u12': 'distance(me, e) < distance(me, best)',
 };
 
 /**
@@ -27,6 +35,32 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s1-u04': {
     replace: ['  if (!enemy.alive) {\n    return false;\n  }\n', ''],
     failsHard: ['h1'],
+  },
+  // U5：寫死本版規則的 critAt／critMul／missAt 可以過全部 basic，但換規則的挑戰題會失敗
+  'js-s1-u05': {
+    replace: [
+      '  if (roll >= rule.critAt) {\n    return atk * rule.critMul;\n  } else if (roll <= rule.missAt) {',
+      '  if (roll >= {{critAt}}) {\n    return atk * {{critMul}};\n  } else if (roll <= {{missAt}}) {',
+    ],
+    failsHard: ['h1', 'h2', 'h3'],
+  },
+  // U6：漏掉 dmg < 0 歸零，basic 保證不減到負，但挑戰題會失敗
+  'js-s1-u06': {
+    replace: ['    if (dmg < 0) {\n      dmg = 0;\n    }\n', ''],
+    failsHard: ['h1', 'h2'],
+  },
+  // U7：漏掉 hp > atk && 的判斷，atk <= regen 但一擊就倒時會誤判為 -1
+  'js-s1-u07': {
+    replace: ['if (hp > atk && atk <= regen)', 'if (atk <= regen)'],
+    failsHard: ['h3'],
+  },
+  // U12：漏掉 e.alive 檢查，全陣亡或首敵陣亡時會誤選已陣亡敵人
+  'js-s1-u12': {
+    replace: [
+      '    if (e.alive) {\n      if (best === null || distance(me, e) < distance(me, best)) {\n        best = e;\n      }\n    }',
+      '    if (best === null || distance(me, e) < distance(me, best)) {\n      best = e;\n    }',
+    ],
+    failsHard: ['h2', 'h3'],
   },
 };
 
