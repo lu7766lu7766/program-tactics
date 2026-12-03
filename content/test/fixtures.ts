@@ -13,6 +13,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u02': 'unit.medicine',
   'js-s1-u03': 'hp / atk',
   'js-s1-u04': 'me.range',
+  // ── U09 ──
+  'js-s1-u09': 'unit.maxHp - unit.hp',
 };
 
 /**
@@ -26,6 +28,11 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s1-u03': { replace: ['Math.ceil(hp / atk)', 'hp / atk'], failsHard: ['h1', 'h2', 'h3'] },
   'js-s1-u04': {
     replace: ['  if (!enemy.alive) {\n    return false;\n  }\n', ''],
+    failsHard: ['h1'],
+  },
+  // ── U09：漏掉「陣亡 → 0」的檢查（基本題的單位都活著）──
+  'js-s1-u09': {
+    replace: ['  if (!unit.alive) {\n    return 0;\n  }\n', ''],
     failsHard: ['h1'],
   },
 };
@@ -46,7 +53,10 @@ export function blankAnswer(levelId: string, params: VariantParams): string {
  * 「宣告型關卡」：起始碼不含任務函式的宣告，學生要自己從空白寫出 function 那一行（例如 U9）。
  * 列在這裡的關卡，structure.test 不檢查「函式名稱出現在起始碼」。
  */
-export const STARTER_WITHOUT_TASK_FUNCTION: ReadonlySet<string> = new Set<string>();
+export const STARTER_WITHOUT_TASK_FUNCTION: ReadonlySet<string> = new Set<string>([
+  // ── U09：從空白自己寫 function 宣告 ──
+  'js-s1-u09',
+]);
 
 /**
  * 兵書覆蓋測試只檢查「UnitState／陣列的通用屬性」（見 docs/levels-u05-u14-spec.md）：

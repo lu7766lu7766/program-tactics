@@ -36,6 +36,15 @@
       "title": "守關的黃巾兵",
       "file": "js-s1-u04.json",
       "published": true
+    },
+    {
+      "id": "js-s1-u09",
+      "course": "js",
+      "semester": 1,
+      "unit": 9,
+      "title": "軍師錦囊",
+      "file": "js-s1-u09.json",
+      "published": true
     }
   ]
 }

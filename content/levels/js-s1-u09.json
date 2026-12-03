@@ -1,0 +1,880 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u09",
+  "course": "js",
+  "semester": 1,
+  "unit": 9,
+  "title": "軍師錦囊",
+  "concept": "從空白自己寫函式：function 宣告、兩個參數、Math.min 取較小的數字",
+  "teacherNotes": [
+    "這關起始碼沒有 function 那一行，第一次要自己從空白寫出函式宣告：function 名字(參數一, 參數二) { … return 答案; }。名字要和題目指定的一模一樣（大小寫也要），參數用逗號隔開",
+    "參數是測資傳進來的：unit 是單位資料（unit.hp、unit.maxHp、unit.alive），potion 是藥效；學生不用宣告，只要把名字寫在括號裡",
+    "Math.min(甲, 乙) 回傳比較小的那個：實際補血量＝藥效和「缺的血（unit.maxHp - unit.hp）」兩者中較小的。畫血條示範：血量 8/20、藥效 5，缺 12，補 5；血量 17/20、藥效 8，缺 3，只補 3（示範用 v0 的數字；學生題組的數字不同）",
+    "基本題每題都有不同情況（補得下、會超過上限被截斷、剛好補滿），所以光 return potion 過不了；挑戰題是陣亡（回傳 0）、血量已滿（Math.min 自然得到 0）、差 1 點就滿",
+    "挑戰題：已陣亡的單位不能補血。return 一執行函式就立刻結束，所以陣亡的檢查要寫在最前面；!unit.alive 讀作「單位不是活的」",
+    "常見狀況：函式名字拼錯或大小寫不同（會出現找不到名稱的錯誤）、忘了 return、把兩個參數寫成一個、Math.min 括號裡只放了一個數字",
+    "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：軍師送來「錦囊」（補血藥），\n//   請算出這次實際能補多少血。\n//   補血不能讓血量超過上限（maxHp）。\n// 這關沒有幫你寫 function 那一行，\n//   要自己從空白寫起，格式是：\n//     function 名字(參數一, 參數二) {\n//       這裡寫程式\n//       return 答案;\n//     }\n//   函式名字要和題目一模一樣：healAmount\n//   （大小寫也要一樣），參數用逗號隔開。\n// 兩個參數由測資傳進來，不用自己宣告：\n//   unit：單位資料。unit.hp 是血量，\n//     unit.maxHp 是血量上限，\n//     unit.alive 是還活著嗎。\n//   potion：藥效，這顆藥最多補幾點血。\n// 「缺的血」＝血量上限減掉血量。\n//   例如血量 {{exHp}}、上限 {{exMax}}、藥效 {{exPotion}}：\n//   缺 {{exLack}} 點，實際補 {{exHeal}} 點。\n//   實際補血量是「藥效」和「缺的血」\n//   兩個數字中比較小的那個。\n//   取較小的數字，用右邊「兵書」的 Math.min。\n// 已陣亡（unit.alive 是 false）的單位\n//   不能補血，要回傳 0。return 一執行\n//   函式就立刻結束，所以這種特殊情況\n//   要寫在前面先檢查。\n// 看不懂的字可以查右邊的「兵書」分頁。\n\n// 請在這裡寫出 healAmount 函式：\n\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"藥效 3 能補\", healAmount(me, 3), \"點血\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "params": {
+    "exHp": 12,
+    "exMax": 18,
+    "exPotion": 10,
+    "exLack": 6,
+    "exHeal": 6
+  },
+  "toolbox": {
+    "new": [
+      "fn-math-min",
+      "prop-maxHp",
+      "syntax-write-function"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "op-assign",
+      "syntax-comment",
+      "fn-log",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "syntax-dot",
+      "syntax-parameter",
+      "syntax-if",
+      "syntax-return-early",
+      "op-not",
+      "op-sub",
+      "prop-hp",
+      "prop-alive",
+      "prop-x",
+      "prop-y",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "healAmount",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "騎兵血量 8/20、藥效 5 → 補 5 點（補得下）",
+        "args": [
+          {
+            "name": "騎兵",
+            "hp": 8,
+            "maxHp": 20,
+            "alive": true
+          },
+          5
+        ],
+        "expected": 5,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "騎兵血量 17/20、藥效 8 → 只補 3 點（補到上限 20 就停）",
+        "args": [
+          {
+            "name": "騎兵",
+            "hp": 17,
+            "maxHp": 20,
+            "alive": true
+          },
+          8
+        ],
+        "expected": 3,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "騎兵血量 9/15、藥效 6 → 補 6 點（剛好補滿）",
+        "args": [
+          {
+            "name": "騎兵",
+            "hp": 9,
+            "maxHp": 15,
+            "alive": true
+          },
+          6
+        ],
+        "expected": 6,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "已陣亡的騎兵（血量 0/20、藥效 5）→ 補 0 點",
+        "args": [
+          {
+            "name": "騎兵",
+            "hp": 0,
+            "maxHp": 20,
+            "alive": false
+          },
+          5
+        ],
+        "expected": 0,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "血量已滿 20/20、藥效 7 → 補 0 點",
+        "args": [
+          {
+            "name": "騎兵",
+            "hp": 20,
+            "maxHp": 20,
+            "alive": true
+          },
+          7
+        ],
+        "expected": 0,
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "差 1 點就滿（血量 14/15、藥效 4）→ 只補 1 點",
+        "args": [
+          {
+            "name": "騎兵",
+            "hp": 14,
+            "maxHp": 15,
+            "alive": true
+          },
+          4
+        ],
+        "expected": 1,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "exHp": 4,
+          "exMax": 12,
+          "exPotion": 6,
+          "exLack": 8,
+          "exHeal": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "弓兵血量 6/18、藥效 4 → 補 4 點（補得下）",
+            "args": [
+              {
+                "name": "弓兵",
+                "hp": 6,
+                "maxHp": 18,
+                "alive": true
+              },
+              4
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "弓兵血量 15/18、藥效 7 → 只補 3 點（補到上限 18 就停）",
+            "args": [
+              {
+                "name": "弓兵",
+                "hp": 15,
+                "maxHp": 18,
+                "alive": true
+              },
+              7
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "弓兵血量 10/14、藥效 4 → 補 4 點（剛好補滿）",
+            "args": [
+              {
+                "name": "弓兵",
+                "hp": 10,
+                "maxHp": 14,
+                "alive": true
+              },
+              4
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "已陣亡的弓兵（血量 0/18、藥效 6）→ 補 0 點",
+            "args": [
+              {
+                "name": "弓兵",
+                "hp": 0,
+                "maxHp": 18,
+                "alive": false
+              },
+              6
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量已滿 18/18、藥效 5 → 補 0 點",
+            "args": [
+              {
+                "name": "弓兵",
+                "hp": 18,
+                "maxHp": 18,
+                "alive": true
+              },
+              5
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "差 1 點就滿（血量 17/18、藥效 9）→ 只補 1 點",
+            "args": [
+              {
+                "name": "弓兵",
+                "hp": 17,
+                "maxHp": 18,
+                "alive": true
+              },
+              9
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exHp": 14,
+          "exMax": 16,
+          "exPotion": 5,
+          "exLack": 2,
+          "exHeal": 2
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "步兵血量 10/25、藥效 6 → 補 6 點（補得下）",
+            "args": [
+              {
+                "name": "步兵",
+                "hp": 10,
+                "maxHp": 25,
+                "alive": true
+              },
+              6
+            ],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "步兵血量 22/25、藥效 9 → 只補 3 點（補到上限 25 就停）",
+            "args": [
+              {
+                "name": "步兵",
+                "hp": 22,
+                "maxHp": 25,
+                "alive": true
+              },
+              9
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "步兵血量 13/19、藥效 6 → 補 6 點（剛好補滿）",
+            "args": [
+              {
+                "name": "步兵",
+                "hp": 13,
+                "maxHp": 19,
+                "alive": true
+              },
+              6
+            ],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "已陣亡的步兵（血量 0/25、藥效 8）→ 補 0 點",
+            "args": [
+              {
+                "name": "步兵",
+                "hp": 0,
+                "maxHp": 25,
+                "alive": false
+              },
+              8
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量已滿 25/25、藥效 4 → 補 0 點",
+            "args": [
+              {
+                "name": "步兵",
+                "hp": 25,
+                "maxHp": 25,
+                "alive": true
+              },
+              4
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "差 1 點就滿（血量 24/25、藥效 6）→ 只補 1 點",
+            "args": [
+              {
+                "name": "步兵",
+                "hp": 24,
+                "maxHp": 25,
+                "alive": true
+              },
+              6
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exHp": 7,
+          "exMax": 10,
+          "exPotion": 8,
+          "exLack": 3,
+          "exHeal": 3
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "衛兵血量 5/16、藥效 3 → 補 3 點（補得下）",
+            "args": [
+              {
+                "name": "衛兵",
+                "hp": 5,
+                "maxHp": 16,
+                "alive": true
+              },
+              3
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "衛兵血量 13/16、藥效 6 → 只補 3 點（補到上限 16 就停）",
+            "args": [
+              {
+                "name": "衛兵",
+                "hp": 13,
+                "maxHp": 16,
+                "alive": true
+              },
+              6
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "衛兵血量 8/12、藥效 4 → 補 4 點（剛好補滿）",
+            "args": [
+              {
+                "name": "衛兵",
+                "hp": 8,
+                "maxHp": 12,
+                "alive": true
+              },
+              4
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "已陣亡的衛兵（血量 0/16、藥效 5）→ 補 0 點",
+            "args": [
+              {
+                "name": "衛兵",
+                "hp": 0,
+                "maxHp": 16,
+                "alive": false
+              },
+              5
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量已滿 16/16、藥效 9 → 補 0 點",
+            "args": [
+              {
+                "name": "衛兵",
+                "hp": 16,
+                "maxHp": 16,
+                "alive": true
+              },
+              9
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "差 1 點就滿（血量 15/16、藥效 7）→ 只補 1 點",
+            "args": [
+              {
+                "name": "衛兵",
+                "hp": 15,
+                "maxHp": 16,
+                "alive": true
+              },
+              7
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exHp": 9,
+          "exMax": 21,
+          "exPotion": 7,
+          "exLack": 12,
+          "exHeal": 7
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "謀士血量 11/22、藥效 8 → 補 8 點（補得下）",
+            "args": [
+              {
+                "name": "謀士",
+                "hp": 11,
+                "maxHp": 22,
+                "alive": true
+              },
+              8
+            ],
+            "expected": 8,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "謀士血量 19/22、藥效 6 → 只補 3 點（補到上限 22 就停）",
+            "args": [
+              {
+                "name": "謀士",
+                "hp": 19,
+                "maxHp": 22,
+                "alive": true
+              },
+              6
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "謀士血量 14/23、藥效 9 → 補 9 點（剛好補滿）",
+            "args": [
+              {
+                "name": "謀士",
+                "hp": 14,
+                "maxHp": 23,
+                "alive": true
+              },
+              9
+            ],
+            "expected": 9,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "已陣亡的謀士（血量 0/22、藥效 3）→ 補 0 點",
+            "args": [
+              {
+                "name": "謀士",
+                "hp": 0,
+                "maxHp": 22,
+                "alive": false
+              },
+              3
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量已滿 22/22、藥效 6 → 補 0 點",
+            "args": [
+              {
+                "name": "謀士",
+                "hp": 22,
+                "maxHp": 22,
+                "alive": true
+              },
+              6
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "差 1 點就滿（血量 21/22、藥效 5）→ 只補 1 點",
+            "args": [
+              {
+                "name": "謀士",
+                "hp": 21,
+                "maxHp": 22,
+                "alive": true
+              },
+              5
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exHp": 3,
+          "exMax": 9,
+          "exPotion": 4,
+          "exLack": 6,
+          "exHeal": 4
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "長槍兵血量 4/12、藥效 7 → 補 7 點（補得下）",
+            "args": [
+              {
+                "name": "長槍兵",
+                "hp": 4,
+                "maxHp": 12,
+                "alive": true
+              },
+              7
+            ],
+            "expected": 7,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "長槍兵血量 10/12、藥效 5 → 只補 2 點（補到上限 12 就停）",
+            "args": [
+              {
+                "name": "長槍兵",
+                "hp": 10,
+                "maxHp": 12,
+                "alive": true
+              },
+              5
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "長槍兵血量 6/11、藥效 5 → 補 5 點（剛好補滿）",
+            "args": [
+              {
+                "name": "長槍兵",
+                "hp": 6,
+                "maxHp": 11,
+                "alive": true
+              },
+              5
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "已陣亡的長槍兵（血量 0/12、藥效 9）→ 補 0 點",
+            "args": [
+              {
+                "name": "長槍兵",
+                "hp": 0,
+                "maxHp": 12,
+                "alive": false
+              },
+              9
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量已滿 12/12、藥效 3 → 補 0 點",
+            "args": [
+              {
+                "name": "長槍兵",
+                "hp": 12,
+                "maxHp": 12,
+                "alive": true
+              },
+              3
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "差 1 點就滿（血量 11/12、藥效 8）→ 只補 1 點",
+            "args": [
+              {
+                "name": "長槍兵",
+                "hp": 11,
+                "maxHp": 12,
+                "alive": true
+              },
+              8
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exHp": 10,
+          "exMax": 15,
+          "exPotion": 2,
+          "exLack": 5,
+          "exHeal": 2
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "刀盾兵血量 9/24、藥效 10 → 補 10 點（補得下）",
+            "args": [
+              {
+                "name": "刀盾兵",
+                "hp": 9,
+                "maxHp": 24,
+                "alive": true
+              },
+              10
+            ],
+            "expected": 10,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "刀盾兵血量 21/24、藥效 7 → 只補 3 點（補到上限 24 就停）",
+            "args": [
+              {
+                "name": "刀盾兵",
+                "hp": 21,
+                "maxHp": 24,
+                "alive": true
+              },
+              7
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "刀盾兵血量 12/17、藥效 5 → 補 5 點（剛好補滿）",
+            "args": [
+              {
+                "name": "刀盾兵",
+                "hp": 12,
+                "maxHp": 17,
+                "alive": true
+              },
+              5
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "已陣亡的刀盾兵（血量 0/24、藥效 4）→ 補 0 點",
+            "args": [
+              {
+                "name": "刀盾兵",
+                "hp": 0,
+                "maxHp": 24,
+                "alive": false
+              },
+              4
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "血量已滿 24/24、藥效 8 → 補 0 點",
+            "args": [
+              {
+                "name": "刀盾兵",
+                "hp": 24,
+                "maxHp": 24,
+                "alive": true
+              },
+              8
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "差 1 點就滿（血量 23/24、藥效 6）→ 只補 1 點",
+            "args": [
+              {
+                "name": "刀盾兵",
+                "hp": 23,
+                "maxHp": 24,
+                "alive": true
+              },
+              6
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "這關要自己從空白寫出整個函式：function healAmount(unit, potion) { … }。名字要和題目一模一樣，兩個參數用逗號隔開；unit、potion 是測資傳進來的，不用自己宣告。\n實際補血量不會讓血量超過上限：血量 {{exHp}}／上限 {{exMax}}，缺 {{exLack}} 點，藥效 {{exPotion}}，實際補 {{exHeal}} 點。它是「藥效」和「缺的血」中比較小的那個，比較小的用 Math.min（兵書有寫，括號裡放兩個數字，例如 Math.min(3, 8) 得到 3）。\n「缺的血」是血量上限（unit.maxHp）減掉目前血量（unit.hp）。",
+    "pseudo": "1. 寫出函式的第一行：function 名字(參數一, 參數二) {，名字是 healAmount，兩個參數依序是單位 unit 和藥效 potion\n2. 算出「缺的血」：血量上限 maxHp 減掉目前血量 hp\n3. 在「藥效」和「缺的血」之中取較小的（Math.min），那就是實際補血量\n4. 用 return 把實際補血量交回去，最後補上結尾的 }\n（挑戰題）已陣亡的單位（!unit.alive）不能補血，要 return 0。return 一執行函式就立刻結束，所以陣亡的檢查要寫在最前面。",
+    "fillIn": "function healAmount(unit, potion) {\n  // 挑戰題：陣亡要先 return 0，寫在這一行的前面\n  return Math.min(potion, ____);   // ____ 放「缺的血」\n}"
+  },
+  "skeleton": {
+    "code": "function healAmount(unit, potion) {\n  return Math.min(potion, /*__*/);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"藥效 3 能補\", healAmount(me, 3), \"點血\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "blankLine": 2,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function healAmount(unit, potion) {\n  return potion;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"藥效 3 能補\", healAmount(me, 3), \"點血\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "seed": 109,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 2,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 12,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 10
+    },
+    "hard": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 14
+    }
+  },
+  "solution": "function healAmount(unit, potion) {\n  if (!unit.alive) {\n    return 0;\n  }\n  return Math.min(potion, unit.maxHp - unit.hp);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"藥效 3 能補\", healAmount(me, 3), \"點血\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
+}

@@ -20,6 +20,18 @@ const MIN_ANSWER_LINE = 8;
 /** 純結構行（只有括號、標點的行，以及 `} else {`）不含解答資訊，不拿來比對；`} else if (條件) {` 的條件是解答邏輯，仍要比對 */
 const STRUCTURE_LINE = /^(?:[{}()[\];,\s]*|\}?\s*else\s*\{)$/;
 
+/**
+ * 階段二暫時：U5–U7、U12 由另一分支（Hydrogen）提供，本分支沒有這幾關。
+ * 為了讓本分支的跨關檢查（review 必須在更早單元 new 教過）能過，先把那幾關依「new 歸屬表」
+ * （docs/levels-u05-u14-spec.md）會教的兵書條目當作已教過。合併時由 Opus 移除這個常數與下方的使用處。
+ */
+const PHASE2_TEMP_TAUGHT_BY_OTHER_BRANCH: Record<number, string[]> = {
+  5: ['syntax-else-if', 'op-mul', 'op-gte'],
+  6: ['syntax-for', 'op-add-assign', 'op-increment', 'op-lt', 'op-sub'],
+  7: ['syntax-while', 'op-gt', 'op-sub-assign', 'op-and'],
+  12: ['value-null', 'op-or'],
+};
+
 const byId = new Map<string, ToolboxEntry>(toolbox.entries.map((e) => [e.id, e]));
 const levels = rawLevelFiles.map((f) => f.level);
 
@@ -134,6 +146,10 @@ describe('各關的兵書引用', () => {
     for (const level of levels) {
       const earlier = levels.filter((o) => sameTerm(o, level) && o.unit < level.unit);
       const taught = new Set(earlier.flatMap((o) => o.toolbox.new));
+      // 階段二暫時：U5–U7、U12 由另一分支提供（見檔案開頭的 PHASE2_TEMP_TAUGHT_BY_OTHER_BRANCH）
+      for (const [unit, ids] of Object.entries(PHASE2_TEMP_TAUGHT_BY_OTHER_BRANCH)) {
+        if (Number(unit) < level.unit) for (const id of ids) taught.add(id);
+      }
       for (const id of level.toolbox.review) expect(taught.has(id), `${level.id} 複習 ${id}，但更早的單元沒有教過`).toBe(true);
     }
     for (const level of levels) {
