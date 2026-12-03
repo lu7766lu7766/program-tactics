@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Difficulty, Level, Trace } from '@pt/contracts';
 import { runBattleSync, runTestsSync } from '@pt/engine';
-import { BLANK_ANSWERS, NAIVE_ANSWERS, applyNaive, blankAnswer } from './fixtures';
+import { BLANK_ANSWERS, NAIVE_ANSWERS, STARTER_WITHOUT_TASK_FUNCTION, applyNaive, blankAnswer } from './fixtures';
 import { BLANK, levelFiles } from './load';
 
 /**
@@ -104,7 +104,16 @@ describe('正式引擎：程式可正常執行', () => {
 
   it.each(levels)('%s：起始碼（什麼都沒改）在戰場上也不會當機', (_id, level) => {
     const t = runBattleSync({ level, difficulty: 'normal', code: level.starterCode, actionPointsPerTurn: 1, seed: 1 });
-    expect(['win', 'lose', 'draw']).toContain(t.result.outcome);
+    // 宣告型關卡（STARTER_WITHOUT_TASK_FUNCTION，例如 U9）的起始碼 onTurn 呼叫了還沒宣告的函式，
+    // 引擎回報 error 是預期的（學生還沒動手寫）；其他關卡仍然不可以 error。
+    const allowed = STARTER_WITHOUT_TASK_FUNCTION.has(level.id) ? ['win', 'lose', 'draw', 'error'] : ['win', 'lose', 'draw'];
+    expect(allowed).toContain(t.result.outcome);
+    // 白名單關卡允許 error，但必須是「任務函式還沒宣告」造成的（raw 訊息含函式名稱），不能是別的錯
+    if (t.result.outcome === 'error') {
+      expect(STARTER_WITHOUT_TASK_FUNCTION.has(level.id)).toBe(true);
+      const err = t.steps.find((s) => s.kind === 'error');
+      expect(err && err.kind === 'error' ? err.raw : '', 'error 的原始訊息要含任務函式名稱').toContain(level.task.functionName);
+    }
   });
 });
 

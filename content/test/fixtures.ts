@@ -21,6 +21,16 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u07': 'hp > 0',
   // U12
   'js-s1-u12': 'distance(me, e) < distance(me, best)',
+  // ── U09 ──
+  'js-s1-u09': 'unit.maxHp - unit.hp',
+  // ── U10 ──
+  'js-s1-u10': 'retreatHp',
+  // ── U11 ──
+  'js-s1-u11': 'enemies[i].hp',
+  // ── U13 ──
+  'js-s1-u13': 'hp > 0',
+  // ── U14 ──
+  'js-s1-u14': 'best.hp',
 };
 
 /**
@@ -62,6 +72,34 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
     ],
     failsHard: ['h2', 'h3'],
   },
+  // ── U09：漏掉「陣亡 → 0」的檢查（基本題的單位都活著）──
+  'js-s1-u09': {
+    replace: ['  if (!unit.alive) {\n    return 0;\n  }\n', ''],
+    failsHard: ['h1'],
+  },
+  // ── U10：把「撤退」檢查放到「攻擊」前面（基本題沒有「血低但打得到」的情況）──
+  'js-s1-u10': {
+    replace: [
+      '  if (inAttackRange(me, enemy)) {\n    return "attack";\n  }\n  if (isLow(me, retreatHp)) {\n    return "retreat";\n  }\n',
+      '  if (isLow(me, retreatHp)) {\n    return "retreat";\n  }\n  if (inAttackRange(me, enemy)) {\n    return "attack";\n  }\n',
+    ],
+    failsHard: ['h2'],
+  },
+  // ── U11：把「兩個敵人」寫死（基本題固定 2 個敵人）──
+  'js-s1-u11': {
+    replace: ['  for (let i = 0; i < enemies.length; i++) {\n    total += enemies[i].hp;\n  }\n', '  total = enemies[0].hp + enemies[1].hp;\n'],
+    failsHard: ['h1', 'h2', 'h3'],
+  },
+  // ── U13：沒用 Math.max（基本題傷害都不會超過血量）──
+  'js-s1-u13': {
+    replace: ['Math.max(0, unit.hp - damage)', 'unit.hp - damage'],
+    failsHard: ['h2'],
+  },
+  // ── U14：漏掉「射程內都沒有 → 選最近的活敵人」那一輪（基本題的射程內都有敵人）──
+  'js-s1-u14': {
+    replace: ['  if (best === null) {\n    for (let i = 0; i < enemies.length; i++) {\n      const foe = enemies[i];\n      if (foe.alive) {\n        if (best === null || distance(me, foe) < distance(me, best)) {\n          best = foe;\n        }\n      }\n    }\n  }\n', ''],
+    failsHard: ['h1'],
+  },
 };
 
 /** 天真解：把標準解依該版本的 params 展開後，套用 NAIVE_ANSWERS 的替換（behavior／engine／variants 三支測試共用） */
@@ -80,7 +118,10 @@ export function blankAnswer(levelId: string, params: VariantParams): string {
  * 「宣告型關卡」：起始碼不含任務函式的宣告，學生要自己從空白寫出 function 那一行（例如 U9）。
  * 列在這裡的關卡，structure.test 不檢查「函式名稱出現在起始碼」。
  */
-export const STARTER_WITHOUT_TASK_FUNCTION: ReadonlySet<string> = new Set<string>();
+export const STARTER_WITHOUT_TASK_FUNCTION: ReadonlySet<string> = new Set<string>([
+  // ── U09：從空白自己寫 function 宣告 ──
+  'js-s1-u09',
+]);
 
 /**
  * 兵書覆蓋測試只檢查「UnitState／陣列的通用屬性」（見 docs/levels-u05-u14-spec.md）：

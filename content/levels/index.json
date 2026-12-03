@@ -65,12 +65,57 @@
       "published": true
     },
     {
+      "id": "js-s1-u09",
+      "course": "js",
+      "semester": 1,
+      "unit": 9,
+      "title": "軍師錦囊",
+      "file": "js-s1-u09.json",
+      "published": true
+    },
+    {
+      "id": "js-s1-u10",
+      "course": "js",
+      "semester": 1,
+      "unit": 10,
+      "title": "三策",
+      "file": "js-s1-u10.json",
+      "published": true
+    },
+    {
+      "id": "js-s1-u11",
+      "course": "js",
+      "semester": 1,
+      "unit": 11,
+      "title": "點兵",
+      "file": "js-s1-u11.json",
+      "published": true
+    },
+    {
       "id": "js-s1-u12",
       "course": "js",
       "semester": 1,
       "unit": 12,
       "title": "擒賊先擒王",
       "file": "js-s1-u12.json",
+      "published": true
+    },
+    {
+      "id": "js-s1-u13",
+      "course": "js",
+      "semester": 1,
+      "unit": 13,
+      "title": "戰報",
+      "file": "js-s1-u13.json",
+      "published": true
+    },
+    {
+      "id": "js-s1-u14",
+      "course": "js",
+      "semester": 1,
+      "unit": 14,
+      "title": "運籌帷幄",
+      "file": "js-s1-u14.json",
       "published": true
     }
   ]

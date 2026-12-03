@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Level, Point, TestCase } from '@pt/contracts';
-import { BLANK_ANSWERS, NAIVE_ANSWERS, applyNaive, blankAnswer } from './fixtures';
+import { BLANK_ANSWERS, NAIVE_ANSWERS, STARTER_WITHOUT_TASK_FUNCTION, applyNaive, blankAnswer } from './fixtures';
 import { BLANK, levelFiles } from './load';
 
 /**
@@ -46,6 +46,18 @@ function runTests(code: string, level: Level): Outcome[] {
     }
     return { id: t.id, passed: deepEqual(actual, t.expected), actual };
   });
+}
+
+/**
+ * 起始碼專用：宣告型關卡（STARTER_WITHOUT_TASK_FUNCTION，例如 U9）的起始碼沒有任務函式，
+ * 找不到函式視為「每題都答錯」，不丟錯。其他關卡、其他程式（標準解、骨架…）仍照原本規則，找不到函式就丟錯。
+ */
+function runStarterTests(code: string, level: Level): Outcome[] {
+  const declares = new RegExp(`function\\s+${level.task.functionName}\\s*\\(`).test(code);
+  if (STARTER_WITHOUT_TASK_FUNCTION.has(level.id) && !declares) {
+    return level.task.tests.map((t: TestCase) => ({ id: t.id, passed: false, actual: `找不到函式 ${level.task.functionName}` }));
+  }
+  return runTests(code, level);
 }
 
 const tierOf = (level: Level, id: string) => level.task.tests.find((t) => t.id === id)?.tier;
@@ -95,7 +107,7 @@ describe('行為驗證：直接執行各關程式', () => {
     });
 
     it('起始碼（學生還沒動手）一題 basic 都不會通過（契約 v1.3 內容規則）', () => {
-      const rs = runTests(level.starterCode, level);
+      const rs = runStarterTests(level.starterCode, level);
       const basicTotal = level.task.tests.filter((t) => t.tier === 'basic').length;
       expect(failedOf(level, rs, 'basic').length, JSON.stringify(rs)).toBe(basicTotal);
     });

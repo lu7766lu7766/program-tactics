@@ -1,0 +1,1291 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u13",
+  "course": "js",
+  "semester": 1,
+  "unit": 13,
+  "title": "戰報",
+  "concept": "物件字面值：回傳一個新的物件（name、hp、alive），用 Math.max 讓血量不會變成負數",
+  "teacherNotes": [
+    "物件＝把一組資料綁在一起：{ name: \"騎兵\", hp: 5, alive: true }。單位 2 讀過物件（unit.hp），這關第一次「自己做出一個新的物件」並回傳；每一項寫成「名字: 值」，項目之間用逗號",
+    "重點是「回傳新物件」：測資傳進來的是完整單位（有 id、maxHp、atk…），期望只有 name、hp、alive 三項。把 unit 改一改再整個回傳會失敗（多了好幾項），所以要自己組一個新的",
+    "Math.max(0, 數字)：在 0 和算出來的數字之間取大的，血量就不會變成負的。示範用 v0：血量 10 被打 3 → 7；血量 4 被打 9 → 算出來是 -5，取大的是 0（示範用 v0 的數字；學生題組的數字不同）",
+    "alive 就是「剩下的血量大於 0」這個比較的結果（true 或 false），可以直接寫在物件裡：alive: hp > 0",
+    "基本題都是「打完還活著」，所以 alive: true 寫死、也不用 Math.max 就過得了基本題；挑戰題考剛好歸零（alive 要是 false）、傷害超過血量（hp 不為負）、傷害 0",
+    "先把算好的血量放進盒子 hp，再用 hp 組物件，比在物件裡重複算兩次清楚",
+    "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：算出單位被打了一下之後的「戰報」。\n//   unit 是被打的單位（完整的單位資料），\n//   damage 是這一下的傷害，都由測資傳進來。\n//   請回傳一個「新的物件」，只有三項：\n//     name：單位的名字（和原來一樣）\n//     hp：被打之後剩下的血量\n//     alive：還活著嗎（剩下的血量大於 0 就是 true）\n// 規則：血量最低是 0，不會變成負數。\n//   例如血量 {{exHp}} 被打 {{exDmg}}，剩 {{exLeft}}；\n//   被打 {{exBig}}（比血量還多），剩的是 0，不是負的。\n//   算出來的數字和 0 之間取比較大的，\n//   用兵書的 Math.max。\n// 要回傳「新的」物件：不要把 unit 整個\n//   回傳，只能有 name、hp、alive 三項。\n//   物件怎麼寫，查兵書的「物件」。\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction afterHit(unit, damage) {\n  // 在這裡算出被打之後的血量，\n  //   再用 return 回傳新的物件\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估戰報\", afterHit(me, 3));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "params": {
+    "exHp": 9,
+    "exDmg": 4,
+    "exLeft": 5,
+    "exBig": 12
+  },
+  "toolbox": {
+    "new": [
+      "fn-math-max"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "op-assign",
+      "syntax-comment",
+      "fn-log",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "syntax-dot",
+      "syntax-parameter",
+      "syntax-object-literal",
+      "op-sub",
+      "op-gt",
+      "prop-hp",
+      "prop-name",
+      "prop-alive",
+      "prop-x",
+      "prop-y",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "afterHit",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "騎兵血量 10、被打 3 → { name: \"騎兵\", hp: 7, alive: true }",
+        "args": [
+          {
+            "id": "soldier-02",
+            "name": "騎兵",
+            "hp": 10,
+            "maxHp": 14,
+            "atk": 3,
+            "range": 1,
+            "move": 2,
+            "x": 1,
+            "y": 1,
+            "alive": true
+          },
+          3
+        ],
+        "expected": {
+          "name": "騎兵",
+          "hp": 7,
+          "alive": true
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "弓兵血量 8、被打 5 → { name: \"弓兵\", hp: 3, alive: true }",
+        "args": [
+          {
+            "id": "soldier-03",
+            "name": "弓兵",
+            "hp": 8,
+            "maxHp": 12,
+            "atk": 3,
+            "range": 1,
+            "move": 2,
+            "x": 2,
+            "y": 2,
+            "alive": true
+          },
+          5
+        ],
+        "expected": {
+          "name": "弓兵",
+          "hp": 3,
+          "alive": true
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "步兵血量 6、被打 1 → { name: \"步兵\", hp: 5, alive: true }",
+        "args": [
+          {
+            "id": "soldier-04",
+            "name": "步兵",
+            "hp": 6,
+            "maxHp": 10,
+            "atk": 3,
+            "range": 1,
+            "move": 2,
+            "x": 3,
+            "y": 0,
+            "alive": true
+          },
+          1
+        ],
+        "expected": {
+          "name": "步兵",
+          "hp": 5,
+          "alive": true
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "剛好打到 0：衛兵血量 7、被打 7 → hp 0、alive false",
+        "args": [
+          {
+            "id": "soldier-05",
+            "name": "衛兵",
+            "hp": 7,
+            "maxHp": 11,
+            "atk": 3,
+            "range": 1,
+            "move": 2,
+            "x": 4,
+            "y": 1,
+            "alive": true
+          },
+          7
+        ],
+        "expected": {
+          "name": "衛兵",
+          "hp": 0,
+          "alive": false
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "傷害超過血量：謀士血量 4、被打 9 → hp 是 0，不是負的，alive false",
+        "args": [
+          {
+            "id": "soldier-06",
+            "name": "謀士",
+            "hp": 4,
+            "maxHp": 8,
+            "atk": 3,
+            "range": 1,
+            "move": 2,
+            "x": 0,
+            "y": 2,
+            "alive": true
+          },
+          9
+        ],
+        "expected": {
+          "name": "謀士",
+          "hp": 0,
+          "alive": false
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "沒有受傷：騎兵血量 12、被打 0 → hp 還是 12、alive true",
+        "args": [
+          {
+            "id": "soldier-07",
+            "name": "騎兵",
+            "hp": 12,
+            "maxHp": 16,
+            "atk": 3,
+            "range": 1,
+            "move": 2,
+            "x": 1,
+            "y": 0,
+            "alive": true
+          },
+          0
+        ],
+        "expected": {
+          "name": "騎兵",
+          "hp": 12,
+          "alive": true
+        },
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "exHp": 7,
+          "exDmg": 2,
+          "exLeft": 5,
+          "exBig": 10
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "弓兵血量 12、被打 4 → { name: \"弓兵\", hp: 8, alive: true }",
+            "args": [
+              {
+                "id": "soldier-08",
+                "name": "弓兵",
+                "hp": 12,
+                "maxHp": 16,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 2,
+                "y": 1,
+                "alive": true
+              },
+              4
+            ],
+            "expected": {
+              "name": "弓兵",
+              "hp": 8,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "衛兵血量 9、被打 6 → { name: \"衛兵\", hp: 3, alive: true }",
+            "args": [
+              {
+                "id": "soldier-09",
+                "name": "衛兵",
+                "hp": 9,
+                "maxHp": 13,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 3,
+                "y": 2,
+                "alive": true
+              },
+              6
+            ],
+            "expected": {
+              "name": "衛兵",
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "長槍兵血量 5、被打 2 → { name: \"長槍兵\", hp: 3, alive: true }",
+            "args": [
+              {
+                "id": "soldier-01",
+                "name": "長槍兵",
+                "hp": 5,
+                "maxHp": 9,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 4,
+                "y": 0,
+                "alive": true
+              },
+              2
+            ],
+            "expected": {
+              "name": "長槍兵",
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "剛好打到 0：騎兵血量 6、被打 6 → hp 0、alive false",
+            "args": [
+              {
+                "id": "soldier-02",
+                "name": "騎兵",
+                "hp": 6,
+                "maxHp": 10,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 0,
+                "y": 1,
+                "alive": true
+              },
+              6
+            ],
+            "expected": {
+              "name": "騎兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "傷害超過血量：步兵血量 3、被打 8 → hp 是 0，不是負的，alive false",
+            "args": [
+              {
+                "id": "soldier-03",
+                "name": "步兵",
+                "hp": 3,
+                "maxHp": 7,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 1,
+                "y": 2,
+                "alive": true
+              },
+              8
+            ],
+            "expected": {
+              "name": "步兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有受傷：謀士血量 9、被打 0 → hp 還是 9、alive true",
+            "args": [
+              {
+                "id": "soldier-04",
+                "name": "謀士",
+                "hp": 9,
+                "maxHp": 13,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 2,
+                "y": 0,
+                "alive": true
+              },
+              0
+            ],
+            "expected": {
+              "name": "謀士",
+              "hp": 9,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exHp": 11,
+          "exDmg": 5,
+          "exLeft": 6,
+          "exBig": 14
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "步兵血量 14、被打 6 → { name: \"步兵\", hp: 8, alive: true }",
+            "args": [
+              {
+                "id": "soldier-05",
+                "name": "步兵",
+                "hp": 14,
+                "maxHp": 18,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 3,
+                "y": 1,
+                "alive": true
+              },
+              6
+            ],
+            "expected": {
+              "name": "步兵",
+              "hp": 8,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "謀士血量 10、被打 3 → { name: \"謀士\", hp: 7, alive: true }",
+            "args": [
+              {
+                "id": "soldier-06",
+                "name": "謀士",
+                "hp": 10,
+                "maxHp": 14,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 4,
+                "y": 2,
+                "alive": true
+              },
+              3
+            ],
+            "expected": {
+              "name": "謀士",
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "刀盾兵血量 7、被打 4 → { name: \"刀盾兵\", hp: 3, alive: true }",
+            "args": [
+              {
+                "id": "soldier-07",
+                "name": "刀盾兵",
+                "hp": 7,
+                "maxHp": 11,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 0,
+                "y": 0,
+                "alive": true
+              },
+              4
+            ],
+            "expected": {
+              "name": "刀盾兵",
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "剛好打到 0：弓兵血量 9、被打 9 → hp 0、alive false",
+            "args": [
+              {
+                "id": "soldier-08",
+                "name": "弓兵",
+                "hp": 9,
+                "maxHp": 13,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 1,
+                "y": 1,
+                "alive": true
+              },
+              9
+            ],
+            "expected": {
+              "name": "弓兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "傷害超過血量：衛兵血量 5、被打 11 → hp 是 0，不是負的，alive false",
+            "args": [
+              {
+                "id": "soldier-09",
+                "name": "衛兵",
+                "hp": 5,
+                "maxHp": 9,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 2,
+                "y": 2,
+                "alive": true
+              },
+              11
+            ],
+            "expected": {
+              "name": "衛兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有受傷：長槍兵血量 8、被打 0 → hp 還是 8、alive true",
+            "args": [
+              {
+                "id": "soldier-01",
+                "name": "長槍兵",
+                "hp": 8,
+                "maxHp": 12,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 3,
+                "y": 0,
+                "alive": true
+              },
+              0
+            ],
+            "expected": {
+              "name": "長槍兵",
+              "hp": 8,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exHp": 8,
+          "exDmg": 3,
+          "exLeft": 5,
+          "exBig": 11
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "衛兵血量 9、被打 2 → { name: \"衛兵\", hp: 7, alive: true }",
+            "args": [
+              {
+                "id": "soldier-02",
+                "name": "衛兵",
+                "hp": 9,
+                "maxHp": 13,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 4,
+                "y": 1,
+                "alive": true
+              },
+              2
+            ],
+            "expected": {
+              "name": "衛兵",
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "長槍兵血量 13、被打 7 → { name: \"長槍兵\", hp: 6, alive: true }",
+            "args": [
+              {
+                "id": "soldier-03",
+                "name": "長槍兵",
+                "hp": 13,
+                "maxHp": 17,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 0,
+                "y": 2,
+                "alive": true
+              },
+              7
+            ],
+            "expected": {
+              "name": "長槍兵",
+              "hp": 6,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "騎兵血量 6、被打 5 → { name: \"騎兵\", hp: 1, alive: true }",
+            "args": [
+              {
+                "id": "soldier-04",
+                "name": "騎兵",
+                "hp": 6,
+                "maxHp": 10,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 1,
+                "y": 0,
+                "alive": true
+              },
+              5
+            ],
+            "expected": {
+              "name": "騎兵",
+              "hp": 1,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "剛好打到 0：謀士血量 5、被打 5 → hp 0、alive false",
+            "args": [
+              {
+                "id": "soldier-05",
+                "name": "謀士",
+                "hp": 5,
+                "maxHp": 9,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 2,
+                "y": 1,
+                "alive": true
+              },
+              5
+            ],
+            "expected": {
+              "name": "謀士",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "傷害超過血量：刀盾兵血量 2、被打 6 → hp 是 0，不是負的，alive false",
+            "args": [
+              {
+                "id": "soldier-06",
+                "name": "刀盾兵",
+                "hp": 2,
+                "maxHp": 6,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 3,
+                "y": 2,
+                "alive": true
+              },
+              6
+            ],
+            "expected": {
+              "name": "刀盾兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有受傷：弓兵血量 11、被打 0 → hp 還是 11、alive true",
+            "args": [
+              {
+                "id": "soldier-07",
+                "name": "弓兵",
+                "hp": 11,
+                "maxHp": 15,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 4,
+                "y": 0,
+                "alive": true
+              },
+              0
+            ],
+            "expected": {
+              "name": "弓兵",
+              "hp": 11,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exHp": 6,
+          "exDmg": 1,
+          "exLeft": 5,
+          "exBig": 9
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "謀士血量 11、被打 4 → { name: \"謀士\", hp: 7, alive: true }",
+            "args": [
+              {
+                "id": "soldier-08",
+                "name": "謀士",
+                "hp": 11,
+                "maxHp": 15,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 0,
+                "y": 1,
+                "alive": true
+              },
+              4
+            ],
+            "expected": {
+              "name": "謀士",
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "刀盾兵血量 8、被打 2 → { name: \"刀盾兵\", hp: 6, alive: true }",
+            "args": [
+              {
+                "id": "soldier-09",
+                "name": "刀盾兵",
+                "hp": 8,
+                "maxHp": 12,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 1,
+                "y": 2,
+                "alive": true
+              },
+              2
+            ],
+            "expected": {
+              "name": "刀盾兵",
+              "hp": 6,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "弓兵血量 10、被打 8 → { name: \"弓兵\", hp: 2, alive: true }",
+            "args": [
+              {
+                "id": "soldier-01",
+                "name": "弓兵",
+                "hp": 10,
+                "maxHp": 14,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 2,
+                "y": 0,
+                "alive": true
+              },
+              8
+            ],
+            "expected": {
+              "name": "弓兵",
+              "hp": 2,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "剛好打到 0：步兵血量 8、被打 8 → hp 0、alive false",
+            "args": [
+              {
+                "id": "soldier-02",
+                "name": "步兵",
+                "hp": 8,
+                "maxHp": 12,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 3,
+                "y": 1,
+                "alive": true
+              },
+              8
+            ],
+            "expected": {
+              "name": "步兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "傷害超過血量：騎兵血量 6、被打 13 → hp 是 0，不是負的，alive false",
+            "args": [
+              {
+                "id": "soldier-03",
+                "name": "騎兵",
+                "hp": 6,
+                "maxHp": 10,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 4,
+                "y": 2,
+                "alive": true
+              },
+              13
+            ],
+            "expected": {
+              "name": "騎兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有受傷：衛兵血量 10、被打 0 → hp 還是 10、alive true",
+            "args": [
+              {
+                "id": "soldier-04",
+                "name": "衛兵",
+                "hp": 10,
+                "maxHp": 14,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 0,
+                "y": 0,
+                "alive": true
+              },
+              0
+            ],
+            "expected": {
+              "name": "衛兵",
+              "hp": 10,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exHp": 12,
+          "exDmg": 6,
+          "exLeft": 6,
+          "exBig": 15
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "長槍兵血量 9、被打 5 → { name: \"長槍兵\", hp: 4, alive: true }",
+            "args": [
+              {
+                "id": "soldier-05",
+                "name": "長槍兵",
+                "hp": 9,
+                "maxHp": 13,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 1,
+                "y": 1,
+                "alive": true
+              },
+              5
+            ],
+            "expected": {
+              "name": "長槍兵",
+              "hp": 4,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "騎兵血量 14、被打 7 → { name: \"騎兵\", hp: 7, alive: true }",
+            "args": [
+              {
+                "id": "soldier-06",
+                "name": "騎兵",
+                "hp": 14,
+                "maxHp": 18,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 2,
+                "y": 2,
+                "alive": true
+              },
+              7
+            ],
+            "expected": {
+              "name": "騎兵",
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "衛兵血量 7、被打 3 → { name: \"衛兵\", hp: 4, alive: true }",
+            "args": [
+              {
+                "id": "soldier-07",
+                "name": "衛兵",
+                "hp": 7,
+                "maxHp": 11,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 3,
+                "y": 0,
+                "alive": true
+              },
+              3
+            ],
+            "expected": {
+              "name": "衛兵",
+              "hp": 4,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "剛好打到 0：刀盾兵血量 4、被打 4 → hp 0、alive false",
+            "args": [
+              {
+                "id": "soldier-08",
+                "name": "刀盾兵",
+                "hp": 4,
+                "maxHp": 8,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 4,
+                "y": 1,
+                "alive": true
+              },
+              4
+            ],
+            "expected": {
+              "name": "刀盾兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "傷害超過血量：弓兵血量 7、被打 10 → hp 是 0，不是負的，alive false",
+            "args": [
+              {
+                "id": "soldier-09",
+                "name": "弓兵",
+                "hp": 7,
+                "maxHp": 11,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 0,
+                "y": 2,
+                "alive": true
+              },
+              10
+            ],
+            "expected": {
+              "name": "弓兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有受傷：步兵血量 13、被打 0 → hp 還是 13、alive true",
+            "args": [
+              {
+                "id": "soldier-01",
+                "name": "步兵",
+                "hp": 13,
+                "maxHp": 17,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 1,
+                "y": 0,
+                "alive": true
+              },
+              0
+            ],
+            "expected": {
+              "name": "步兵",
+              "hp": 13,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exHp": 10,
+          "exDmg": 7,
+          "exLeft": 3,
+          "exBig": 13
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "刀盾兵血量 12、被打 5 → { name: \"刀盾兵\", hp: 7, alive: true }",
+            "args": [
+              {
+                "id": "soldier-02",
+                "name": "刀盾兵",
+                "hp": 12,
+                "maxHp": 16,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 2,
+                "y": 1,
+                "alive": true
+              },
+              5
+            ],
+            "expected": {
+              "name": "刀盾兵",
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "步兵血量 11、被打 4 → { name: \"步兵\", hp: 7, alive: true }",
+            "args": [
+              {
+                "id": "soldier-03",
+                "name": "步兵",
+                "hp": 11,
+                "maxHp": 15,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 3,
+                "y": 2,
+                "alive": true
+              },
+              4
+            ],
+            "expected": {
+              "name": "步兵",
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "謀士血量 8、被打 6 → { name: \"謀士\", hp: 2, alive: true }",
+            "args": [
+              {
+                "id": "soldier-04",
+                "name": "謀士",
+                "hp": 8,
+                "maxHp": 12,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 4,
+                "y": 0,
+                "alive": true
+              },
+              6
+            ],
+            "expected": {
+              "name": "謀士",
+              "hp": 2,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "剛好打到 0：長槍兵血量 10、被打 10 → hp 0、alive false",
+            "args": [
+              {
+                "id": "soldier-05",
+                "name": "長槍兵",
+                "hp": 10,
+                "maxHp": 14,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 0,
+                "y": 1,
+                "alive": true
+              },
+              10
+            ],
+            "expected": {
+              "name": "長槍兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "傷害超過血量：衛兵血量 5、被打 12 → hp 是 0，不是負的，alive false",
+            "args": [
+              {
+                "id": "soldier-06",
+                "name": "衛兵",
+                "hp": 5,
+                "maxHp": 9,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 1,
+                "y": 2,
+                "alive": true
+              },
+              12
+            ],
+            "expected": {
+              "name": "衛兵",
+              "hp": 0,
+              "alive": false
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有受傷：刀盾兵血量 6、被打 0 → hp 還是 6、alive true",
+            "args": [
+              {
+                "id": "soldier-07",
+                "name": "刀盾兵",
+                "hp": 6,
+                "maxHp": 10,
+                "atk": 3,
+                "range": 1,
+                "move": 2,
+                "x": 2,
+                "y": 0,
+                "alive": true
+              },
+              0
+            ],
+            "expected": {
+              "name": "刀盾兵",
+              "hp": 6,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "戰報是一個「新的物件」，把幾項資料綁在一起：每一項寫成「名字: 值」，中間用逗號，外面用大括號。語法示範（糧官的帳本，不是答案）：const book = { name: \"糧官\", gold: 5, ok: true }; 之後 book.gold 就是 5。\n被打之後的血量是「原本血量減掉傷害」，但血量最低是 0：要在「算出來的數字」和 0 之間取比較大的，用兵書的 Math.max。例如血量 {{exHp}} 被打 {{exBig}}，算出來是負的，取比較大的就變成 0。\n還活著＝剩下的血量大於 0，比較的結果就是 true 或 false。\n不要把 unit 改一改就回傳：測資期望的只有 name、hp、alive 三項。",
+    "pseudo": "1. 算出被打之後的血量：unit 的血量減掉 damage，並且最低是 0（Math.max），放進盒子 hp\n2. 回傳一個新的物件，三項依序是：name（用 unit 的名字）、hp（盒子 hp）、alive（盒子 hp 是不是大於 0）\n（挑戰題）剛好打到 0：hp 是 0、alive 是 false；傷害超過血量：hp 仍然是 0；傷害是 0：血量不變。",
+    "fillIn": "const hp = Math.max(____, unit.hp - damage);\nreturn { name: unit.name, hp: hp, alive: ____ };   // 第二個空格放「hp 是不是大於 0」"
+  },
+  "skeleton": {
+    "code": "function afterHit(unit, damage) {\n  const hp = unit.hp - damage;\n  return { name: unit.name, hp: hp, alive: /*__*/ };\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估戰報\", afterHit(me, 3));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "blankLine": 3,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function afterHit(unit, damage) {\n  const hp = Math.max(0, damage - unit.hp);\n  return { name: unit.name, hp: hp, alive: hp > 0 };\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估戰報\", afterHit(me, 3));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "seed": 113,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 2,
+    "expectedReason": "other"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 12,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 10
+    },
+    "hard": {
+      "board": {
+        "width": 6,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 14
+    }
+  },
+  "solution": "function afterHit(unit, damage) {\n  const hp = Math.max(0, unit.hp - damage);\n  return { name: unit.name, hp: hp, alive: hp > 0 };\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估戰報\", afterHit(me, 3));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
+}
