@@ -13,6 +13,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u02': 'unit.medicine',
   'js-s1-u03': 'hp / atk',
   'js-s1-u04': 'me.range',
+  // U5
+  'js-s1-u05': 'atk * rule.critMul',
 };
 
 /**
@@ -27,6 +29,14 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s1-u04': {
     replace: ['  if (!enemy.alive) {\n    return false;\n  }\n', ''],
     failsHard: ['h1'],
+  },
+  // U5：寫死本版規則的 critAt／critMul／missAt 可以過全部 basic，但換規則的挑戰題會失敗
+  'js-s1-u05': {
+    replace: [
+      '  if (roll >= rule.critAt) {\n    return atk * rule.critMul;\n  } else if (roll <= rule.missAt) {',
+      '  if (roll >= {{critAt}}) {\n    return atk * {{critMul}};\n  } else if (roll <= {{missAt}}) {',
+    ],
+    failsHard: ['h1', 'h2', 'h3'],
   },
 };
 

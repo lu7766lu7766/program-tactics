@@ -1,0 +1,1035 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u05",
+  "course": "js",
+  "semester": 1,
+  "unit": 5,
+  "title": "暴擊之刃",
+  "concept": "多分支判斷 if / else if / else：依擲骰點數判斷暴擊或失手，用 * 計算倍率傷害",
+  "teacherNotes": [
+    "複習單位 4 的 if / else：只有兩種結果時用 if / else；這關有三種結果（暴擊、失手、普通），所以中間多一個 else if",
+    "電腦會由上往下檢查條件，遇到第一個成立的就執行，後面的 else if 和 else 都直接略過",
+    "比較符號：>= 大於或等於、<= 小於或等於；乘法用星號 *，不是 x",
+    "示範用 v0 的規則（critAt 80、critMul 2、missAt 10）：roll >= rule.critAt 回傳 atk * rule.critMul；roll <= rule.missAt 回傳 0；其他回傳 atk",
+    "強調：一定要讀參數 rule 裡的欄位（rule.critAt、rule.critMul、rule.missAt），不能把示範或自己題組的數字寫死，因為挑戰題會換另一組規則",
+    "邊界與極值：roll 剛好等於 critAt 算暴擊（>=），剛好等於 missAt 算失手（<=）；roll 為 0 必失手、99 必暴擊（0 < missAt < critAt < 99）",
+    "困難戰場開啟暴擊規則（雙方都會暴擊），拿 1 AP 會輸，拿到 2 AP 以上靠重播看暴擊跳字"
+  ],
+  "starterCode": "// 任務：依擲骰點數計算這次攻擊的傷害。\n//   atk 是我的攻擊力，roll 是 0 到 99 的點數。\n//   rule 是規則物件，裡面有三個欄位：\n//   rule.critAt ：暴擊門檻（roll >= rule.critAt）\n//   rule.critMul：暴擊倍率（傷害 = atk * rule.critMul）\n//   rule.missAt ：失手門檻（roll <= rule.missAt）\n// 規則（由上往下檢查，0 < missAt < critAt < 99）：\n//   1. roll >= rule.critAt → 回傳 atk * rule.critMul\n//   2. roll <= rule.missAt → 回傳 0（失手）\n//   3. 其他情況            → 回傳 atk\n// 範例（critAt={{critAt}}, critMul={{critMul}}, missAt={{missAt}}）：\n//   atk={{exAtk}}，roll={{exRollCrit}} → {{exCritDmg}}（暴擊）\n//   atk={{exAtk}}，roll={{exRollMiss}} → 0（失手）\n//   atk={{exAtk}}，roll={{exRollNormal}} → {{exAtk}}（普通）\n// 記得用 rule.critAt、rule.critMul、rule.missAt，\n//   不要寫死數字！挑戰題會換不同規則。\n// 看不懂的字可以查右邊「兵書」分頁。\nfunction calcDamage(atk, roll, rule) {\n  // 在這裡寫 if / else if / else 判斷並 return 傷害\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估暴擊傷害\", calcDamage(me.atk, 90, { critAt: 80, critMul: 2, missAt: 10 }));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "params": {
+    "critAt": 80,
+    "critMul": 2,
+    "missAt": 10,
+    "exAtk": 5,
+    "exCritDmg": 10,
+    "exRollCrit": 85,
+    "exRollMiss": 5,
+    "exRollNormal": 50
+  },
+  "toolbox": {
+    "new": [
+      "syntax-else-if",
+      "op-mul",
+      "op-gte"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "op-assign",
+      "syntax-comment",
+      "syntax-parameter",
+      "syntax-dot",
+      "syntax-if",
+      "syntax-else",
+      "op-lte",
+      "syntax-object-literal",
+      "fn-log",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-distance",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "prop-atk",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "calcDamage",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "點數 88（>= {{critAt}} 暴擊）：攻擊力 6 × {{critMul}} → 12",
+        "args": [
+          6,
+          88,
+          {
+            "critAt": 80,
+            "critMul": 2,
+            "missAt": 10
+          }
+        ],
+        "expected": 12,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "點數 4（<= {{missAt}} 失手）：攻擊力 6 → 0",
+        "args": [
+          6,
+          4,
+          {
+            "critAt": 80,
+            "critMul": 2,
+            "missAt": 10
+          }
+        ],
+        "expected": 0,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "點數 45（普通命中）：攻擊力 6 → 6",
+        "args": [
+          6,
+          45,
+          {
+            "critAt": 80,
+            "critMul": 2,
+            "missAt": 10
+          }
+        ],
+        "expected": 6,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "換規則＋邊界：點數剛好等於 critAt（65 >= 65），攻擊力 7 × 3 → 21",
+        "args": [
+          7,
+          65,
+          {
+            "critAt": 65,
+            "critMul": 3,
+            "missAt": 15
+          }
+        ],
+        "expected": 21,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "換規則＋邊界：點數剛好等於 missAt（22 <= 22）→ 0",
+        "args": [
+          7,
+          22,
+          {
+            "critAt": 85,
+            "critMul": 2,
+            "missAt": 22
+          }
+        ],
+        "expected": 0,
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "換規則＋極值：點數 99 必暴擊，攻擊力 5 × 3 → 15",
+        "args": [
+          5,
+          99,
+          {
+            "critAt": 70,
+            "critMul": 3,
+            "missAt": 5
+          }
+        ],
+        "expected": 15,
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "換規則＋極值：點數 0 必失手 → 0",
+        "args": [
+          5,
+          0,
+          {
+            "critAt": 75,
+            "critMul": 2,
+            "missAt": 8
+          }
+        ],
+        "expected": 0,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "critAt": 75,
+          "critMul": 3,
+          "missAt": 12,
+          "exAtk": 4,
+          "exCritDmg": 12,
+          "exRollCrit": 82,
+          "exRollMiss": 6,
+          "exRollNormal": 40
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "點數 84（>= {{critAt}} 暴擊）：攻擊力 5 × {{critMul}} → 15",
+            "args": [
+              5,
+              84,
+              {
+                "critAt": 75,
+                "critMul": 3,
+                "missAt": 12
+              }
+            ],
+            "expected": 15,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "點數 5（<= {{missAt}} 失手）：攻擊力 5 → 0",
+            "args": [
+              5,
+              5,
+              {
+                "critAt": 75,
+                "critMul": 3,
+                "missAt": 12
+              }
+            ],
+            "expected": 0,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "點數 50（普通命中）：攻擊力 5 → 5",
+            "args": [
+              5,
+              50,
+              {
+                "critAt": 75,
+                "critMul": 3,
+                "missAt": 12
+              }
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則＋邊界：點數剛好等於 critAt（60 >= 60），攻擊力 6 × 2 → 12",
+            "args": [
+              6,
+              60,
+              {
+                "critAt": 60,
+                "critMul": 2,
+                "missAt": 10
+              }
+            ],
+            "expected": 12,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "換規則＋邊界：點數剛好等於 missAt（20 <= 20）→ 0",
+            "args": [
+              6,
+              20,
+              {
+                "critAt": 80,
+                "critMul": 3,
+                "missAt": 20
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "換規則＋極值：點數 99 必暴擊，攻擊力 4 × 2 → 8",
+            "args": [
+              4,
+              99,
+              {
+                "critAt": 70,
+                "critMul": 2,
+                "missAt": 8
+              }
+            ],
+            "expected": 8,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "換規則＋極值：點數 0 必失手 → 0",
+            "args": [
+              4,
+              0,
+              {
+                "critAt": 72,
+                "critMul": 2,
+                "missAt": 6
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "critAt": 85,
+          "critMul": 2,
+          "missAt": 15,
+          "exAtk": 6,
+          "exCritDmg": 12,
+          "exRollCrit": 90,
+          "exRollMiss": 8,
+          "exRollNormal": 55
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "點數 92（>= {{critAt}} 暴擊）：攻擊力 7 × {{critMul}} → 14",
+            "args": [
+              7,
+              92,
+              {
+                "critAt": 85,
+                "critMul": 2,
+                "missAt": 15
+              }
+            ],
+            "expected": 14,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "點數 7（<= {{missAt}} 失手）：攻擊力 7 → 0",
+            "args": [
+              7,
+              7,
+              {
+                "critAt": 85,
+                "critMul": 2,
+                "missAt": 15
+              }
+            ],
+            "expected": 0,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "點數 60（普通命中）：攻擊力 7 → 7",
+            "args": [
+              7,
+              60,
+              {
+                "critAt": 85,
+                "critMul": 2,
+                "missAt": 15
+              }
+            ],
+            "expected": 7,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則＋邊界：點數剛好等於 critAt（70 >= 70），攻擊力 8 × 3 → 24",
+            "args": [
+              8,
+              70,
+              {
+                "critAt": 70,
+                "critMul": 3,
+                "missAt": 12
+              }
+            ],
+            "expected": 24,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "換規則＋邊界：點數剛好等於 missAt（25 <= 25）→ 0",
+            "args": [
+              8,
+              25,
+              {
+                "critAt": 88,
+                "critMul": 2,
+                "missAt": 25
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "換規則＋極值：點數 99 必暴擊，攻擊力 6 × 3 → 18",
+            "args": [
+              6,
+              99,
+              {
+                "critAt": 75,
+                "critMul": 3,
+                "missAt": 10
+              }
+            ],
+            "expected": 18,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "換規則＋極值：點數 0 必失手 → 0",
+            "args": [
+              6,
+              0,
+              {
+                "critAt": 80,
+                "critMul": 3,
+                "missAt": 9
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "critAt": 70,
+          "critMul": 3,
+          "missAt": 8,
+          "exAtk": 3,
+          "exCritDmg": 9,
+          "exRollCrit": 78,
+          "exRollMiss": 4,
+          "exRollNormal": 35
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "點數 80（>= {{critAt}} 暴擊）：攻擊力 4 × {{critMul}} → 12",
+            "args": [
+              4,
+              80,
+              {
+                "critAt": 70,
+                "critMul": 3,
+                "missAt": 8
+              }
+            ],
+            "expected": 12,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "點數 3（<= {{missAt}} 失手）：攻擊力 4 → 0",
+            "args": [
+              4,
+              3,
+              {
+                "critAt": 70,
+                "critMul": 3,
+                "missAt": 8
+              }
+            ],
+            "expected": 0,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "點數 38（普通命中）：攻擊力 4 → 4",
+            "args": [
+              4,
+              38,
+              {
+                "critAt": 70,
+                "critMul": 3,
+                "missAt": 8
+              }
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則＋邊界：點數剛好等於 critAt（58 >= 58），攻擊力 5 × 2 → 10",
+            "args": [
+              5,
+              58,
+              {
+                "critAt": 58,
+                "critMul": 2,
+                "missAt": 10
+              }
+            ],
+            "expected": 10,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "換規則＋邊界：點數剛好等於 missAt（18 <= 18）→ 0",
+            "args": [
+              5,
+              18,
+              {
+                "critAt": 75,
+                "critMul": 3,
+                "missAt": 18
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "換規則＋極值：點數 99 必暴擊，攻擊力 7 × 2 → 14",
+            "args": [
+              7,
+              99,
+              {
+                "critAt": 65,
+                "critMul": 2,
+                "missAt": 5
+              }
+            ],
+            "expected": 14,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "換規則＋極值：點數 0 必失手 → 0",
+            "args": [
+              7,
+              0,
+              {
+                "critAt": 68,
+                "critMul": 2,
+                "missAt": 7
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "critAt": 88,
+          "critMul": 2,
+          "missAt": 18,
+          "exAtk": 8,
+          "exCritDmg": 16,
+          "exRollCrit": 93,
+          "exRollMiss": 9,
+          "exRollNormal": 52
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "點數 95（>= {{critAt}} 暴擊）：攻擊力 9 × {{critMul}} → 18",
+            "args": [
+              9,
+              95,
+              {
+                "critAt": 88,
+                "critMul": 2,
+                "missAt": 18
+              }
+            ],
+            "expected": 18,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "點數 10（<= {{missAt}} 失手）：攻擊力 9 → 0",
+            "args": [
+              9,
+              10,
+              {
+                "critAt": 88,
+                "critMul": 2,
+                "missAt": 18
+              }
+            ],
+            "expected": 0,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "點數 54（普通命中）：攻擊力 9 → 9",
+            "args": [
+              9,
+              54,
+              {
+                "critAt": 88,
+                "critMul": 2,
+                "missAt": 18
+              }
+            ],
+            "expected": 9,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則＋邊界：點數剛好等於 critAt（72 >= 72），攻擊力 4 × 3 → 12",
+            "args": [
+              4,
+              72,
+              {
+                "critAt": 72,
+                "critMul": 3,
+                "missAt": 14
+              }
+            ],
+            "expected": 12,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "換規則＋邊界：點數剛好等於 missAt（28 <= 28）→ 0",
+            "args": [
+              4,
+              28,
+              {
+                "critAt": 90,
+                "critMul": 2,
+                "missAt": 28
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "換規則＋極值：點數 99 必暴擊，攻擊力 8 × 3 → 24",
+            "args": [
+              8,
+              99,
+              {
+                "critAt": 78,
+                "critMul": 3,
+                "missAt": 12
+              }
+            ],
+            "expected": 24,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "換規則＋極值：點數 0 必失手 → 0",
+            "args": [
+              8,
+              0,
+              {
+                "critAt": 84,
+                "critMul": 3,
+                "missAt": 11
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "critAt": 78,
+          "critMul": 3,
+          "missAt": 14,
+          "exAtk": 5,
+          "exCritDmg": 15,
+          "exRollCrit": 86,
+          "exRollMiss": 7,
+          "exRollNormal": 44
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "點數 85（>= {{critAt}} 暴擊）：攻擊力 6 × {{critMul}} → 18",
+            "args": [
+              6,
+              85,
+              {
+                "critAt": 78,
+                "critMul": 3,
+                "missAt": 14
+              }
+            ],
+            "expected": 18,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "點數 6（<= {{missAt}} 失手）：攻擊力 6 → 0",
+            "args": [
+              6,
+              6,
+              {
+                "critAt": 78,
+                "critMul": 3,
+                "missAt": 14
+              }
+            ],
+            "expected": 0,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "點數 48（普通命中）：攻擊力 6 → 6",
+            "args": [
+              6,
+              48,
+              {
+                "critAt": 78,
+                "critMul": 3,
+                "missAt": 14
+              }
+            ],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則＋邊界：點數剛好等於 critAt（62 >= 62），攻擊力 7 × 2 → 14",
+            "args": [
+              7,
+              62,
+              {
+                "critAt": 62,
+                "critMul": 2,
+                "missAt": 11
+              }
+            ],
+            "expected": 14,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "換規則＋邊界：點數剛好等於 missAt（24 <= 24）→ 0",
+            "args": [
+              7,
+              24,
+              {
+                "critAt": 82,
+                "critMul": 3,
+                "missAt": 24
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "換規則＋極值：點數 99 必暴擊，攻擊力 5 × 2 → 10",
+            "args": [
+              5,
+              99,
+              {
+                "critAt": 74,
+                "critMul": 2,
+                "missAt": 9
+              }
+            ],
+            "expected": 10,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "換規則＋極值：點數 0 必失手 → 0",
+            "args": [
+              5,
+              0,
+              {
+                "critAt": 76,
+                "critMul": 2,
+                "missAt": 12
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "critAt": 82,
+          "critMul": 2,
+          "missAt": 16,
+          "exAtk": 7,
+          "exCritDmg": 14,
+          "exRollCrit": 89,
+          "exRollMiss": 8,
+          "exRollNormal": 46
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "點數 91（>= {{critAt}} 暴擊）：攻擊力 8 × {{critMul}} → 16",
+            "args": [
+              8,
+              91,
+              {
+                "critAt": 82,
+                "critMul": 2,
+                "missAt": 16
+              }
+            ],
+            "expected": 16,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "點數 9（<= {{missAt}} 失手）：攻擊力 8 → 0",
+            "args": [
+              8,
+              9,
+              {
+                "critAt": 82,
+                "critMul": 2,
+                "missAt": 16
+              }
+            ],
+            "expected": 0,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "點數 49（普通命中）：攻擊力 8 → 8",
+            "args": [
+              8,
+              49,
+              {
+                "critAt": 82,
+                "critMul": 2,
+                "missAt": 16
+              }
+            ],
+            "expected": 8,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則＋邊界：點數剛好等於 critAt（68 >= 68），攻擊力 6 × 3 → 18",
+            "args": [
+              6,
+              68,
+              {
+                "critAt": 68,
+                "critMul": 3,
+                "missAt": 13
+              }
+            ],
+            "expected": 18,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "換規則＋邊界：點數剛好等於 missAt（26 <= 26）→ 0",
+            "args": [
+              6,
+              26,
+              {
+                "critAt": 86,
+                "critMul": 2,
+                "missAt": 26
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "換規則＋極值：點數 99 必暴擊，攻擊力 9 × 3 → 27",
+            "args": [
+              9,
+              99,
+              {
+                "critAt": 72,
+                "critMul": 3,
+                "missAt": 10
+              }
+            ],
+            "expected": 27,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "換規則＋極值：點數 0 必失手 → 0",
+            "args": [
+              9,
+              0,
+              {
+                "critAt": 79,
+                "critMul": 3,
+                "missAt": 15
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "有三種結果時，用 if / else if / else 串在一起：電腦由上往下檢查，遇到第一個成立的條件就執行，後面的略過。\n「>=」是大於或等於，「<=」是小於或等於，「*」是乘法（星號）。\n記得用 rule.critAt、rule.critMul、rule.missAt，不要把這版的數字（{{critAt}}、{{critMul}}、{{missAt}}）寫死，因為挑戰題會換規則。\n以這組規則、atk={{exAtk}} 為例：roll={{exRollCrit}} → {{exCritDmg}}、roll={{exRollMiss}} → 0、roll={{exRollNormal}} → {{exAtk}}。",
+    "pseudo": "1. 如果 roll >= rule.critAt\n  → 回傳 atk * rule.critMul\n2. 否則如果（else if）roll <= rule.missAt\n  → 回傳 0\n3. 否則（else）\n  → 回傳 atk\n（挑戰題提醒）剛好等於 critAt 算暴擊（>=）、剛好等於 missAt 算失手（<=），且要讀 rule 裡的欄位。",
+    "fillIn": "if (roll >= rule.critAt) {\n  return ____ * ____;\n} else if (roll <= ____) {\n  return 0;\n} else {\n  return ____;\n}"
+  },
+  "skeleton": {
+    "code": "function calcDamage(atk, roll, rule) {\n  if (roll >= rule.critAt) {\n    return /*__*/;\n  } else if (roll <= rule.missAt) {\n    return 0;\n  } else {\n    return atk;\n  }\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估暴擊傷害\", calcDamage(me.atk, 90, { critAt: 80, critMul: 2, missAt: 10 }));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "blankLine": 3,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function calcDamage(atk, roll, rule) {\n  if (roll >= rule.critAt) {\n    return atk + rule.critMul;\n  } else if (roll <= rule.missAt) {\n    return 0;\n  } else {\n    return atk;\n  }\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估暴擊傷害\", calcDamage(me.atk, 90, { critAt: 80, critMul: 2, missAt: 10 }));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "seed": 501,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 3,
+    "expectedReason": "bad-number"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 7,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 20,
+          "atk": 5,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 15,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 15,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15
+    },
+    "hard": {
+      "board": {
+        "width": 7,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 20,
+          "atk": 5,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 15,
+          "atk": 5,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 15,
+          "atk": 5,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 1
+        },
+        {
+          "id": "slime-03",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 4,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 0
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15,
+      "rules": {
+        "crit": {
+          "chance": 0.25,
+          "multiplier": 2
+        }
+      }
+    }
+  },
+  "solution": "function calcDamage(atk, roll, rule) {\n  if (roll >= rule.critAt) {\n    return atk * rule.critMul;\n  } else if (roll <= rule.missAt) {\n    return 0;\n  } else {\n    return atk;\n  }\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估暴擊傷害\", calcDamage(me.atk, 90, { critAt: 80, critMul: 2, missAt: 10 }));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n"
+}

@@ -36,6 +36,15 @@
       "title": "守關的黃巾兵",
       "file": "js-s1-u04.json",
       "published": true
+    },
+    {
+      "id": "js-s1-u05",
+      "course": "js",
+      "semester": 1,
+      "unit": 5,
+      "title": "暴擊之刃",
+      "file": "js-s1-u05.json",
+      "published": true
     }
   ]
 }
