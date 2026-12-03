@@ -3,13 +3,13 @@ import { applyParams, type VariantParams } from '@pt/contracts';
 /** 各關測試共用的對照表（換關卡要補一列）。 */
 
 /**
- * 每關至少要有幾個變體（v1…vN）。設計定案是 6；階段 1a 只是讓管線能跑，暫設 1，1b 補齊內容後改回 6。
+ * 每關至少要有幾個變體（v1…vN）。設計定案是 6；U1–U4 已各補到 6 個以上（v1…v6）。
  */
-export const MIN_VARIANTS = 1;
+export const MIN_VARIANTS = 6;
 
 /** 骨架空格的「正解填空字串」不在 Level 型別裡，放在這張對照表（換關卡要補一列）。 */
 export const BLANK_ANSWERS: Record<string, string> = {
-  'js-s1-u01': '{{atk}}',
+  'js-s1-u01': '{{order}}',
   'js-s1-u02': 'unit.medicine',
   'js-s1-u03': 'hp / atk',
   'js-s1-u04': 'me.range',
@@ -21,7 +21,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
  */
 export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHard: string[] } | null> = {
   'js-s1-u01': null,
-  'js-s1-u02': { replace: ['hp = hp + unit.medicine;', 'hp = hp + 3;'], failsHard: ['h1', 'h2'] },
+  // 各版基本題的金創藥回復量都是該版的 potion（寫死那個數字也能過基本題），挑戰題的回復量不同
+  'js-s1-u02': { replace: ['hp = hp + unit.medicine;', 'hp = hp + {{potion}};'], failsHard: ['h1', 'h2'] },
   'js-s1-u03': { replace: ['Math.ceil(hp / atk)', 'hp / atk'], failsHard: ['h1', 'h2', 'h3'] },
   'js-s1-u04': {
     replace: ['  if (!enemy.alive) {\n    return false;\n  }\n', ''],

@@ -8,14 +8,20 @@
   "concept": "變數：讀取並修改單位的數值（let、= 重新指定）",
   "teacherNotes": [
     "變數 = 貼了名字的盒子：let hp = 10 是「做一個叫 hp 的盒子，放進 10」",
-    "讀取：unit.hp 是「單位資料裡的 hp 欄位」，用 . 取出來",
+    "讀取：unit.hp 是「單位資料裡的 hp 欄位」，用「.」取出來；unit 是測資傳進來的騎兵資料，學生不用自己宣告",
     "修改：hp = hp + 3 的意思是「把盒子裡的數字拿出來加 3，再放回盒子」。強調這不是數學的等號",
-    "示範：在黑板畫一個盒子 hp=10，一步一步執行 hp = hp + 3，盒子變 13",
+    "示範：在黑板畫一個盒子 hp=10，一步一步執行 hp = hp + 3，盒子變 13（示範用的數字和學生題組的數字不同，抄示範的數字會被測資擋下）",
     "示範：log(\"用金創藥後\", hp) 讓學生在紀錄面板看到變數的值",
-    "重要伏筆：基本題的金創藥都是 3，寫死 3 也能過；挑戰題金創藥量不同，才會逼出 unit.medicine"
+    "重要伏筆：基本題的金創藥回復量每題都一樣（每位學生題組的數字不同），寫死那個數字也能過；挑戰題回復量不同，才會逼出 unit.medicine",
+    "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
   ],
-  "starterCode": "// 任務：騎兵敷上金創藥後，血量變成多少？\n// unit 是騎兵的資料：unit.hp 是目前的血量，unit.medicine 是金創藥能回復的點數。\n// 請算出「用完金創藥後的血量」並回傳。\nfunction applyMedicine(unit) {\n  let hp = unit.hp;     // 先把目前血量放進盒子 hp\n  // 在這裡讓盒子 hp 的數字變大（加上金創藥回復的點數）\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", applyMedicine({ hp: me.hp, medicine: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
-  "params": {},
+  "starterCode": "// 任務：騎兵敷上金創藥後，血量變成多少？\n//   請算出用完金創藥後的血量並回傳。\n// unit 是騎兵的資料，由測資傳進來，\n//   不用自己宣告：\n//   unit.hp 用「.」讀出資料裡的 hp（血量）\n//   unit.medicine 是金創藥回復的點數\n// 改變盒子的寫法範例（糧草 food，不是答案）：\n//   let food = {{exHp}};\n//   food = food + {{exAdd}};\n//   右邊先算好再放回盒子，food 變成 {{exSum}}\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction applyMedicine(unit) {\n  let hp = unit.hp;   // 先把目前血量放進盒子 hp\n  // 請讓盒子 hp 加上金創藥回復的點數\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", applyMedicine({ hp: me.hp, medicine: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "params": {
+    "potion": 3,
+    "exHp": 8,
+    "exAdd": 2,
+    "exSum": 10
+  },
   "toolbox": {
     "new": [
       "syntax-let",
@@ -23,8 +29,8 @@
       "fn-getSelf",
       "prop-hp",
       "syntax-object-literal",
-      "syntax-dot",
-      "syntax-parameter"
+      "syntax-parameter",
+      "syntax-dot"
     ],
     "review": [
       "syntax-onturn",
@@ -49,7 +55,7 @@
     "tests": [
       {
         "id": "t1",
-        "label": "血量 10、金創藥回復 3 → 血量變 13",
+        "label": "血量 10、金創藥回復 {{potion}} → 血量變 13",
         "args": [
           {
             "hp": 10,
@@ -61,7 +67,7 @@
       },
       {
         "id": "t2",
-        "label": "血量 5、金創藥回復 3 → 血量變 8",
+        "label": "血量 5、金創藥回復 {{potion}} → 血量變 8",
         "args": [
           {
             "hp": 5,
@@ -73,7 +79,7 @@
       },
       {
         "id": "t3",
-        "label": "血量 1、金創藥回復 3 → 血量變 4",
+        "label": "血量 1、金創藥回復 {{potion}} → 血量變 4",
         "args": [
           {
             "hp": 1,
@@ -85,7 +91,7 @@
       },
       {
         "id": "h1",
-        "label": "挑戰：金創藥回復量不一定是 3（血量 4、回復 6 → 10）",
+        "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 4、回復 6 → 10）",
         "args": [
           {
             "hp": 4,
@@ -97,7 +103,7 @@
       },
       {
         "id": "h2",
-        "label": "挑戰：大包金創藥（血量 20、回復 12 → 32）",
+        "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 20、回復 12 → 32）",
         "args": [
           {
             "hp": 20,
@@ -111,51 +117,411 @@
     "variants": [
       {
         "id": "v1",
-        "params": {},
+        "params": {
+          "potion": 2,
+          "exHp": 9,
+          "exAdd": 4,
+          "exSum": 13
+        },
         "tests": [
           {
             "id": "t1",
-            "label": "血量 12、金創藥回復 3 → 血量變 15",
+            "label": "血量 9、金創藥回復 {{potion}} → 血量變 11",
             "args": [
               {
-                "hp": 12,
-                "medicine": 3
+                "hp": 9,
+                "medicine": 2
+              }
+            ],
+            "expected": 11,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 14、金創藥回復 {{potion}} → 血量變 16",
+            "args": [
+              {
+                "hp": 14,
+                "medicine": 2
+              }
+            ],
+            "expected": 16,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 6、金創藥回復 {{potion}} → 血量變 8",
+            "args": [
+              {
+                "hp": 6,
+                "medicine": 2
+              }
+            ],
+            "expected": 8,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 5、回復 7 → 12）",
+            "args": [
+              {
+                "hp": 5,
+                "medicine": 7
+              }
+            ],
+            "expected": 12,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 25、回復 11 → 36）",
+            "args": [
+              {
+                "hp": 25,
+                "medicine": 11
+              }
+            ],
+            "expected": 36,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "potion": 4,
+          "exHp": 7,
+          "exAdd": 2,
+          "exSum": 9
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 8、金創藥回復 {{potion}} → 血量變 12",
+            "args": [
+              {
+                "hp": 8,
+                "medicine": 4
+              }
+            ],
+            "expected": 12,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 15、金創藥回復 {{potion}} → 血量變 19",
+            "args": [
+              {
+                "hp": 15,
+                "medicine": 4
+              }
+            ],
+            "expected": 19,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 3、金創藥回復 {{potion}} → 血量變 7",
+            "args": [
+              {
+                "hp": 3,
+                "medicine": 4
+              }
+            ],
+            "expected": 7,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 7、回復 9 → 16）",
+            "args": [
+              {
+                "hp": 7,
+                "medicine": 9
+              }
+            ],
+            "expected": 16,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 18、回復 13 → 31）",
+            "args": [
+              {
+                "hp": 18,
+                "medicine": 13
+              }
+            ],
+            "expected": 31,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "potion": 5,
+          "exHp": 10,
+          "exAdd": 3,
+          "exSum": 13
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 11、金創藥回復 {{potion}} → 血量變 16",
+            "args": [
+              {
+                "hp": 11,
+                "medicine": 5
+              }
+            ],
+            "expected": 16,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 6、金創藥回復 {{potion}} → 血量變 11",
+            "args": [
+              {
+                "hp": 6,
+                "medicine": 5
+              }
+            ],
+            "expected": 11,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 2、金創藥回復 {{potion}} → 血量變 7",
+            "args": [
+              {
+                "hp": 2,
+                "medicine": 5
+              }
+            ],
+            "expected": 7,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 4、回復 8 → 12）",
+            "args": [
+              {
+                "hp": 4,
+                "medicine": 8
+              }
+            ],
+            "expected": 12,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 35、回復 14 → 49）",
+            "args": [
+              {
+                "hp": 35,
+                "medicine": 14
+              }
+            ],
+            "expected": 49,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "potion": 6,
+          "exHp": 12,
+          "exAdd": 2,
+          "exSum": 14
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 13、金創藥回復 {{potion}} → 血量變 19",
+            "args": [
+              {
+                "hp": 13,
+                "medicine": 6
+              }
+            ],
+            "expected": 19,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 9、金創藥回復 {{potion}} → 血量變 15",
+            "args": [
+              {
+                "hp": 9,
+                "medicine": 6
               }
             ],
             "expected": 15,
             "tier": "basic"
           },
           {
-            "id": "t2",
-            "label": "血量 7、金創藥回復 3 → 血量變 10",
+            "id": "t3",
+            "label": "血量 4、金創藥回復 {{potion}} → 血量變 10",
             "args": [
               {
-                "hp": 7,
-                "medicine": 3
+                "hp": 4,
+                "medicine": 6
               }
             ],
             "expected": 10,
             "tier": "basic"
           },
           {
-            "id": "t3",
-            "label": "血量 2、金創藥回復 3 → 血量變 5",
+            "id": "h1",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 3、回復 5 → 8）",
             "args": [
               {
-                "hp": 2,
-                "medicine": 3
+                "hp": 3,
+                "medicine": 5
               }
             ],
-            "expected": 5,
+            "expected": 8,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 22、回復 10 → 32）",
+            "args": [
+              {
+                "hp": 22,
+                "medicine": 10
+              }
+            ],
+            "expected": 32,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "potion": 7,
+          "exHp": 11,
+          "exAdd": 4,
+          "exSum": 15
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 10、金創藥回復 {{potion}} → 血量變 17",
+            "args": [
+              {
+                "hp": 10,
+                "medicine": 7
+              }
+            ],
+            "expected": 17,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 16、金創藥回復 {{potion}} → 血量變 23",
+            "args": [
+              {
+                "hp": 16,
+                "medicine": 7
+              }
+            ],
+            "expected": 23,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 5、金創藥回復 {{potion}} → 血量變 12",
+            "args": [
+              {
+                "hp": 5,
+                "medicine": 7
+              }
+            ],
+            "expected": 12,
             "tier": "basic"
           },
           {
             "id": "h1",
-            "label": "挑戰：金創藥回復量不一定是 3（血量 5、回復 8 → 13）",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 8、回復 3 → 11）",
             "args": [
               {
-                "hp": 5,
+                "hp": 8,
+                "medicine": 3
+              }
+            ],
+            "expected": 11,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 27、回復 12 → 39）",
+            "args": [
+              {
+                "hp": 27,
+                "medicine": 12
+              }
+            ],
+            "expected": 39,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "potion": 8,
+          "exHp": 6,
+          "exAdd": 3,
+          "exSum": 9
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 12、金創藥回復 {{potion}} → 血量變 20",
+            "args": [
+              {
+                "hp": 12,
                 "medicine": 8
+              }
+            ],
+            "expected": 20,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 6、金創藥回復 {{potion}} → 血量變 14",
+            "args": [
+              {
+                "hp": 6,
+                "medicine": 8
+              }
+            ],
+            "expected": 14,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 1、金創藥回復 {{potion}} → 血量變 9",
+            "args": [
+              {
+                "hp": 1,
+                "medicine": 8
+              }
+            ],
+            "expected": 9,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 9、回復 4 → 13）",
+            "args": [
+              {
+                "hp": 9,
+                "medicine": 4
               }
             ],
             "expected": 13,
@@ -163,14 +529,14 @@
           },
           {
             "id": "h2",
-            "label": "挑戰：金創藥回復量不一定是 3（血量 30、回復 15 → 45）",
+            "label": "挑戰：金創藥回復量不一定是 {{potion}}（血量 31、回復 16 → 47）",
             "args": [
               {
-                "hp": 30,
-                "medicine": 15
+                "hp": 31,
+                "medicine": 16
               }
             ],
-            "expected": 45,
+            "expected": 47,
             "tier": "hard"
           }
         ]
@@ -178,8 +544,8 @@
     ]
   },
   "hints": {
-    "concept": "變數就像貼了名字的盒子。let hp = unit.hp 是把目前血量放進名叫 hp 的盒子。要換掉盒子裡的數字，就寫 hp = 新的數字（不用再寫 let）。",
-    "pseudo": "1. 把 unit.hp 放進盒子 hp（程式裡已經有了）\n2. 讓 hp 變成「原本的 hp 加上金創藥回復的點數」\n3. 把 hp 回傳（交回去）",
+    "concept": "變數就像貼了名字的盒子。let hp = unit.hp 是把目前血量放進名叫 hp 的盒子。要換掉盒子裡的數字，就寫「盒子 = 新的值」，不用再寫 let。\n例如盒子 hp 現在是 {{exHp}}，寫 hp = hp + {{exAdd}}; 之後盒子裡就變成 {{exSum}}（右邊先算好，再放回左邊的盒子；這裡的 = 不是數學的等於）。\nunit 是測資傳進來的騎兵資料，unit.hp、unit.medicine 裡的「.」是「讀出這項資料」。",
+    "pseudo": "1. 把 unit.hp 放進盒子 hp（程式裡已經有了）\n2. 讓 hp 變成「原本的 hp 加上金創藥回復的點數」：寫法像 hp = hp + 數字;，但要加的點數不是固定的，要從 unit 讀出來\n3. 把 hp 回傳（交回去）",
     "fillIn": "let hp = unit.hp;\nhp = hp + ____;   // 金創藥回復的點數放在 unit.medicine\nreturn hp;"
   },
   "skeleton": {

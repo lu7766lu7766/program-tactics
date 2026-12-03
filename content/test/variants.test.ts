@@ -97,6 +97,21 @@ describe.each(levels.map((l) => [l.id, l] as const))('%s 題目變體', (levelId
       }
     });
 
+    it('params 非空；每個 vN 的 params 與 v0 不同、各版之間也不同', () => {
+      expect(Object.keys(level.params).length, 'v0 的 params 不得為空（起始碼註解與 label 要用）').toBeGreaterThan(0);
+      const prints = vids.map((vid) => JSON.stringify(paramsOf(level, vid)));
+      expect(new Set(prints).size, '有兩個版本的 params 完全相同').toBe(prints.length);
+      for (const v of level.task.variants) expect(Object.keys(v.params).length, `${v.id} 的 params 不得為空`).toBeGreaterThan(0);
+    });
+
+    it('學生看得到的文字：每個 params 的 key 都至少被某個版本的起始碼、提示或 label 用到（沒有白放的參數）', () => {
+      const texts = [level.starterCode, level.hints.concept, level.hints.pseudo, level.hints.fillIn, level.skeleton.code, level.solution, ...level.task.tests.map((t) => t.label), ...level.task.variants.flatMap((v) => v.tests.map((t) => t.label))].join('\n');
+      const used = new Set(findPlaceholders(texts));
+      const naive = NAIVE_ANSWERS[levelId];
+      if (naive) for (const x of naive.replace) for (const k of findPlaceholders(x)) used.add(k);
+      for (const k of Object.keys(level.params)) expect(used.has(k), `params.${k} 沒有任何地方使用`).toBe(true);
+    });
+
     it('佔位符：使用的 key 都在該版本的 params 內；替換後不殘留 {{', () => {
       for (const vid of vids) {
         const p = paramsOf(level, vid);

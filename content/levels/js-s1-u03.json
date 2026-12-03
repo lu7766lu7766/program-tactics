@@ -9,13 +9,22 @@
   "teacherNotes": [
     "複習：變數是盒子；這關要放兩個盒子（敵人血量 hp、我的攻擊力 atk）再算出第三個盒子 rounds",
     "四則運算符號：+ 加、- 減、* 乘、/ 除（鍵盤上的 * 和 /）",
-    "示範：敵人 10 血、我每下 5 點 → 10 / 5 = 2 下；在黑板畫三個盒子",
+    "示範：敵人 10 血、我每下 5 點 → 10 / 5 = 2 下；在黑板畫三個盒子（示範用 v0 的數字；學生題組的數字不同，抄示範的數字會被測資擋下）",
     "用 log(\"hp =\", hp) 一行行印出變數，示範「看不到就印出來」的除錯習慣",
-    "基本題都除得盡，只要 rounds = hp / atk 就能過；挑戰題 10 ÷ 4 = 2.5，打 2.5 下不可能，要用 Math.ceil（無條件進位）",
-    "示範時先不要講 Math.ceil，留到有人卡在挑戰題時，或第 2 層提示解鎖時才揭曉"
+    "規則先講清楚：除不盡要「無條件進位」（10 ÷ 4 = 2.5，要打 3 下，不是 2.5 下），工具是 Math.ceil，括號裡只放一個算式：Math.ceil(10 / 4)。起始碼註解、第一層提示與兵書都有寫",
+    "const 是放進去就不換內容的盒子（hp、atk），let 是之後還會換內容的盒子（rounds）",
+    "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
   ],
-  "starterCode": "// 任務：算出要打幾下才能擊退敵人。\n// 例如敵人有 10 點血、我每下打 5 點，就要打 2 下。\n// me.atk 是我的攻擊力，enemy.hp 是敵人的血量。\nfunction roundsToWin(me, enemy) {\n  const hp = enemy.hp;    // 盒子 1：敵人的血量\n  const atk = me.atk;     // 盒子 2：我的攻擊力\n  let rounds = 0;         // 盒子 3：要打幾下（在下一行幫它放進正確的數字）\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"要擊退\", enemy.name, \"需要\", roundsToWin(me, enemy), \"下\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
-  "params": {},
+  "starterCode": "// 任務：算出要打幾下才能擊退敵人。\n// 例如敵人有 {{exHp}} 點血、我每下打 {{exAtk}} 點，\n//   就要打 {{exRounds}} 下（{{exHp}} ÷ {{exAtk}}）。\n// 注意：除不盡時最後還要再補一下才打得倒，\n//   所以要「無條件進位」成整數。\n//   例如 {{cHp}} ÷ {{cAtk}} = {{cQuot}}，要打 {{cRounds}} 下，\n//   不是 {{cQuot}} 下。\n//   進位的工具在右邊「兵書」：Math.ceil\n// me.atk 是我的攻擊力，enemy.hp 是敵人的\n//   血量，enemy.name 是敵人的名字。\nfunction roundsToWin(me, enemy) {\n  // const 盒子放進去就不再換內容\n  // let 盒子之後可以換內容\n  const hp = enemy.hp;    // 敵人的血量\n  const atk = me.atk;     // 我的攻擊力\n  let rounds = 0;         // 請在 return 前放入答案\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"要擊退\", enemy.name, \"需要\", roundsToWin(me, enemy), \"下\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "params": {
+    "exHp": 9,
+    "exAtk": 3,
+    "exRounds": 3,
+    "cHp": 7,
+    "cAtk": 2,
+    "cQuot": "3.5",
+    "cRounds": 4
+  },
   "toolbox": {
     "new": [
       "op-div",
@@ -30,6 +39,7 @@
       "syntax-const",
       "syntax-let",
       "op-assign",
+      "op-add",
       "syntax-comment",
       "fn-log",
       "fn-getSelf",
@@ -38,6 +48,7 @@
       "fn-attack",
       "syntax-array-index",
       "syntax-dot",
+      "syntax-parameter",
       "prop-hp",
       "prop-x",
       "prop-y",
@@ -136,7 +147,15 @@
     "variants": [
       {
         "id": "v1",
-        "params": {},
+        "params": {
+          "exHp": 15,
+          "exAtk": 5,
+          "exRounds": 3,
+          "cHp": 13,
+          "cAtk": 4,
+          "cQuot": "3.25",
+          "cRounds": 4
+        },
         "tests": [
           {
             "id": "t1",
@@ -223,13 +242,503 @@
             "tier": "hard"
           }
         ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exHp": 12,
+          "exAtk": 6,
+          "exRounds": 2,
+          "cHp": 9,
+          "cAtk": 2,
+          "cQuot": "4.5",
+          "cRounds": 5
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人血量 14、我攻擊力 7 → 要打 2 下",
+            "args": [
+              {
+                "atk": 7
+              },
+              {
+                "hp": 14
+              }
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人血量 15、我攻擊力 3 → 要打 5 下",
+            "args": [
+              {
+                "atk": 3
+              },
+              {
+                "hp": 15
+              }
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人血量 24、我攻擊力 8 → 要打 3 下",
+            "args": [
+              {
+                "atk": 8
+              },
+              {
+                "hp": 24
+              }
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：除不盡要進位（血量 13、攻擊力 4 → 4 下）",
+            "args": [
+              {
+                "atk": 4
+              },
+              {
+                "hp": 13
+              }
+            ],
+            "expected": 4,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：除不盡要進位（血量 17、攻擊力 5 → 4 下）",
+            "args": [
+              {
+                "atk": 5
+              },
+              {
+                "hp": 17
+              }
+            ],
+            "expected": 4,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "挑戰：一下就擊退（血量 6、攻擊力 9 → 1 下）",
+            "args": [
+              {
+                "atk": 9
+              },
+              {
+                "hp": 6
+              }
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exHp": 16,
+          "exAtk": 4,
+          "exRounds": 4,
+          "cHp": 14,
+          "cAtk": 4,
+          "cQuot": "3.5",
+          "cRounds": 4
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人血量 18、我攻擊力 9 → 要打 2 下",
+            "args": [
+              {
+                "atk": 9
+              },
+              {
+                "hp": 18
+              }
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人血量 20、我攻擊力 4 → 要打 5 下",
+            "args": [
+              {
+                "atk": 4
+              },
+              {
+                "hp": 20
+              }
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人血量 21、我攻擊力 7 → 要打 3 下",
+            "args": [
+              {
+                "atk": 7
+              },
+              {
+                "hp": 21
+              }
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：除不盡要進位（血量 19、攻擊力 6 → 4 下）",
+            "args": [
+              {
+                "atk": 6
+              },
+              {
+                "hp": 19
+              }
+            ],
+            "expected": 4,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：除不盡要進位（血量 23、攻擊力 5 → 5 下）",
+            "args": [
+              {
+                "atk": 5
+              },
+              {
+                "hp": 23
+              }
+            ],
+            "expected": 5,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "挑戰：一下就擊退（血量 2、攻擊力 8 → 1 下）",
+            "args": [
+              {
+                "atk": 8
+              },
+              {
+                "hp": 2
+              }
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exHp": 18,
+          "exAtk": 6,
+          "exRounds": 3,
+          "cHp": 11,
+          "cAtk": 2,
+          "cQuot": "5.5",
+          "cRounds": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人血量 16、我攻擊力 8 → 要打 2 下",
+            "args": [
+              {
+                "atk": 8
+              },
+              {
+                "hp": 16
+              }
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人血量 25、我攻擊力 5 → 要打 5 下",
+            "args": [
+              {
+                "atk": 5
+              },
+              {
+                "hp": 25
+              }
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人血量 30、我攻擊力 6 → 要打 5 下",
+            "args": [
+              {
+                "atk": 6
+              },
+              {
+                "hp": 30
+              }
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：除不盡要進位（血量 15、攻擊力 4 → 4 下）",
+            "args": [
+              {
+                "atk": 4
+              },
+              {
+                "hp": 15
+              }
+            ],
+            "expected": 4,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：除不盡要進位（血量 22、攻擊力 7 → 4 下）",
+            "args": [
+              {
+                "atk": 7
+              },
+              {
+                "hp": 22
+              }
+            ],
+            "expected": 4,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "挑戰：一下就擊退（血量 5、攻擊力 9 → 1 下）",
+            "args": [
+              {
+                "atk": 9
+              },
+              {
+                "hp": 5
+              }
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exHp": 20,
+          "exAtk": 5,
+          "exRounds": 4,
+          "cHp": 9,
+          "cAtk": 4,
+          "cQuot": "2.25",
+          "cRounds": 3
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人血量 12、我攻擊力 6 → 要打 2 下",
+            "args": [
+              {
+                "atk": 6
+              },
+              {
+                "hp": 12
+              }
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人血量 27、我攻擊力 9 → 要打 3 下",
+            "args": [
+              {
+                "atk": 9
+              },
+              {
+                "hp": 27
+              }
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人血量 32、我攻擊力 8 → 要打 4 下",
+            "args": [
+              {
+                "atk": 8
+              },
+              {
+                "hp": 32
+              }
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：除不盡要進位（血量 13、攻擊力 6 → 3 下）",
+            "args": [
+              {
+                "atk": 6
+              },
+              {
+                "hp": 13
+              }
+            ],
+            "expected": 3,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：除不盡要進位（血量 29、攻擊力 5 → 6 下）",
+            "args": [
+              {
+                "atk": 5
+              },
+              {
+                "hp": 29
+              }
+            ],
+            "expected": 6,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "挑戰：一下就擊退（血量 7、攻擊力 10 → 1 下）",
+            "args": [
+              {
+                "atk": 10
+              },
+              {
+                "hp": 7
+              }
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exHp": 21,
+          "exAtk": 3,
+          "exRounds": 7,
+          "cHp": 15,
+          "cAtk": 2,
+          "cQuot": "7.5",
+          "cRounds": 8
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "敵人血量 24、我攻擊力 6 → 要打 4 下",
+            "args": [
+              {
+                "atk": 6
+              },
+              {
+                "hp": 24
+              }
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "敵人血量 35、我攻擊力 7 → 要打 5 下",
+            "args": [
+              {
+                "atk": 7
+              },
+              {
+                "hp": 35
+              }
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "敵人血量 10、我攻擊力 2 → 要打 5 下",
+            "args": [
+              {
+                "atk": 2
+              },
+              {
+                "hp": 10
+              }
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：除不盡要進位（血量 17、攻擊力 3 → 6 下）",
+            "args": [
+              {
+                "atk": 3
+              },
+              {
+                "hp": 17
+              }
+            ],
+            "expected": 6,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：除不盡要進位（血量 26、攻擊力 8 → 4 下）",
+            "args": [
+              {
+                "atk": 8
+              },
+              {
+                "hp": 26
+              }
+            ],
+            "expected": 4,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "挑戰：一下就擊退（血量 8、攻擊力 9 → 1 下）",
+            "args": [
+              {
+                "atk": 9
+              },
+              {
+                "hp": 8
+              }
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
       }
     ]
   },
   "hints": {
-    "concept": "「/」是除法。敵人血量 ÷ 我的攻擊力，就是要打幾下。例如 10 ÷ 5 = 2。算好的答案要放進盒子 rounds，再回傳。",
-    "pseudo": "1. rounds = hp 除以 atk\n2. 回傳 rounds",
-    "fillIn": "rounds = ____ / ____;   // 用盒子 hp 和 atk\nreturn rounds;"
+    "concept": "「/」是除法：敵人血量 ÷ 我的攻擊力，就是要打幾下，例如 {{exHp}} ÷ {{exAtk}} = {{exRounds}}。\n但除不盡時（例如 {{cHp}} ÷ {{cAtk}} = {{cQuot}}）最後還要再補一下才打得倒，所以答案要「無條件進位」成 {{cRounds}}。\nconst 是放進去就不換內容的盒子（hp、atk）；let 是之後還會換內容的盒子（rounds）。算好的答案要放進盒子 rounds，再回傳。",
+    "pseudo": "1. 用 hp 除以 atk\n2. 無條件進位：到右邊「兵書」查 Math.ceil。括號裡只放一個算式，例如 Math.ceil(10 / 4) 得到 3；不是把兩個數字用逗號分開寫\n3. 把結果放進盒子 rounds，再回傳 rounds",
+    "fillIn": "rounds = Math.ceil(____ / ____);   // 括號裡放一個除法：用盒子 hp 和 atk\nreturn rounds;"
   },
   "skeleton": {
     "code": "function roundsToWin(me, enemy) {\n  const hp = enemy.hp;\n  const atk = me.atk;\n  let rounds = /*__*/;\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"要擊退\", enemy.name, \"需要\", roundsToWin(me, enemy), \"下\");\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",

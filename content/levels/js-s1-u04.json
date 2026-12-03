@@ -8,14 +8,20 @@
   "concept": "條件判斷 if / else：比較大小，決定要攻擊還是前進",
   "teacherNotes": [
     "if (條件) { ... } else { ... }：條件成立做上面那段，不成立做 else 那段",
-    "比較符號：<= 小於或等於、>= 大於或等於、=== 完全相等（注意是三個等號）；! 表示「不是」",
-    "「射程」白話：武器打得到多遠。距離 <= 射程 才打得到，剛好等於也算（t3 就是這個邊界）",
-    "示範：不寫程式，先用學生當棋子，距離 1 時問「打得到嗎？」、距離 3 時問「打得到嗎？」，歸納出規則",
+    "比較符號：<= 小於或等於、>= 大於或等於、=== 完全相等（注意是三個等號，一個 = 是放進盒子）；! 表示「不是」",
+    "「射程」白話：武器打得到多遠。距離 <= 射程 才打得到，剛好等於也算（每位學生的題組都有這個邊界題）",
+    "distance(me, enemy) 要把整個單位交給它；距離＝橫向差＋直向差，斜對角算 2 格（每個題組都有斜對角的題）",
+    "示範：不寫程式，先用學生當棋子，距離 1 時問「打得到嗎？」、距離 3 時問「打得到嗎？」，歸納出規則（示範用 v0 的數字；學生題組的數字不同）",
     "示範：if (distance(me, enemy) <= me.range) { return true; } 再補 return false",
-    "挑戰題：敵人已陣亡（enemy.alive 為 false）時不能攻擊；!enemy.alive 讀作「敵人不是活的」"
+    "挑戰題：敵人已陣亡（enemy.alive 為 false）時不能攻擊；!enemy.alive 讀作「敵人不是活的」。return 一執行函式就立刻結束，所以「陣亡」這種特殊情況要先檢查",
+    "true／false 不加引號；學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
   ],
-  "starterCode": "// 任務：判斷騎兵現在「打得到敵人嗎」。打得到就回傳 true，打不到就回傳 false。\n// 「打得到」的意思是：騎兵和敵人的距離，小於或等於騎兵的射程（me.range）。\n// distance(me, enemy) 會幫你算出兩個單位之間的距離。\nfunction canAttack(me, enemy) {\n  // 在這裡寫你的判斷：打得到就 return true，打不到就 return false\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
-  "params": {},
+  "starterCode": "// 任務：判斷騎兵現在「打得到敵人嗎」。\n//   打得到回傳 true，打不到回傳 false。\n// 「打得到」＝騎兵和敵人的距離，\n//   小於或等於騎兵的射程（me.range）。\n// distance(me, enemy) 算兩個單位的距離：\n//   橫向差加直向差，斜對角算 2 格。\n//   要交給它整個單位，不是只給座標數字。\n// true／false 是「對／錯」，不加引號\n//   （\"true\" 加了引號就變成文字）。\n// 判斷的寫法：if (條件) { 成立就做這裡 }\n//   想分兩邊就接 else { … }\n//   例如距離 {{exDist}}、射程 {{exRange}}：\n//   {{exDist}} <= {{exRange}} 是 {{exAns}}。\n// enemy.alive：還活著是 true，陣亡是 false。\n// return 一執行函式就立刻結束，所以\n//   要先檢查的特殊情況要寫在前面。\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction canAttack(me, enemy) {\n  // 在這裡寫你的判斷\n  // 打得到就 return true，打不到就 return false\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "params": {
+    "exDist": 2,
+    "exRange": 3,
+    "exAns": "成立（true）"
+  },
   "toolbox": {
     "new": [
       "syntax-if",
@@ -23,10 +29,11 @@
       "op-lte",
       "op-not",
       "op-eq",
+      "value-boolean",
       "fn-distance",
       "prop-range",
       "prop-alive",
-      "value-boolean"
+      "syntax-return-early"
     ],
     "review": [
       "syntax-onturn",
@@ -41,9 +48,10 @@
       "fn-attack",
       "syntax-array-index",
       "syntax-dot",
+      "syntax-parameter",
       "prop-x",
-      "value-number",
-      "prop-y"
+      "prop-y",
+      "value-number"
     ]
   },
   "task": {
@@ -87,7 +95,7 @@
       },
       {
         "id": "t3",
-        "label": "距離 2、射程 2 → true（剛好等於也算打得到）",
+        "label": "斜對角距離 2、射程 2 → true（剛好等於也算打得到）",
         "args": [
           {
             "x": 0,
@@ -105,7 +113,7 @@
       },
       {
         "id": "h1",
-        "label": "挑戰：敵人已陣亡 → false（不能再打已倒下的敵人）",
+        "label": "挑戰：敵人已陣亡 → false（距離 1、射程 1，但不能再打已倒下的敵人）",
         "args": [
           {
             "x": 0,
@@ -120,12 +128,34 @@
         ],
         "expected": false,
         "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "挑戰：斜對角算 2 格，距離 2、射程 1 → false（還差一點）",
+        "args": [
+          {
+            "x": 0,
+            "y": 0,
+            "range": 1
+          },
+          {
+            "x": 1,
+            "y": 1,
+            "alive": true
+          }
+        ],
+        "expected": false,
+        "tier": "hard"
       }
     ],
     "variants": [
       {
         "id": "v1",
-        "params": {},
+        "params": {
+          "exDist": 5,
+          "exRange": 4,
+          "exAns": "不成立（false）"
+        },
         "tests": [
           {
             "id": "t1",
@@ -165,16 +195,16 @@
           },
           {
             "id": "t3",
-            "label": "距離 2、射程 2 → true（剛好等於也算打得到）",
+            "label": "斜對角距離 3、射程 3 → true（剛好等於也算打得到）",
             "args": [
               {
                 "x": 0,
                 "y": 0,
-                "range": 2
+                "range": 3
               },
               {
                 "x": 2,
-                "y": 0,
+                "y": 1,
                 "alive": true
               }
             ],
@@ -183,7 +213,7 @@
           },
           {
             "id": "h1",
-            "label": "挑戰：敵人已陣亡 → false（不能再打已倒下的敵人）",
+            "label": "挑戰：敵人已陣亡 → false（距離 1、射程 2，但不能再打已倒下的敵人）",
             "args": [
               {
                 "x": 0,
@@ -198,14 +228,532 @@
             ],
             "expected": false,
             "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：斜對角算 2 格，距離 3、射程 2 → false（還差一點）",
+            "args": [
+              {
+                "x": 0,
+                "y": 0,
+                "range": 2
+              },
+              {
+                "x": 2,
+                "y": 1,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exDist": 3,
+          "exRange": 5,
+          "exAns": "成立（true）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "距離 1、射程 2 → true（打得到）",
+            "args": [
+              {
+                "x": 1,
+                "y": 1,
+                "range": 2
+              },
+              {
+                "x": 2,
+                "y": 1,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "距離 4、射程 2 → false（太遠了）",
+            "args": [
+              {
+                "x": 1,
+                "y": 1,
+                "range": 2
+              },
+              {
+                "x": 5,
+                "y": 1,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "斜對角距離 4、射程 4 → true（剛好等於也算打得到）",
+            "args": [
+              {
+                "x": 1,
+                "y": 1,
+                "range": 4
+              },
+              {
+                "x": 3,
+                "y": 3,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：敵人已陣亡 → false（距離 2、射程 3，但不能再打已倒下的敵人）",
+            "args": [
+              {
+                "x": 1,
+                "y": 1,
+                "range": 3
+              },
+              {
+                "x": 2,
+                "y": 2,
+                "alive": false
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：斜對角算 2 格，距離 2、射程 1 → false（還差一點）",
+            "args": [
+              {
+                "x": 1,
+                "y": 1,
+                "range": 1
+              },
+              {
+                "x": 2,
+                "y": 2,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exDist": 6,
+          "exRange": 4,
+          "exAns": "不成立（false）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "距離 1、射程 1 → true（打得到）",
+            "args": [
+              {
+                "x": 2,
+                "y": 0,
+                "range": 1
+              },
+              {
+                "x": 2,
+                "y": 1,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "距離 5、射程 2 → false（太遠了）",
+            "args": [
+              {
+                "x": 2,
+                "y": 0,
+                "range": 2
+              },
+              {
+                "x": 2,
+                "y": 5,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "斜對角距離 2、射程 2 → true（剛好等於也算打得到）",
+            "args": [
+              {
+                "x": 2,
+                "y": 0,
+                "range": 2
+              },
+              {
+                "x": 3,
+                "y": 1,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：敵人已陣亡 → false（距離 2、射程 2，但不能再打已倒下的敵人）",
+            "args": [
+              {
+                "x": 2,
+                "y": 0,
+                "range": 2
+              },
+              {
+                "x": 2,
+                "y": 2,
+                "alive": false
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：斜對角算 2 格，距離 2、射程 1 → false（還差一點）",
+            "args": [
+              {
+                "x": 2,
+                "y": 0,
+                "range": 1
+              },
+              {
+                "x": 3,
+                "y": 1,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exDist": 7,
+          "exRange": 5,
+          "exAns": "不成立（false）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "距離 1、射程 3 → true（打得到）",
+            "args": [
+              {
+                "x": 0,
+                "y": 2,
+                "range": 3
+              },
+              {
+                "x": 1,
+                "y": 2,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "距離 6、射程 3 → false（太遠了）",
+            "args": [
+              {
+                "x": 0,
+                "y": 2,
+                "range": 3
+              },
+              {
+                "x": 5,
+                "y": 3,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "斜對角距離 4、射程 4 → true（剛好等於也算打得到）",
+            "args": [
+              {
+                "x": 0,
+                "y": 2,
+                "range": 4
+              },
+              {
+                "x": 2,
+                "y": 4,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：敵人已陣亡 → false（距離 1、射程 3，但不能再打已倒下的敵人）",
+            "args": [
+              {
+                "x": 0,
+                "y": 2,
+                "range": 3
+              },
+              {
+                "x": 0,
+                "y": 3,
+                "alive": false
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：斜對角算 2 格，距離 2、射程 1 → false（還差一點）",
+            "args": [
+              {
+                "x": 0,
+                "y": 2,
+                "range": 1
+              },
+              {
+                "x": 1,
+                "y": 3,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exDist": 2,
+          "exRange": 4,
+          "exAns": "成立（true）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "距離 1、射程 1 → true（打得到）",
+            "args": [
+              {
+                "x": 3,
+                "y": 1,
+                "range": 1
+              },
+              {
+                "x": 3,
+                "y": 2,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "距離 3、射程 2 → false（太遠了）",
+            "args": [
+              {
+                "x": 3,
+                "y": 1,
+                "range": 2
+              },
+              {
+                "x": 0,
+                "y": 1,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "斜對角距離 3、射程 3 → true（剛好等於也算打得到）",
+            "args": [
+              {
+                "x": 3,
+                "y": 1,
+                "range": 3
+              },
+              {
+                "x": 4,
+                "y": 3,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：敵人已陣亡 → false（距離 1、射程 2，但不能再打已倒下的敵人）",
+            "args": [
+              {
+                "x": 3,
+                "y": 1,
+                "range": 2
+              },
+              {
+                "x": 4,
+                "y": 1,
+                "alive": false
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：斜對角算 2 格，距離 3、射程 2 → false（還差一點）",
+            "args": [
+              {
+                "x": 3,
+                "y": 1,
+                "range": 2
+              },
+              {
+                "x": 5,
+                "y": 2,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exDist": 7,
+          "exRange": 3,
+          "exAns": "不成立（false）"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "距離 1、射程 2 → true（打得到）",
+            "args": [
+              {
+                "x": 1,
+                "y": 3,
+                "range": 2
+              },
+              {
+                "x": 0,
+                "y": 3,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "距離 6、射程 3 → false（太遠了）",
+            "args": [
+              {
+                "x": 1,
+                "y": 3,
+                "range": 3
+              },
+              {
+                "x": 7,
+                "y": 3,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "斜對角距離 4、射程 4 → true（剛好等於也算打得到）",
+            "args": [
+              {
+                "x": 1,
+                "y": 3,
+                "range": 4
+              },
+              {
+                "x": 3,
+                "y": 5,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：敵人已陣亡 → false（距離 1、射程 3，但不能再打已倒下的敵人）",
+            "args": [
+              {
+                "x": 1,
+                "y": 3,
+                "range": 3
+              },
+              {
+                "x": 2,
+                "y": 3,
+                "alive": false
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：斜對角算 2 格，距離 4、射程 3 → false（還差一點）",
+            "args": [
+              {
+                "x": 1,
+                "y": 3,
+                "range": 3
+              },
+              {
+                "x": 3,
+                "y": 5,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
           }
         ]
       }
     ]
   },
   "hints": {
-    "concept": "「打得到」的意思是：兩者的距離 小於或等於 我的射程（me.range）。符號 <= 就是「小於或等於」。",
-    "pseudo": "如果 distance(me, enemy) <= me.range\n  → 回傳 true\n否則\n  → 回傳 false",
+    "concept": "「打得到」的意思是：距離 <= 射程（<= 是「小於或等於」，剛好相等也算）。\ndistance(me, enemy) 會算出距離：橫向差加直向差，斜對角算 2 格；要把整個單位交給它，不是只給座標數字。\n判斷用 if (條件) { … }：條件成立才做大括號裡的事；不成立想做別的就接 else { … }。true／false 不加引號。\n例如距離 {{exDist}}、射程 {{exRange}}：{{exDist}} <= {{exRange}} 是 {{exAns}}。",
+    "pseudo": "如果 distance(me, enemy) <= me.range\n  → 回傳 true\n否則\n  → 回傳 false\n（挑戰題）已陣亡的敵人（enemy.alive 是 false）不能打：!enemy.alive 讀作「敵人不是活的」，比較「是不是剛好一樣」用 ===（三個等號；一個 = 是放進盒子）。return 一執行函式就立刻結束，所以要把陣亡的檢查寫在最前面。",
     "fillIn": "if (distance(me, enemy) <= ____) {\n  return true;\n}\nreturn false;"
   },
   "skeleton": {
