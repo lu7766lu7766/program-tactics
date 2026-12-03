@@ -15,7 +15,7 @@
     "邊界與極值：roll 剛好等於 critAt 算暴擊（>=），剛好等於 missAt 算失手（<=）；roll 為 0 必失手、99 必暴擊（0 < missAt < critAt < 99）",
     "困難戰場開啟暴擊規則（雙方都會暴擊），拿 1 AP 會輸，拿到 2 AP 以上靠重播看暴擊跳字"
   ],
-  "starterCode": "// 任務：依擲骰點數計算這次攻擊的傷害。\n//   atk 是我的攻擊力，roll 是 0 到 99 的點數。\n//   rule 是規則物件，裡面有三個欄位：\n//   rule.critAt ：暴擊門檻（roll >= rule.critAt）\n//   rule.critMul：暴擊倍率（傷害 = atk * rule.critMul）\n//   rule.missAt ：失手門檻（roll <= rule.missAt）\n// 規則（由上往下檢查，0 < missAt < critAt < 99）：\n//   1. roll >= rule.critAt → 回傳 atk * rule.critMul\n//   2. roll <= rule.missAt → 回傳 0（失手）\n//   3. 其他情況            → 回傳 atk\n// 範例（critAt={{critAt}}, critMul={{critMul}}, missAt={{missAt}}）：\n//   atk={{exAtk}}，roll={{exRollCrit}} → {{exCritDmg}}（暴擊）\n//   atk={{exAtk}}，roll={{exRollMiss}} → 0（失手）\n//   atk={{exAtk}}，roll={{exRollNormal}} → {{exAtk}}（普通）\n// 記得用 rule.critAt、rule.critMul、rule.missAt，\n//   不要寫死數字！挑戰題會換不同規則。\n// 看不懂的字可以查右邊「兵書」分頁。\nfunction calcDamage(atk, roll, rule) {\n  // 在這裡寫 if / else if / else 判斷並 return 傷害\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估暴擊傷害\", calcDamage(me.atk, 90, { critAt: 80, critMul: 2, missAt: 10 }));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "starterCode": "// 任務：依擲骰點數計算這次攻擊的傷害。\n//   atk 是我的攻擊力，roll 是 0 到 99 的點數。\n//   rule 是規則物件，裡面有三個欄位：\n//   rule.critAt ：暴擊門檻\n//   rule.critMul：暴擊倍率\n//   rule.missAt ：失手門檻\n// 規則（0 < missAt < critAt < 99）：\n//   1. 點數大於或等於暴擊門檻 → 攻擊力乘以倍率\n//   2. 點數小於或等於失手門檻 → 0（失手）\n//   3. 其他情況                → 原本的攻擊力\n// 範例（critAt={{critAt}}, critMul={{critMul}}, missAt={{missAt}}）：\n//   atk={{exAtk}}，roll={{exRollCrit}} → {{exCritDmg}}（暴擊）\n//   atk={{exAtk}}，roll={{exRollMiss}} → 0（失手）\n//   atk={{exAtk}}，roll={{exRollNormal}} → {{exAtk}}（普通）\n// 三種情況用 if / else if / else 串起來（>=、<=、*）。\n// 記得讀 rule 裡的欄位，不要把數字寫死，\n//   挑戰題會換不同規則！\n// 看不懂的字可以查右邊「兵書」分頁。\nfunction calcDamage(atk, roll, rule) {\n  // 在這裡寫 if / else if / else 判斷並 return 傷害\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估暴擊傷害\", calcDamage(me.atk, 90, { critAt: 80, critMul: 2, missAt: 10 }));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
   "params": {
     "critAt": 80,
     "critMul": 2,
@@ -893,8 +893,8 @@
     ]
   },
   "hints": {
-    "concept": "有三種結果時，用 if / else if / else 串在一起：電腦由上往下檢查，遇到第一個成立的條件就執行，後面的略過。\n「>=」是大於或等於，「<=」是小於或等於，「*」是乘法（星號）。\n記得用 rule.critAt、rule.critMul、rule.missAt，不要把這版的數字（{{critAt}}、{{critMul}}、{{missAt}}）寫死，因為挑戰題會換規則。\n以這組規則、atk={{exAtk}} 為例：roll={{exRollCrit}} → {{exCritDmg}}、roll={{exRollMiss}} → 0、roll={{exRollNormal}} → {{exAtk}}。",
-    "pseudo": "1. 如果 roll >= rule.critAt\n  → 回傳 atk * rule.critMul\n2. 否則如果（else if）roll <= rule.missAt\n  → 回傳 0\n3. 否則（else）\n  → 回傳 atk\n（挑戰題提醒）剛好等於 critAt 算暴擊（>=）、剛好等於 missAt 算失手（<=），且要讀 rule 裡的欄位。",
+    "concept": "有三種結果時，用 if / else if / else 串在一起：電腦由上往下檢查，遇到第一個成立的條件就執行，後面的略過。\n「大於或等於」寫成 >=，「小於或等於」寫成 <=，「乘」寫成 *（星號）。\n記得讀 rule 物件裡的 critAt、critMul、missAt，不要把這版的數字（{{critAt}}、{{critMul}}、{{missAt}}）寫死，因為挑戰題會換規則。\n以這組規則、atk={{exAtk}} 為例：roll={{exRollCrit}} → {{exCritDmg}}、roll={{exRollMiss}} → 0、roll={{exRollNormal}} → {{exAtk}}。",
+    "pseudo": "1. 如果 roll >= rule.critAt\n  → 回傳暴擊傷害（攻擊力乘以倍率）\n2. 否則如果（else if）roll <= rule.missAt\n  → 回傳 0\n3. 否則（else）\n  → 回傳原本的 atk\n（挑戰題提醒）剛好等於門檻也要算暴擊（>=）或失手（<=），且要讀 rule 裡的欄位。",
     "fillIn": "if (roll >= rule.critAt) {\n  return ____ * ____;\n} else if (roll <= ____) {\n  return 0;\n} else {\n  return ____;\n}"
   },
   "skeleton": {
