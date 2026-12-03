@@ -108,3 +108,88 @@
   - 本目錄內之向量圖示（`favicon.svg`）與程式化後製衍生圖檔為專案原創，可供本教育網站自由使用與部署。
   - 透過 **Stable Diffusion XL Base 1.0**（CreativeML Open RAIL++-M License）生成之影像產出，於該授權條款下允許商業及非商業、教育網站免費使用、重製與改作（不含限制用途之違規使用）。
   - 去背輔助工具 `rembg`（MIT License）僅作為遮罩擷取處理；`bria-rmbg-2.0` 權重僅用於本地／Colab 去背處理階段，模型本身不隨本儲存庫散布。
+
+---
+
+## 五、SRPG 戰場地形與單位精靈素材（`apps/workbench/public/art/srpg/`）
+
+依 [SRPG 戰場美術規格](../../../docs/srpg-art-spec.md) 製作全套原創 Q 版（約 2.5 頭身）手繪插畫風戰場資產（`64×64` 1x 與 `128×128` @2x WebP），共 **50 檔**、合計 **`122,002 B`（`119.14 KB` ≤ `600 KB` 上限）**。總覽圖置於 [`srpg-preview.png`](./srpg-preview.png)（`1400×1624`，`636,107 B`），包含 7×5 無縫示範戰場、雙陣營 `idle`／`attack` 並排對照與 `32px` 辨識度測試。
+
+### 1. SRPG 素材清冊與規格驗證
+
+- **大小上限**：1x 單檔 ≤ `12 KB`（實測最大 `2.19 KB`）、@2x 單檔 ≤ `30 KB`（實測最大 `4.82 KB`）、全部合計 ≤ `600 KB`（實測 `119.14 KB`）。
+- **對位與透明**：所有單位預設**面向右**（敵方由前端水平翻轉面向左），背景全透明，腳底實測對齊畫布底部往上 **`6 px`（1x）／`12 px`（@2x）**；`blue`（石青 `#2B5B84`）與 `ochre`（赭黃 `#C08A2E`）雙陣營透過共用模板定色，經逐像素比對**剪影 100% 一致**。
+
+| 檔名 | 用途 | 尺寸（px） | 檔案大小 | 備註 |
+|---|---|---|---|---|
+| `tile-grass-a.webp` | 一般草地格 A（依座標雜湊選用） | `64×64` | `244 B` (`0.24 KB`) | 無縫拼接 |
+| `tile-grass-a@2x.webp` | 一般草地格 A `@2x` | `128×128` | `438 B` (`0.43 KB`) | 無縫拼接 |
+| `tile-grass-b.webp` | 一般草地格 B（碎石與野花點綴） | `64×64` | `246 B` (`0.24 KB`) | 無縫拼接 |
+| `tile-grass-b@2x.webp` | 一般草地格 B `@2x` | `128×128` | `520 B` (`0.51 KB`) | 無縫拼接 |
+| `tile-grass-c.webp` | 一般草地格 C（草叢變化） | `64×64` | `218 B` (`0.21 KB`) | 無縫拼接 |
+| `tile-grass-c@2x.webp` | 一般草地格 C `@2x` | `128×128` | `486 B` (`0.47 KB`) | 無縫拼接 |
+| `tile-mountain.webp` | 障礙地形：山嶽（站在同色無縫草地上） | `64×64` | `1,038 B` (`1.01 KB`) | 不可通行 |
+| `tile-mountain@2x.webp` | 障礙地形：山嶽 `@2x` | `128×128` | `2,318 B` (`2.26 KB`) | 不可通行 |
+| `tile-water.webp` | 障礙地形：河池水域（站在同色無縫草地上） | `64×64` | `1,060 B` (`1.04 KB`) | 不可通行 |
+| `tile-water@2x.webp` | 障礙地形：河池水域 `@2x` | `128×128` | `2,448 B` (`2.39 KB`) | 不可通行 |
+| `tile-wall.webp` | 障礙地形：城牆關門（站在同色無縫草地上） | `64×64` | `984 B` (`0.96 KB`) | 不可通行 |
+| `tile-wall@2x.webp` | 障礙地形：城牆關門 `@2x` | `128×128` | `1,712 B` (`1.67 KB`) | 不可通行 |
+| `tile-forest.webp` | 障礙地形：密林（站在同色無縫草地上） | `64×64` | `952 B` (`0.93 KB`) | 不可通行 |
+| `tile-forest@2x.webp` | 障礙地形：密林 `@2x` | `128×128` | `2,092 B` (`2.04 KB`) | 不可通行 |
+| `unit-cavalry-blue-idle.webp` | 我方騎兵（`knight-`）待命 | `64×64` | `2,068 B` (`2.02 KB`) | 透明底、腳底距底 6px |
+| `unit-cavalry-blue-idle@2x.webp` | 我方騎兵待命 `@2x` | `128×128` | `4,488 B` (`4.38 KB`) | 透明底、腳底距底 12px |
+| `unit-cavalry-blue-attack.webp` | 我方騎兵衝鋒刺槍攻擊 | `64×64` | `2,132 B` (`2.08 KB`) | 透明底、腳底距底 6px |
+| `unit-cavalry-blue-attack@2x.webp` | 我方騎兵攻擊 `@2x` | `128×128` | `4,530 B` (`4.42 KB`) | 透明底、腳底距底 12px |
+| `unit-cavalry-ochre-idle.webp` | 敵方騎兵（`knight-`）待命 | `64×64` | `2,128 B` (`2.08 KB`) | 透明底、與我方同剪影 |
+| `unit-cavalry-ochre-idle@2x.webp` | 敵方騎兵待命 `@2x` | `128×128` | `4,648 B` (`4.54 KB`) | 透明底、與我方同剪影 |
+| `unit-cavalry-ochre-attack.webp` | 敵方騎兵衝鋒刺槍攻擊 | `64×64` | `2,164 B` (`2.11 KB`) | 透明底、與我方同剪影 |
+| `unit-cavalry-ochre-attack@2x.webp` | 敵方騎兵攻擊 `@2x` | `128×128` | `4,604 B` (`4.50 KB`) | 透明底、與我方同剪影 |
+| `unit-archer-blue-idle.webp` | 我方弓兵（`archer-`）待命 | `64×64` | `1,804 B` (`1.76 KB`) | 透明底、腳底距底 6px |
+| `unit-archer-blue-idle@2x.webp` | 我方弓兵待命 `@2x` | `128×128` | `3,882 B` (`3.79 KB`) | 透明底、腳底距底 12px |
+| `unit-archer-blue-attack.webp` | 我方弓兵拉弓射箭攻擊 | `64×64` | `2,154 B` (`2.10 KB`) | 透明底、腳底距底 6px |
+| `unit-archer-blue-attack@2x.webp` | 我方弓兵攻擊 `@2x` | `128×128` | `4,832 B` (`4.72 KB`) | 透明底、腳底距底 12px |
+| `unit-archer-ochre-idle.webp` | 敵方弓兵（`archer-`）待命 | `64×64` | `1,840 B` (`1.80 KB`) | 透明底、與我方同剪影 |
+| `unit-archer-ochre-idle@2x.webp` | 敵方弓兵待命 `@2x` | `128×128` | `3,966 B` (`3.87 KB`) | 透明底、與我方同剪影 |
+| `unit-archer-ochre-attack.webp` | 敵方弓兵拉弓射箭攻擊 | `64×64` | `2,164 B` (`2.11 KB`) | 透明底、與我方同剪影 |
+| `unit-archer-ochre-attack@2x.webp` | 敵方弓兵攻擊 `@2x` | `128×128` | `4,936 B` (`4.82 KB`) | 透明底、與我方同剪影 |
+| `unit-infantry-blue-idle.webp` | 我方步兵（`soldier-`）待命 | `64×64` | `1,696 B` (`1.66 KB`) | 透明底、腳底距底 6px |
+| `unit-infantry-blue-idle@2x.webp` | 我方步兵待命 `@2x` | `128×128` | `3,578 B` (`3.49 KB`) | 透明底、腳底距底 12px |
+| `unit-infantry-blue-attack.webp` | 我方步兵揮戟斬擊 | `64×64` | `2,166 B` (`2.12 KB`) | 透明底、腳底距底 6px |
+| `unit-infantry-blue-attack@2x.webp` | 我方步兵攻擊 `@2x` | `128×128` | `4,584 B` (`4.48 KB`) | 透明底、腳底距底 12px |
+| `unit-infantry-ochre-idle.webp` | 敵方步兵（`soldier-`）待命 | `64×64` | `1,766 B` (`1.72 KB`) | 透明底、與我方同剪影 |
+| `unit-infantry-ochre-idle@2x.webp` | 敵方步兵待命 `@2x` | `128×128` | `3,736 B` (`3.65 KB`) | 透明底、與我方同剪影 |
+| `unit-infantry-ochre-attack.webp` | 敵方步兵揮戟斬擊 | `64×64` | `2,242 B` (`2.19 KB`) | 透明底、與我方同剪影 |
+| `unit-infantry-ochre-attack@2x.webp` | 敵方步兵攻擊 `@2x` | `128×128` | `4,728 B` (`4.62 KB`) | 透明底、與我方同剪影 |
+| `unit-shield-blue-idle.webp` | 我方盾兵（`guard-`）持大盾待命 | `64×64` | `1,356 B` (`1.32 KB`) | 透明底、腳底距底 6px |
+| `unit-shield-blue-idle@2x.webp` | 我方盾兵待命 `@2x` | `128×128` | `2,698 B` (`2.63 KB`) | 透明底、腳底距底 12px |
+| `unit-shield-blue-attack.webp` | 我方盾兵頂盾刺矛攻擊 | `64×64` | `1,746 B` (`1.71 KB`) | 透明底、腳底距底 6px |
+| `unit-shield-blue-attack@2x.webp` | 我方盾兵攻擊 `@2x` | `128×128` | `3,698 B` (`3.61 KB`) | 透明底、腳底距底 12px |
+| `unit-shield-ochre-idle.webp` | 敵方盾兵（`guard-`）持大盾待命 | `64×64` | `1,442 B` (`1.41 KB`) | 透明底、與我方同剪影 |
+| `unit-shield-ochre-idle@2x.webp` | 敵方盾兵待命 `@2x` | `128×128` | `2,828 B` (`2.76 KB`) | 透明底、與我方同剪影 |
+| `unit-shield-ochre-attack.webp` | 敵方盾兵頂盾刺矛攻擊 | `64×64` | `1,780 B` (`1.74 KB`) | 透明底、與我方同剪影 |
+| `unit-shield-ochre-attack@2x.webp` | 敵方盾兵攻擊 `@2x` | `128×128` | `3,754 B` (`3.67 KB`) | 透明底、與我方同剪影 |
+| `unit-bandit-ochre-idle.webp` | 黃巾賊（`slime-`）待命（頭綁黃巾＋木棒） | `64×64` | `1,484 B` (`1.45 KB`) | 透明底、僅敵方 |
+| `unit-bandit-ochre-idle@2x.webp` | 黃巾賊待命 `@2x` | `128×128` | `3,172 B` (`3.10 KB`) | 透明底、僅敵方 |
+| `unit-bandit-ochre-attack.webp` | 黃巾賊重擊揮棒攻擊 | `64×64` | `2,046 B` (`2.00 KB`) | 透明底、僅敵方 |
+| `unit-bandit-ochre-attack@2x.webp` | 黃巾賊攻擊 `@2x` | `128×128` | `4,406 B` (`4.30 KB`) | 透明底、僅敵方 |
+
+### 2. 工具鏈、生成提示詞與一致性做法
+
+1. **Google Colab T4 GPU（`colab` CLI）探索與紋理生成**：
+   - 模型：`stabilityai/stable-diffusion-xl-base-1.0` 搭配 `madebyollin/sdxl-vae-fp16-fix`（`EulerDiscreteScheduler`）。
+   - 去背測試：改採商業授權友善之 `rembg` 搭配 **`isnet-general-use`**（Apache-2.0 License；已停用前次 CC-BY-NC 之 `bria-rmbg-2.0`）。
+   - **無縫水彩與礦物顆粒紋理**（於 SDXL `Conv2d` 啟用 `padding_mode="circular"`）：
+     - `tex_meadow_wash`（seed `3101`）：`seamless soft flat watercolor wash on xuan paper, gentle muted sage green #8FA373 and warm sand #D8CBB1, subtle organic brush mottling, very minimal, no lines, no objects`
+     - `tex_mineral_grain`（seed `3102`）：`seamless flat gouache mineral pigment texture on handmade paper, neutral warm off-white #E5E0D5, subtle fine brush grain, uniform flat lighting, no shapes, no borders`
+   - **初稿設計探索**（Text2Img seeds `1101`–`1105`、`2101`–`2501`，並以 Img2Img `strength=0.58` 測試 `attack` 姿態變化）：
+     - 因 SDXL 直接產圖在 64×64 縮圖下容易出現朝向不穩（偶爾面左）、多視角構圖或 idle/attack 角色服飾漂移，依規格採「**SDXL 產生設計稿與無縫紋理 ＋ 本地 8×/4× 超取樣向量手繪重繪**」雙階段製作。
+2. **本地向量重繪與無縫／一致性控制**：
+   - **共享角色骨架與共用 SVG 模板**：五兵種共用同一組 2.5 頭身頭部、墨線寬（`14–15px@512` ≈ `2px@64`、`4px@128`）與單層賽璐珞陰影；同兵種之 `idle` 與 `attack` 沿用完全相同頭盔、臉部、護甲與靴子，僅切換四肢與武器揮動／射擊動態；`blue` 與 `ochre` 以相同向量模板套用石青／赭黃色票，確保剪影像素零誤差。
+   - **地形無縫拼接**：將 SDXL `tex_meadow_wash` 做週期性高通濾波消除區塊接縫，搭配 `tex_mineral_grain` 紙張紋理與四邊邊緣平滑歸一化，使 3 張草地與 4 張障礙物邊界完全無接縫。
+   - **後製與輸出**：Google Chrome Headless `512×512` 算圖 → Python 3 + Pillow + NumPy 疊合礦物顆粒並精準校準腳底至距底 `6px@64`／`12px@128` → `cwebp -q 85/86 -alpha_q 95 -m 6` 壓縮輸出。
+
+### 3. 授權聲明（SRPG 素材）
+
+- **Stable Diffusion XL Base 1.0**（CreativeML Open RAIL++-M License）與 **sdxl-vae-fp16-fix**（Open RAIL++-M）：允許本教學網站之商業／非商業／教育用途免費使用、改作與部署。
+- **rembg**（MIT License）與 **isnet-general-use**（DIS / IS-Net，Apache-2.0 License）：允許商業使用，且僅用於 Colab 階段設計稿去背，權重不隨本儲存庫散布。
+- 最終 50 檔向量重繪與紋理合成圖檔為專案原創，無臨摹任何既有商業遊戲或真實歷史人物肖像。
