@@ -1,9 +1,11 @@
 import {
   DEFAULT_CLASS_CAPACITY,
+  EXIT_TICKET_REASONS,
   JOIN_LOCK_MINUTES,
   JOIN_MAX_FAILURES,
   type BatchResultRow,
   type ClassAIEntry,
+  type BattleSummary,
   type ClassInfo,
   type ExitTicket,
   type GhostEntry,
@@ -186,6 +188,73 @@ function isLossOutcome(outcome: Outcome): boolean {
   return outcome === 'lose' || outcome === 'error' || outcome === 'timeout';
 }
 
+const MAX_EXIT_TICKET_NOTE_LENGTH = 100;
+
+/** 匯出用：歷史資料中格式異常的數字欄位一律當 0，不拋錯。 */
+function safeCount(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0;
+}
+
+function reqInt(v: unknown, label: string): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || !Number.isInteger(v)) {
+    throw invalid(`參數「${label}」必須是整數。`);
+  }
+  return v;
+}
+
+function reqNonNegInt(v: unknown, label: string): number {
+  const n = reqInt(v, label);
+  if (n < 0) throw invalid(`參數「${label}」不可為負數。`);
+  return n;
+}
+
+function reqBool(v: unknown, label: string): boolean {
+  if (typeof v !== 'boolean') throw invalid(`參數「${label}」必須是 true 或 false。`);
+  return v;
+}
+
+/** 依 ExitTicket 契約逐欄檢查（儲存層沒有 trace，只檢查型別與範圍）。 */
+function validateExitTicket(t: unknown): asserts t is ExitTicket {
+  if (!isPlainObject(t)) throw invalid('缺少出場單 ticket。');
+  reqInt(t.line, 'ticket.line');
+  reqInt(t.stepSeq, 'ticket.stepSeq');
+  reqInt(t.battleSeed, 'ticket.battleSeed');
+  if (typeof t.reason !== 'string' || !(EXIT_TICKET_REASONS as readonly string[]).includes(t.reason)) {
+    throw invalid('出場單 reason 格式錯誤。');
+  }
+  if (typeof t.note !== 'string' || t.note.length > MAX_EXIT_TICKET_NOTE_LENGTH) {
+    throw invalid(`出場單說明必須是字串，且不超過 ${MAX_EXIT_TICKET_NOTE_LENGTH} 字。`);
+  }
+  reqBool(t.diagnosedSample, 'ticket.diagnosedSample');
+  reqBool(t.lineVerified, 'ticket.lineVerified');
+  if (t.reasonMatched !== undefined) reqBool(t.reasonMatched, 'ticket.reasonMatched');
+}
+
+function validateTestReport(r: unknown): asserts r is TestReport {
+  if (!isPlainObject(r)) throw invalid('缺少測資報告 report。');
+  reqString(r.levelId, 'report.levelId', 100);
+  reqBool(r.usedSkeleton, 'report.usedSkeleton');
+  if (!Array.isArray(r.results)) {
+    throw invalid('測資報告 results 必須是陣列。');
+  }
+  for (const key of ['basicPassed', 'basicTotal', 'hardPassed', 'hardTotal', 'actionPoints'] as const) {
+    reqNonNegInt(r[key], `report.${key}`);
+  }
+}
+
+function validateBattleSummary(b: unknown): asserts b is BattleSummary {
+  if (!isPlainObject(b)) throw invalid('缺少對戰摘要 summary。');
+  reqInt(b.seed, 'summary.seed');
+  reqNonNegInt(b.actionPointsPerTurn, 'summary.actionPointsPerTurn');
+  if (typeof b.outcome !== 'string' || !OUTCOMES.includes(b.outcome)) {
+    throw invalid('對戰摘要 outcome 格式錯誤。');
+  }
+  reqNonNegInt(b.turns, 'summary.turns');
+  if (b.opponentCodeHash !== undefined && (typeof b.opponentCodeHash !== 'string' || b.opponentCodeHash.length > 200)) {
+    throw invalid('對戰摘要 opponentCodeHash 格式錯誤。');
+  }
+}
+
 function validateSubmission(s: unknown): asserts s is Submission {
   if (!isPlainObject(s)) throw invalid('提交資料格式錯誤。');
   if (typeof s.submissionId !== 'string' || s.submissionId.trim().length === 0 || s.submissionId.length > 100) {
@@ -210,13 +279,13 @@ function validateSubmission(s: unknown): asserts s is Submission {
   }
   switch (s.kind) {
     case 'tests':
-      if (!isPlainObject(s.report)) throw invalid('缺少測資報告 report。');
+      validateTestReport(s.report);
       return;
     case 'battle':
-      if (!isPlainObject(s.summary)) throw invalid('缺少對戰摘要 summary。');
+      validateBattleSummary(s.summary);
       return;
     case 'exit-ticket':
-      if (!isPlainObject(s.ticket)) throw invalid('缺少出場單 ticket。');
+      validateExitTicket(s.ticket);
       return;
     case 'ai':
       return;
@@ -458,9 +527,12 @@ export function createSyncStorage(adapters: StorageAdapters, caller: Caller): Sy
         throw invalid('請輸入加入代碼。');
       }
       const code = rawCode.trim().toUpperCase();
+      // 鎖外先擋一次（省下搶鎖），但真正的判斷在鎖內：
+      // 同時送出的猜碼請求都可能在鎖外通過，必須進鎖後再檢查一次，否則可繞過 5 次鎖定。
       assertJoinNotLocked();
 
       return withLock<JoinClassResult>(() => {
+        assertJoinNotLocked();
         const cls = code ? readClasses().find((c) => c.joinCode === code) : undefined;
         if (!cls) {
           recordJoinFailure();
@@ -899,10 +971,10 @@ export function createSyncStorage(adapters: StorageAdapters, caller: Caller): Sy
 
         if (kind === 'tests') {
           const report = parseJsonSafe<TestReport>(payloadJson);
-          if (report) group.latestTests = report;
+          if (isPlainObject(report)) group.latestTests = report;
         } else if (kind === 'exit-ticket') {
           const ticket = parseJsonSafe<ExitTicket>(payloadJson);
-          if (ticket) group.latestTicket = ticket;
+          if (isPlainObject(ticket)) group.latestTicket = ticket;
         }
       }
 
@@ -916,11 +988,11 @@ export function createSyncStorage(adapters: StorageAdapters, caller: Caller): Sy
           alias: g.alias,
           classId,
           levelId: g.levelId,
-          basicPassed: g.latestTests?.basicPassed ?? 0,
-          basicTotal: g.latestTests?.basicTotal ?? 0,
-          hardPassed: g.latestTests?.hardPassed ?? 0,
-          hardTotal: g.latestTests?.hardTotal ?? 0,
-          usedSkeleton: g.latestTests?.usedSkeleton ?? false,
+          basicPassed: safeCount(g.latestTests?.basicPassed),
+          basicTotal: safeCount(g.latestTests?.basicTotal),
+          hardPassed: safeCount(g.latestTests?.hardPassed),
+          hardTotal: safeCount(g.latestTests?.hardTotal),
+          usedSkeleton: g.latestTests?.usedSkeleton === true,
           exitTicketLevel: computeExitTicketLevel(g.latestTicket),
           pasteEvents: g.maxPasteEvents,
           lastSubmittedAt: g.lastSubmittedAt,

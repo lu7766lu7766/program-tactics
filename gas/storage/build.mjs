@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -45,6 +45,9 @@ function collectSolutions(dir) {
 
 const solutions = collectSolutions(levelsDir);
 
+// 打包前先清空輸出資料夾：避免 v1 的 Workbench.html、LoadTest.html 等舊檔殘留，被 clasp push 一起推上去。
+// （collectSolutions 已先成功，標準解缺失時不會清掉既有產物。）
+rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 
 // GAS 只會把頂層函式當成可呼叫的進入點。這裡刻意只留 doGet 與 doPost（Web App 觸發器），

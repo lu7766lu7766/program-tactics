@@ -56,6 +56,22 @@ afterAll(() => {
   }
 });
 
+describe('build.mjs 清空輸出資料夾', () => {
+  it('打包前先清掉 outDir 內的舊檔（v1 的 Workbench.html、LoadTest.html、子資料夾），產物只剩 Code.gs 與 appsscript.json', () => {
+    const dir = join(makeTempDir('pt-gas-clean-'), 'out');
+    mkdirSync(join(dir, 'old-sub'), { recursive: true });
+    writeFileSync(join(dir, 'Workbench.html'), '<html>v1</html>');
+    writeFileSync(join(dir, 'LoadTest.html'), '<html>v1</html>');
+    writeFileSync(join(dir, 'old-sub', 'x.txt'), 'x');
+    const res = runBuildScript(['--out-dir', dir]);
+    expect(res.status, res.stderr).toBe(0);
+    expect(existsSync(join(dir, 'Workbench.html'))).toBe(false);
+    expect(existsSync(join(dir, 'LoadTest.html'))).toBe(false);
+    expect(existsSync(join(dir, 'old-sub'))).toBe(false);
+    expect(readdirSync(dir).sort()).toEqual(['Code.gs', 'appsscript.json']);
+  });
+});
+
 describe('build.mjs 打包產物', () => {
   it('只產生 Code.gs 與 appsscript.json（沒有 Workbench／LoadTest／任何 HTML）', () => {
     expect(readdirSync(outDir).sort()).toEqual(['Code.gs', 'appsscript.json']);
