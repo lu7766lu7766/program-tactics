@@ -766,8 +766,8 @@
     ]
   },
   "hints": {
-    "concept": "這關要自己從空白寫出整個函式：function healAmount(unit, potion) { … }。名字要和題目一模一樣，兩個參數用逗號隔開；unit、potion 是測資傳進來的，不用自己宣告。\n實際補血量不會讓血量超過上限：血量 {{exHp}}／上限 {{exMax}}，缺 {{exLack}} 點，藥效 {{exPotion}}，實際補 {{exHeal}} 點。它是「藥效」和「缺的血」中比較小的那個，比較小的用 Math.min（兵書有寫，括號裡放兩個數字，例如 Math.min(3, 8) 得到 3）。\n「缺的血」是血量上限（unit.maxHp）減掉目前血量（unit.hp）。",
-    "pseudo": "1. 寫出函式的第一行：function 名字(參數一, 參數二) {，名字是 healAmount，兩個參數依序是單位 unit 和藥效 potion\n2. 算出「缺的血」：血量上限 maxHp 減掉目前血量 hp\n3. 在「藥效」和「缺的血」之中取較小的（Math.min），那就是實際補血量\n4. 用 return 把實際補血量交回去，最後補上結尾的 }\n（挑戰題）已陣亡的單位（!unit.alive）不能補血，要 return 0。return 一執行函式就立刻結束，所以陣亡的檢查要寫在最前面。",
+    "concept": "這關要自己從空白寫出整個函式，不是改現成的。函式的格式看起始碼註解；名字要和題目一模一樣，兩個參數是測資傳進來的，不用自己宣告。\n實際補血量不會讓血量超過上限：血量 {{exHp}}／上限 {{exMax}}，缺 {{exLack}} 點，藥效 {{exPotion}}，實際補 {{exHeal}} 點。它是「藥效」和「缺的血」中比較小的那個。\n取兩個數字中比較小的，用兵書的 Math.min，括號裡放兩個數字。例如想從金幣 gold 和上限 limit 取小的，就寫 Math.min(gold, limit)。\n「缺的血」是血量上限減掉目前血量。",
+    "pseudo": "1. 寫出函式的第一行：function、名字 healAmount、括號裡兩個參數（用逗號隔開）、左大括號\n2. 算出「缺的血」：血量上限減掉目前血量\n3. 「藥效」和「缺的血」取比較小的（兵書的 Math.min），那就是實際補血量\n4. 用 return 把實際補血量交回去，最後補上結尾的大括號\n（挑戰題）已陣亡的單位不能補血，要回傳 0；return 一執行函式就立刻結束，所以這個檢查要寫在最前面。",
     "fillIn": "function healAmount(unit, potion) {\n  // 挑戰題：陣亡要先 return 0，寫在這一行的前面\n  return Math.min(potion, ____);   // ____ 放「缺的血」\n}"
   },
   "skeleton": {
