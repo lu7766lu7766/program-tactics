@@ -4,7 +4,7 @@
  * 純裝飾：對輔助科技只提供一句說明，內部元素全部 aria-hidden。
  */
 
-import { drawBoard } from '../replay/board-canvas';
+import { drawBoard, onBoardArtReady } from '../replay/board-canvas';
 import { fitCell } from '../replay/board-geometry';
 import { ReplayModel } from '../replay/replay-model';
 import { ART_FILES, probeArt } from '../theme/art';
@@ -74,6 +74,10 @@ export function buildLoginHero(): LoginHero {
 
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => draw()) : null;
   ro?.observe(wrap);
+  // 棋盤美術圖載好時補畫一次（reduced-motion 沒有循環動畫，不補畫就會一直是佔位版）
+  const offArt = onBoardArtReady(() => {
+    if (!disposed) draw();
+  });
 
   if (prefersReducedMotion()) {
     idx = demoStillFrame(model.length);
@@ -90,6 +94,7 @@ export function buildLoginHero(): LoginHero {
       disposed = true;
       stop();
       ro?.disconnect();
+      offArt();
       document.removeEventListener('visibilitychange', onVisibility);
     },
   };

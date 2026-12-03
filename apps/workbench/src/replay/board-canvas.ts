@@ -115,6 +115,24 @@ function drawWall(ctx: CanvasRenderingContext2D, px: number, py: number, cell: n
  */
 const boardArt: { grain?: HTMLImageElement; mountain?: HTMLImageElement; wall?: HTMLImageElement } = {};
 let boardArtRequested = false;
+const boardArtListeners = new Set<() => void>();
+
+/**
+ * 訂閱「棋盤圖載好了」：每載好一張圖就呼叫一次回呼，讓畫面重繪一次。
+ * 沒有循環動畫的畫面（reduced-motion 的登入頁、還沒按播放的重播器）不訂閱的話，會一直停在程式畫的佔位版。
+ * 回傳取消訂閱的函式。
+ */
+export function onBoardArtReady(cb: () => void): () => void {
+  boardArtListeners.add(cb);
+  return () => {
+    boardArtListeners.delete(cb);
+  };
+}
+
+/** 目前還在訂閱「美術圖載好」的數量（測試用，確認沒有洩漏） */
+export function boardArtListenerCount(): number {
+  return boardArtListeners.size;
+}
 
 export function preloadBoardArt(): void {
   if (boardArtRequested || typeof Image === 'undefined') return;
@@ -123,7 +141,9 @@ export function preloadBoardArt(): void {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
-      if (img.naturalWidth > 0) boardArt[key] = img;
+      if (img.naturalWidth <= 0) return;
+      boardArt[key] = img;
+      for (const cb of [...boardArtListeners]) cb();
     };
     img.src = artUrl(file);
   };
@@ -284,9 +304,13 @@ export function drawBoard(canvas: HTMLCanvasElement, opts: BoardDrawOptions): vo
       const bx = cx - bw / 2;
       const by = u.y * cell + cell - bh - 3;
       const ratio = Math.max(0, Math.min(1, u.hp / u.maxHp));
-      ctx.fillStyle = withAlpha(pal.ink, 0.5);
+      const teamColor = u.team === 'player' ? pal.azurite : pal.ochre;
+      // 外框（墨）→ 失去的血量是淡底 → 剩餘血量是陣營實色（我方石青、敵方赭黃）；血量剩 40% 以下改朱砂示警
+      ctx.fillStyle = withAlpha(pal.ink, 0.6);
       ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
-      ctx.fillStyle = ratio > 0.4 ? pal.xuan : pal.cinnabar;
+      ctx.fillStyle = withAlpha(pal.xuan, 0.4);
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = ratio > 0.4 ? teamColor : pal.cinnabar;
       ctx.fillRect(bx, by, bw * ratio, bh);
     }
     ctx.globalAlpha = 1;

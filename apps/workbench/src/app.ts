@@ -889,7 +889,7 @@ export class WorkbenchApp {
     this.unsubEngine?.();
     this.unsubQueue?.();
     if (this.tickTimer !== undefined) clearInterval(this.tickTimer);
-    this.replayer?.pause();
+    this.replayer?.dispose();
     this.tally.dispose();
     this.deps.root.classList.remove('is-workbench');
   }

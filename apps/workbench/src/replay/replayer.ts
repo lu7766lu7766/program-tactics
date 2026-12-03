@@ -6,7 +6,7 @@
 import type { Trace } from '@pt/contracts';
 import { translateError } from '../errors/translate';
 import { h, setChildren } from '../ui/dom';
-import { drawBoard, fitCell, pointToCell } from './board-canvas';
+import { drawBoard, fitCell, onBoardArtReady, pointToCell } from './board-canvas';
 import { ENGINE_ERROR_PREFIX } from '@pt/contracts';
 import { unitDisplayName, unitGlyph } from '../theme/units';
 import { ReplayModel, describeStep, type ReplayFrame } from './replay-model';
@@ -45,6 +45,9 @@ export class Replayer {
   private model: ReplayModel | null = null;
   private idx = 0;
   private timer: ReturnType<typeof setInterval> | undefined;
+  private disposed = false;
+  private resizeObserver: ResizeObserver | null = null;
+  private offBoardArt: (() => void) | null = null;
 
   private readonly empty: HTMLElement;
   private readonly body: HTMLElement;
@@ -118,8 +121,11 @@ export class Replayer {
     });
     this.canvas.addEventListener('click', (e) => this.onBoardClick(e));
     if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => this.render()).observe(this.canvasWrap);
+      this.resizeObserver = new ResizeObserver(() => this.render());
+      this.resizeObserver.observe(this.canvasWrap);
     }
+    // 棋盤美術圖晚於第一次繪製載好時，補畫一次（否則沒在播放的棋盤會停在佔位版）
+    this.offBoardArt = onBoardArtReady(() => this.render());
     this.setTrace(null);
   }
 
@@ -214,7 +220,18 @@ export class Replayer {
     this.inspectBox.textContent = `${unitDisplayName(u)}（${unitGlyph(u)}・${u.team === 'player' ? '我方' : '敵方'}）　${u.alive ? `血量 ${u.hp}／${u.maxHp}` : '已陣亡'}　攻擊 ${u.atk}　射程 ${u.range}　移動 ${u.move}　位置 (${u.x}, ${u.y})`;
   }
 
+  /** 離開關卡／重建重播器時呼叫：停掉播放、取消美術圖訂閱、中斷 ResizeObserver；之後任何重繪都不再發生 */
+  dispose(): void {
+    this.disposed = true;
+    this.pause();
+    this.offBoardArt?.();
+    this.offBoardArt = null;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+  }
+
   private render(): void {
+    if (this.disposed) return;
     const model = this.model;
     if (!model) return;
     const frame = model.frame(this.idx);

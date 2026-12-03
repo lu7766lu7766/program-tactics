@@ -22,6 +22,16 @@ export function artUrl(file: string): string {
   return `${base}art/${file}`;
 }
 
+/** 同一張圖的 @2x 版網址（`a.webp` → `a@2x.webp`）；給 `<img srcset>` 用 */
+export function art2xUrl(url: string): string {
+  return url.replace(/(\.[a-z0-9]+)$/i, '@2x$1');
+}
+
+/** `<img srcset>` 的值：1x 用原圖、2x 用 @2x 版 */
+export function artSrcset(url: string): string {
+  return `${url} 1x, ${art2xUrl(url)} 2x`;
+}
+
 /** 圖存在（能載入）回網址，否則回 null；同一個檔只會探測一次 */
 export function probeArt(file: string): Promise<string | null> {
   const hit = cache.get(file);

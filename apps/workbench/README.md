@@ -13,14 +13,16 @@ Vite＋TypeScript 單頁應用，不用框架，部署在 **Vercel（靜態網�
 |---|---|
 | `src/styles/tokens.css` | 色票（`:root` 自訂屬性，canvas 也從這裡讀）、字型、字級（12／14／16／20／28／40）、按鈕與表單、焦點樣式 |
 | `src/styles/tally.css`、`src/ui/tally-bar.ts`、`src/theme/tally.ts` | 虎符槽（SVG 佔位版；數量邏輯在 `theme/tally.ts`，和引擎的行動點公式一致） |
-| `src/styles/workbench.css` | 工作台版面：≥1024px 左右並排；<1024px 頁首 → 編輯器（約 45vh，黏在上方）→ 分頁；<640px 顯示可關閉的手機提示 |
+| `src/styles/workbench.css` | 工作台版面：≥1024px 左右並排；<1024px 頁首 → 編輯器（約 45vh，黏在上方）→ 分頁；<640px 顯示可關閉的手機提示（頁首收緊：頁首＋提示條＋橫幅在 390×844 約占螢幕高度 29%） |
 | `src/styles/pages.css` | 登入、首頁（竹簡名冊）、隱私權政策、老師頁；窄螢幕表格改卡片或自己捲動 |
 | `src/replay/board-canvas.ts`、`board-geometry.ts` | 沙盤繪圖；點擊座標用「點在畫面矩形上的比例」換算，棋盤被 CSS 縮小也正確 |
 | `src/theme/units.ts` | 單位印字：依 id 前綴（knight-、archer-、guard-、soldier-、slime-／其他敵方）；顯示名稱讀關卡單位的 `name` |
 | `src/pages/demo-trace.ts`、`login-hero.ts` | 登入頁主視覺：寫死的示範 trace，用同一個棋盤渲染器循環播放 |
 
 - **字型**：標楷體（`DFKai-SB`、`BiauKai`、`Kaiti TC`…）只用在標題、關卡名、印章字、朱批；內文系統黑體；程式碼與數字用自行託管的 **JetBrains Mono**（OFL）Latin 子集 woff2（`public/fonts/`，400／700 各約 21 KB，附 `JetBrainsMono-OFL.txt`），`font-display: swap`，CSP 的 `font-src 'self'` 即可。
-- **美術檔**：`public/art/` 放 Hydrogen 的圖（`tally-left.webp`、`tally-right.webp`、`tally-gold-left.webp`、`tally-gold-right.webp`、`bg-shanshui.webp`）。程式啟動時探測，**圖存在就用圖，不存在就用 SVG／CSS**，缺圖不影響畫面。虎符兩張圖各佔槽的一半（左 56.7%、右 51.7%，鋸齒邊重疊），尺寸比例以 60:32 為準。
+- **美術檔**：`public/art/` 放 Hydrogen 的圖（虎符 `tally-*.webp`＋`@2x`、`seal-grain`、`obstacle-*`、`bg-shanshui`、網站圖示）。程式啟動時探測，**圖存在就用圖，不存在就用 SVG／CSS**，缺圖不影響畫面。虎符每半 140×96、兩半合起來重疊 10px（各占槽 51.85%），圖內有留白，虎身主體只占高度約 58%，所以桌機槽是 81×29（1024–1279px 縮成 72×26、手機 60×21）；青銅圖加一圈淡宣紙色外緣才不會融進深色頁首；未合符時是淡色凹框＋提亮的灰階半枚剪影（對底槽 ≥3:1）＋另一半的虛線凹痕；`<img>` 附 `srcset`（`@2x`）。棋盤的山、城牆、印泥圖由 `preloadBoardArt()` 預載，載好時透過 `onBoardArtReady(cb)` 通知重播器與登入頁主視覺補畫一次。
+- **內部說明文件不上線**：美術素材說明（`README.md`）與總覽驗收圖放在 `art-preview/`，不在 `public/`（`public/` 的東西會原封不動進 `dist/`）；建置測試（`dist-leak.test.ts`）鎖住「dist 沒有 `.md`、`public/` 沒有 `.md` 與 `_preview.*`」。
+- **網站清單**：`public/manifest.webmanifest`（名稱「戰棋程式課」、圖示 192／512、`theme_color` `#1E1B18`、`background_color` `#EDEBE5`），`index.html` 有連結。CSP 沒有 `manifest-src`，會落回 `default-src 'self'`，同源即可，`vercel.json` 不用改。
 - **減少動態**：`prefers-reduced-motion` 時虎符直接顯示合好的樣子，登入頁主視覺只顯示一張靜態畫面、不循環。
 - **手機提示**：<640px 的工作台頂端提示，關閉狀態存在依帳號分開的本機儲存（key `pt.mobileTip.dismissed.v1`）。
 

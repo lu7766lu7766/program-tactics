@@ -1,4 +1,4 @@
-# 三國軍帳美術素材說明（`apps/workbench/public/art/`）
+# 三國軍帳美術素材說明（圖檔在 `apps/workbench/public/art/`；本說明放在 `art-preview/`，不隨網站部署）
 
 本目錄存放高中零基礎程式課戰棋工作台（[program-tactics](https://program-tactics-nu.vercel.app)）「三國軍帳：寫程式就是下軍令」主題之原創美術素材。所有圖片皆配合統一色票製作：
 
@@ -35,7 +35,7 @@
 | `apple-touch-icon.png` | iOS 主畫面圖示（宣紙 `#EDEBE5` 實底） | `180×180` | `24,320 B` (`23.8 KB`) | 否（iOS 實底） | — |
 | `obstacle-mountain.webp` | 沙盤障礙物：山嶽（單色墨線簡筆） | `128×128` | `5,476 B` (`5.3 KB`) | 是 | `<= 10 KB` |
 | `obstacle-wall.webp` | 沙盤障礙物：城牆關隘（單色墨線簡筆） | `128×128` | `6,404 B` (`6.3 KB`) | 是 | `<= 10 KB` |
-| `../art-preview/_preview.png` | 宣紙底色（`#EDEBE5`）總覽驗收圖（置於 `apps/workbench/art-preview/_preview.png`，不隨網站部署） | `1400×1488` | `664,479 B` (`648.9 KB`) | 否 | — |
+| `_preview.png`（與本檔同目錄） | 宣紙底色（`#EDEBE5`）總覽驗收圖（置於 `apps/workbench/art-preview/_preview.png`，不隨網站部署） | `1400×1488` | `664,479 B` (`648.9 KB`) | 否 | — |
 
 ---
 

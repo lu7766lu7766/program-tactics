@@ -104,3 +104,32 @@ describe('打包產物（dist）不含標準解', () => {
     expect(all.includes('?raw')).toBe(false);
   });
 });
+
+describe('打包產物只含網站需要的檔案', () => {
+  it('dist 裡沒有任何 .md 檔（內部說明文件放在 art-preview/，不隨網站上線）', () => {
+    const md = [...files.keys()].filter((f) => f.toLowerCase().endsWith('.md'));
+    expect(md).toEqual([]);
+    expect(files.has('art/README.md')).toBe(false);
+  });
+
+  it('public/art 與 public 底下也不放 .md 或預覽圖（會被原封不動複製進 dist）', () => {
+    const publicDir = join(workbench, 'public');
+    const stray = walk(publicDir).filter((f) => /\.md$/i.test(f) || /(^|\/)_preview\./.test(f));
+    expect(stray).toEqual([]);
+  });
+
+  it('manifest.webmanifest：名稱、主題色與圖示都指向 dist 裡真的有的檔案，index.html 有連結', () => {
+    const m = JSON.parse(files.get('manifest.webmanifest') as string) as {
+      name: string;
+      theme_color: string;
+      background_color: string;
+      icons: Array<{ src: string; sizes: string }>;
+    };
+    expect(m.name).toBe('戰棋程式課');
+    expect(m.theme_color).toBe('#1E1B18');
+    expect(m.background_color).toBe('#EDEBE5');
+    expect(m.icons.map((i) => i.sizes).sort()).toEqual(['192x192', '512x512']);
+    for (const i of m.icons) expect(files.has(i.src.replace(/^\//, '')), i.src).toBe(true);
+    expect(files.get('index.html')).toContain('<link rel="manifest" href="/manifest.webmanifest"');
+  });
+});
