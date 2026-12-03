@@ -32,7 +32,7 @@ const ANTI_LEAK_SPECS: AntiLeakSpec[] = [
     starter: u01Starter,
     skeleton: u01Skeleton,
     solution: u01Solution,
-    skeletonAnswer: '勇者已就緒！',
+    skeletonAnswer: '主將已就緒！',
   },
   {
     unitId: 'u02',

@@ -4,7 +4,7 @@
   "course": "js",
   "semester": 1,
   "unit": 4,
-  "title": "史萊姆守門員",
+  "title": "守關的黃巾兵",
   "concept": "條件判斷 if / else",
   "teacherNotes": [
     "if (條件) { ... } else { ... }：條件成立走上面，不成立走下面",
@@ -126,7 +126,7 @@
       "units": [
         {
           "id": "knight-01",
-          "name": "騎士",
+          "name": "騎兵",
           "team": "player",
           "hp": 12,
           "atk": 4,
@@ -138,7 +138,7 @@
         },
         {
           "id": "slime-01",
-          "name": "史萊姆",
+          "name": "黃巾兵",
           "team": "enemy",
           "hp": 10,
           "atk": 2,
@@ -175,7 +175,7 @@
       "units": [
         {
           "id": "knight-01",
-          "name": "騎士",
+          "name": "騎兵",
           "team": "player",
           "hp": 12,
           "atk": 4,
@@ -187,7 +187,7 @@
         },
         {
           "id": "archer-01",
-          "name": "弓箭手",
+          "name": "弓兵",
           "team": "enemy",
           "hp": 6,
           "atk": 3,
@@ -198,7 +198,7 @@
         },
         {
           "id": "slime-01",
-          "name": "史萊姆",
+          "name": "黃巾兵",
           "team": "enemy",
           "hp": 10,
           "atk": 2,

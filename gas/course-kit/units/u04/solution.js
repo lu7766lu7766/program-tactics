@@ -14,7 +14,7 @@ function moveHeroBy(dx, dy, ss) {
   const targetValue = board.getRange(nextY + 2, nextX + 2).getValue();
 
   board.getRange(y + 2, x + 2).setValue('');
-  board.getRange(nextY + 2, nextX + 2).setValue('勇者');
+  board.getRange(nextY + 2, nextX + 2).setValue('主將');
   units.getRange('D2').setValue(nextX);
   units.getRange('E2').setValue(nextY);
 

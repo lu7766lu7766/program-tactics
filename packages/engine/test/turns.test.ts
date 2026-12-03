@@ -76,7 +76,7 @@ describe('勝負判定時機', () => {
       enemyAI: { builtin: 'chaser' },
     });
     expect(t.result.outcome).toBe('lose');
-    expect(t.result.reason).toBe('騎士在第 1 回合被史萊姆擊倒');
+    expect(t.result.reason).toBe('騎兵在第 1 回合被黃巾兵擊倒');
     expect(stepsOf(t, 'enemy')).toHaveLength(1);
   });
 
@@ -142,14 +142,14 @@ describe('敵方行動順序與內建 AI', () => {
       units: [knight({ x: 0, y: 2, move: 1, atk: 1, hp: 99 }), slime({ x: 3, y: 2, hp: 99 })], enemyAI: { builtin: 'guard' }, maxTurns: 4,
     }, { actionPointsPerTurn: 1 });
     const e = stepsOf(t, 'enemy');
-    // 第 1、2 回合學生還走在路上（x=1、x=2）：史萊姆 (3,2) 射程 1，x=2 時才進射程 → 第 2 回合起攻擊
+    // 第 1、2 回合學生還走在路上（x=1、x=2）：黃巾兵 (3,2) 射程 1，x=2 時才進射程 → 第 2 回合起攻擊
     expect(e.every((s) => s.action.type === 'attack')).toBe(true);
     expect(e[0]?.turn).toBe(2);
     expect(t.steps.filter((s) => s.kind === 'enemy' && s.action.type === 'moveTo')).toHaveLength(0);
   });
 
   it('kiter：太遠先靠近到射程、不衝進近身；太近且 AP 夠就後退再射擊', () => {
-    const archer = (p = {}) => unit({ id: 'archer-01', name: '弓箭手', team: 'enemy', x: 6, y: 2, range: 3, move: 1, atk: 1, hp: 99, ...p });
+    const archer = (p = {}) => unit({ id: 'archer-01', name: '弓兵', team: 'enemy', x: 6, y: 2, range: 3, move: 1, atk: 1, hp: 99, ...p });
     // 靠近
     const t1 = battle(`function onTurn() {}`, { units: [knight({ x: 0, y: 2, hp: 99 }), archer()], enemyAI: { builtin: 'kiter' }, enemyAp: 2, maxTurns: 1 });
     expect(stepsOf(t1, 'enemy').map((s) => s.action.type)).toEqual(['moveTo', 'moveTo']);

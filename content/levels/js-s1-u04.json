@@ -4,7 +4,7 @@
   "course": "js",
   "semester": 1,
   "unit": 4,
-  "title": "史萊姆守門員",
+  "title": "守關的黃巾兵",
   "concept": "條件判斷 if / else：比較大小，決定要攻擊還是前進",
   "teacherNotes": [
     "if (條件) { ... } else { ... }：條件成立做上面那段，不成立做 else 那段",
@@ -14,7 +14,7 @@
     "示範：if (distance(me, enemy) <= me.range) { return true; } 再補 return false",
     "挑戰題：敵人已陣亡（enemy.alive 為 false）時不能攻擊；!enemy.alive 讀作「敵人不是活的」"
   ],
-  "starterCode": "// 任務：判斷騎士現在「打得到敵人嗎」。打得到就回傳 true，打不到就回傳 false。\n// 「打得到」的意思是：騎士和敵人的距離，小於或等於騎士的射程（me.range）。\n// distance(me, enemy) 會幫你算出兩個單位之間的距離。\nfunction canAttack(me, enemy) {\n  // 在這裡寫你的判斷：打得到就 return true，打不到就 return false\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "starterCode": "// 任務：判斷騎兵現在「打得到敵人嗎」。打得到就回傳 true，打不到就回傳 false。\n// 「打得到」的意思是：騎兵和敵人的距離，小於或等於騎兵的射程（me.range）。\n// distance(me, enemy) 會幫你算出兩個單位之間的距離。\nfunction canAttack(me, enemy) {\n  // 在這裡寫你的判斷：打得到就 return true，打不到就 return false\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
   "task": {
     "functionName": "canAttack",
     "tests": [
@@ -74,7 +74,7 @@
       },
       {
         "id": "h1",
-        "label": "挑戰：敵人已陣亡 → false（不能打倒下的敵人）",
+        "label": "挑戰：敵人已陣亡 → false（不能再打已倒下的敵人）",
         "args": [
           {
             "x": 0,
@@ -129,7 +129,7 @@
       "units": [
         {
           "id": "knight-01",
-          "name": "騎士",
+          "name": "騎兵",
           "team": "player",
           "hp": 12,
           "atk": 4,
@@ -141,7 +141,7 @@
         },
         {
           "id": "slime-01",
-          "name": "史萊姆",
+          "name": "黃巾兵",
           "team": "enemy",
           "hp": 10,
           "atk": 3,
@@ -178,7 +178,7 @@
       "units": [
         {
           "id": "knight-01",
-          "name": "騎士",
+          "name": "騎兵",
           "team": "player",
           "hp": 12,
           "atk": 4,
@@ -190,7 +190,7 @@
         },
         {
           "id": "archer-01",
-          "name": "弓箭手",
+          "name": "弓兵",
           "team": "enemy",
           "hp": 6,
           "atk": 3,
@@ -201,7 +201,7 @@
         },
         {
           "id": "slime-01",
-          "name": "史萊姆",
+          "name": "黃巾兵",
           "team": "enemy",
           "hp": 10,
           "atk": 2,

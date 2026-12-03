@@ -12,6 +12,6 @@ function moveHeroRight(ss) {
   const y = units.getRange('E2').getValue();
 
   board.getRange(y + 2, x + 2).setValue('');
-  board.getRange(y + 2, ______).setValue('勇者'); // TODO: 填入右邊一格的欄號公式
+  board.getRange(y + 2, ______).setValue('主將'); // TODO: 填入右邊一格的欄號公式
   units.getRange('D2').setValue(x + 1);
 }

@@ -3,7 +3,7 @@
 /** 骨架空格的「正解填空字串」不在 Level 型別裡，放在這張對照表（換關卡要補一列）。 */
 export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u01': '4',
-  'js-s1-u02': 'unit.potion',
+  'js-s1-u02': 'unit.medicine',
   'js-s1-u03': 'hp / atk',
   'js-s1-u04': 'me.range',
 };
@@ -14,7 +14,7 @@ export const BLANK_ANSWERS: Record<string, string> = {
  */
 export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHard: string[] } | null> = {
   'js-s1-u01': null,
-  'js-s1-u02': { replace: ['hp = hp + unit.potion;', 'hp = hp + 3;'], failsHard: ['h1', 'h2'] },
+  'js-s1-u02': { replace: ['hp = hp + unit.medicine;', 'hp = hp + 3;'], failsHard: ['h1', 'h2'] },
   'js-s1-u03': { replace: ['Math.ceil(hp / atk)', 'hp / atk'], failsHard: ['h1', 'h2', 'h3'] },
   'js-s1-u04': {
     replace: ['  if (!enemy.alive) {\n    return false;\n  }\n', ''],

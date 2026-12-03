@@ -36,8 +36,8 @@ const DEFAULT_OBSTACLES = [
 const DEFAULT_GOAL = { x: 6, y: 2 };
 
 const DEFAULT_UNITS = [
-  ['hero-01', '勇者', '玩家', 1, 2, 20, 20, 6, 2, '存活'],
-  ['slime-01', '史萊姆', 'NPC', 5, 2, 10, 10, 3, 1, '存活'],
+  ['hero-01', '主將', '玩家', 1, 2, 20, 20, 6, 2, '存活'],
+  ['slime-01', '黃巾兵', 'NPC', 5, 2, 10, 10, 3, 1, '存活'],
 ];
 
 /**
@@ -121,7 +121,7 @@ function setupBoardSheet_(sheet) {
   sheet.getRange(BOARD_TOP_ROW, BOARD_LEFT_COL, BOARD_HEIGHT, BOARD_WIDTH).setHorizontalAlignment('center').setFontWeight('bold');
 
   sheet.getRange('A9').setValue('圖例說明').setFontWeight('bold');
-  sheet.getRange('B9:F9').setValues([['勇者 = 玩家單位', '史萊姆 = 敵方 NPC', '# = 障礙物（不可走）', '★ = 目標格', '空白 = 可通行空地']]);
+  sheet.getRange('B9:F9').setValues([['主將 = 玩家單位', '黃巾兵 = 敵方 NPC', '# = 障礙物（不可走）', '★ = 目標格', '空白 = 可通行空地']]);
   sheet.getRange('A10:F10').setValues([['座標換算', 'x 為欄 (0..7)', 'y 為列 (0..5)', 'row = y + 2', 'col = x + 2', '例：(1,2) = C4']]);
 }
 
@@ -210,7 +210,7 @@ function renderBoardColors(boardSheet) {
         style = BOARD_COLORS.OBSTACLE;
       } else if (val === '★') {
         style = BOARD_COLORS.GOAL;
-      } else if (val === '勇者') {
+      } else if (val === '主將') {
         style = BOARD_COLORS.PLAYER;
       } else if (val !== '') {
         style = BOARD_COLORS.NPC;
@@ -262,8 +262,8 @@ function writeUnits_(unitsSheet, units) {
 
 /**
  * NPC 行動（老師引擎函式）：
- * - 每個存活的 NPC 朝玩家「勇者」移動 1 步（曼哈頓距離縮短，避開障礙物與其他單位）
- * - 若距離勇者剛好 1 格，則發動普通攻擊
+ * - 每個存活的 NPC 朝玩家「主將」移動 1 步（曼哈頓距離縮短，避開障礙物與其他單位）
+ * - 若距離主將剛好 1 格，則發動普通攻擊
  */
 function npcAct(ss) {
   const book = ss || SpreadsheetApp.getActiveSpreadsheet();
@@ -394,15 +394,15 @@ function resolveRound(ss) {
     roundEvents.push({
       type: '結算',
       unit: hero.name,
-      message: hero.name + ' 已抵達目標格 ★，勇者勝利！',
+      message: hero.name + ' 已抵達目標格 ★，主將勝利！',
       detail: '第 ' + currentRound + ' 回合',
     });
   } else if (npcsAlive.length === 0) {
     outcome = '勝利（擊敗全部敵人）';
     roundEvents.push({
       type: '結算',
-      unit: hero ? hero.name : '勇者',
-      message: '場上已無敵方單位，勇者勝利！',
+      unit: hero ? hero.name : '主將',
+      message: '場上已無敵方單位，主將勝利！',
       detail: '第 ' + currentRound + ' 回合',
     });
   } else {
@@ -417,7 +417,7 @@ function resolveRound(ss) {
       roundEvents.push({
         type: '結算',
         unit: '系統',
-        message: '勇者 HP 歸零，本局戰敗。',
+        message: '主將 HP 歸零，本局戰敗。',
         detail: '第 ' + currentRound + ' 回合',
       });
     }
