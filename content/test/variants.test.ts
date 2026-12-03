@@ -11,7 +11,7 @@ import {
 } from '@pt/contracts';
 import { runTestsSync } from '@pt/engine';
 import { BLANK, rawLevelFiles } from './load';
-import { MIN_VARIANTS, NAIVE_ANSWERS, blankAnswer } from './fixtures';
+import { MIN_VARIANTS, NAIVE_ANSWERS, applyNaive, blankAnswer } from './fixtures';
 
 /**
  * 題目變體驗證（設計第 3.4 節）：
@@ -163,9 +163,7 @@ describe.each(levels.map((l) => [l.id, l] as const))('%s 題目變體', (levelId
       it('天真解：每個版本都 basic 全過、卡在挑戰題', () => {
         for (const vid of vids) {
           const v = resolveLevelVariant(level, vid);
-          const [from, to] = naive.replace.map((s) => applyParams(s, v.params)) as [string, string];
-          expect(v.solution, vid).toContain(from);
-          const r = runTestsSync({ level, code: v.solution.replace(from, to), usedSkeleton: false, variantId: vid });
+          const r = runTestsSync({ level, code: applyNaive(v.solution, naive, v.params), usedSkeleton: false, variantId: vid });
           expect(r.basicPassed, `${vid} ${JSON.stringify(r.results)}`).toBe(r.basicTotal);
           expect(r.results.filter((x) => !x.passed).map((x) => x.id).sort(), vid).toEqual([...naive.failsHard].sort());
         }

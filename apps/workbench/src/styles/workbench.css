@@ -1029,6 +1029,9 @@
     flex: 1 1 auto;
     min-height: var(--touch);
   }
+  .variant-select {
+    min-height: var(--touch);
+  }
   .replay-controls .btn,
   .battle-controls .btn,
   .battle-controls .select {

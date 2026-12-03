@@ -35,7 +35,7 @@ function entryCard(e: ToolboxEntry, opts: { isNew: boolean }): HTMLElement {
 export function renderToolboxPanel(root: HTMLElement, view: ToolboxView): void {
   const tools = [...view.newEntries.map((e) => entryCard(e, { isNew: true })), ...view.reviewEntries.map((e) => entryCard(e, { isNew: false }))];
   const learnedIds = new Set([...view.newEntries, ...view.reviewEntries].map((e) => e.id));
-  // 「全部已學」不重複列出本關已展開的條目
+  // 「其他已學工具」不重複列出本關已展開的條目（標題的數字就是摺疊區裡的條目數）
   const learned = view.learned.filter((e) => !learnedIds.has(e.id));
 
   setChildren(
@@ -47,7 +47,7 @@ export function renderToolboxPanel(root: HTMLElement, view: ToolboxView): void {
       ? h(
           'details',
           { class: 'toolbox-learned' },
-          h('summary', { text: `全部已學（${learned.length}）` }),
+          h('summary', { text: `其他已學工具（${learned.length}）` }),
           h('div', { class: 'toolbox-list' }, ...learned.map((e) => entryCard(e, { isNew: false }))),
         )
       : null,

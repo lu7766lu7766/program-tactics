@@ -18,14 +18,16 @@
       "syntax-if",
       "syntax-else",
       "op-lte",
+      "op-not",
+      "op-eq",
+      "value-boolean",
       "fn-distance",
-      "prop-alive",
-      "value-boolean"
+      "prop-range",
+      "prop-alive"
     ],
     "review": [
       "syntax-function",
-      "syntax-return",
-      "prop-range"
+      "syntax-return"
     ]
   },
   "task": {

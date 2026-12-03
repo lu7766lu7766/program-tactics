@@ -40,8 +40,8 @@
       "name": "return 回傳",
       "kind": "syntax",
       "desc": "return 的意思是「把答案交回去」，同時立刻結束這個函式，後面的程式不會再執行。忘了寫 return，得到的就是 undefined。",
-      "example": "function five() {\n  return 5;\n}",
-      "result": "→ 呼叫 five() 得到 5",
+      "example": "function answer() {\n  return 42;\n}",
+      "result": "→ 呼叫 answer() 得到 42",
       "covers": [
         "syntax:return"
       ]

@@ -17,6 +17,8 @@ const KEY_RE = /^(syntax|op|fn|method|prop|value):\S+$/;
 const MAX_EXAMPLE_LENGTH = 80;
 /** example 的行如果和某關標準解的行相同（且不是該關起始碼等公開欄位本來就有的行），就是洩漏解答 */
 const MIN_ANSWER_LINE = 8;
+/** 純結構行（`}`、`{`、`} else {`、`} else if (…) {`…）不含解答資訊，不拿來比對 */
+const STRUCTURE_LINE = /^(?:[{}()[\];,\s]*|\}?\s*else(?:\s+if\s*\(.*\))?\s*\{)$/;
 
 const byId = new Map<string, ToolboxEntry>(toolbox.entries.map((e) => [e.id, e]));
 const levels = rawLevelFiles.map((f) => f.level);
@@ -88,7 +90,7 @@ describe('兵書字典 content/toolbox.json', () => {
       for (const level of levels) {
         const pub = publicLines(level);
         for (const vid of variantIdsOf(level)) {
-          const sol = new Set(linesOf(resolveLevelVariant(level, vid).solution).filter((l) => l.length >= MIN_ANSWER_LINE && !pub.has(l)));
+          const sol = new Set(linesOf(resolveLevelVariant(level, vid).solution).filter((l) => l.length >= MIN_ANSWER_LINE && !STRUCTURE_LINE.test(l) && !pub.has(l)));
           for (const l of linesOf(e.example)) {
             expect(sol.has(l), `${level.id}/${vid} 的標準解行「${l}」出現在兵書 ${e.id} 的 example`).toBe(false);
           }

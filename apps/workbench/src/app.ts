@@ -70,7 +70,7 @@ export interface AppDeps {
   onOpenTeacher?: () => void;
   /** 引擎模式（頁尾小字）與「相容模式」提示；沒給就不顯示 */
   engineStatus?: EngineStatus;
-  /** 關卡選單：可選的關卡（只列 U1–U4）與切換時的回呼；少於兩關時不顯示選單 */
+  /** 關卡選單：可選的關卡（依 index.json 與 published 篩選）與切換時的回呼；少於兩關時不顯示選單 */
   levels?: LevelEntry[];
   onSelectLevel?: (id: string) => void;
   /** 上一關（缺課學生查看標準解用）；第一關沒有 */

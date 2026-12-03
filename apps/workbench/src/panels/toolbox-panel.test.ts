@@ -38,7 +38,7 @@ describe('兵書面板', () => {
     const root = render(view);
     const details = findAll(root, (x) => x.tag === 'details');
     expect(details).toHaveLength(1);
-    expect(textOf(details[0] as FakeNode)).toContain('全部已學（2）');
+    expect(textOf(details[0] as FakeNode)).toContain('其他已學工具（2）');
     const learnedCards = findAll(details[0] as FakeNode, (x) => x.className.startsWith('toolbox-entry'));
     expect(learnedCards.map((c) => c.dataset.entry)).toEqual(['l1', 'l2']);
   });

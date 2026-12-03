@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Level, Point, TestCase } from '@pt/contracts';
-import { BLANK_ANSWERS, NAIVE_ANSWERS, blankAnswer } from './fixtures';
+import { BLANK_ANSWERS, NAIVE_ANSWERS, applyNaive, blankAnswer } from './fixtures';
 import { BLANK, levelFiles } from './load';
 
 /**
@@ -107,8 +107,7 @@ describe('行為驗證：直接執行各關程式', () => {
     const naive = NAIVE_ANSWERS[id];
     if (naive) {
       it('天真解：通過所有 basic，但卡在挑戰題（hard 有鑑別力）', () => {
-        expect(level.solution).toContain(naive.replace[0]);
-        const code = level.solution.replace(naive.replace[0], naive.replace[1]);
+        const code = applyNaive(level.solution, naive, level.params);
         const rs = runTests(code, level);
         expect(failedOf(level, rs, 'basic'), JSON.stringify(rs)).toEqual([]);
         expect(failedOf(level, rs, 'hard').map((r) => r.id).sort()).toEqual([...naive.failsHard].sort());

@@ -29,6 +29,13 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   },
 };
 
+/** 天真解：把標準解依該版本的 params 展開後，套用 NAIVE_ANSWERS 的替換（behavior／engine／variants 三支測試共用） */
+export function applyNaive(solution: string, naive: { replace: [string, string] }, params: VariantParams): string {
+  const [from, to] = naive.replace.map((s) => applyParams(s, params)) as [string, string];
+  if (!solution.includes(from)) throw new Error(`標準解找不到天真解要替換的片段：${from}`);
+  return solution.replace(from, to);
+}
+
 /** 骨架空格的正解：可含 {{key}}，依該版本的 params 替換 */
 export function blankAnswer(levelId: string, params: VariantParams): string {
   return applyParams(BLANK_ANSWERS[levelId] as string, params);
