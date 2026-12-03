@@ -1,16 +1,34 @@
 /**
  * 儲存層契約（WP3 實作於 GAS；WP2 呼叫）。
  *
- * ── 傳輸 ──
- * 工作台（WP2）打包成單一 HTML，由同一個 GAS Web App 以 HtmlService 提供，
- * 前端一律透過 google.script.run 呼叫下列函式（同源，無 CORS）。
- * 部署設定：「以使用者身分執行」＝否（以老師身分執行）、「存取權」＝學校網域。
- * 後端以 Session.getActiveUser().getEmail() 取得學生身分；前端永遠不送 email。
+ * ── 傳輸（v2）──
+ * 工作台（WP2）部署在 Vercel（靜態網站），任何 Google 帳號都能登入。
+ * 前端以 RPC（見 rpc.ts）呼叫 GAS Web App 的 doPost：
+ *   部署設定「以我身分執行」、「任何人皆可存取」；fetch POST、Content-Type: text/plain、不帶 cookie。
+ * 身分一律來自 RPC 的 Session（後端驗證過的 Google 帳號），前端永遠不送 email。
  * 本機開發時 WP2 使用 MockStorage（實作同一介面、存在記憶體）。
  *
+ * ── 班級（v2）──
+ * 老師名單由站長維護（teachers 分頁）；老師用 createClass 開班取得 6 碼加入代碼，
+ * 學生用 joinClass 加入，可同時屬於多個班。凡帶 classId 的呼叫，後端都驗證呼叫者是該班成員
+ * （老師端呼叫則驗證是該班的開班老師），不信任前端。未加入任何班的人可自由練習，但前端不呼叫 submit。
+ *
  * ── 寫入 ──
- * 所有寫入 append-only，以 submissionId 作冪等鍵去重；忙碌時回 retryAfterMs，
- * 前端先存 localStorage，再以「retryAfterMs × (1 + 0–0.5 隨機抖動)」指數退避重試，最多 6 次。
+ * 所有寫入 append-only，以 submissionId 作冪等鍵去重；忙碌時 RPC 回 BUSY＋retryAfterMs，
+ * 前端先存本機（依帳號分開的 localStorage key），再以「retryAfterMs × (1 + 0–0.5 隨機抖動)」指數退避重試，最多 6 次；
+ * 遇 AUTH_EXPIRED 則暫停佇列、重新登入後續送，不消耗重試次數。
+ * 錯誤一律走 RpcResponse（rpc.ts）；以下回傳型別只描述「成功時」的結果。
+ *
+ * ── 行為規則（WP3 實作、WP2 依此呈現）──
+ * - signIn／whoami 不寫入任何資料表；沒有班級時 classes = []。帳號第一次加入班級時才建立該班的成員紀錄與匿名代號。
+ * - 匿名代號以「班」為單位：同一人在不同班有不同 alias；同班內唯一。
+ * - joinClass：代碼忽略大小寫；在鎖內檢查班級存在、未封存、人數未滿；失敗 5 次（以帳號計）鎖 10 分鐘 → RPC RATE_LIMITED。
+ * - 封存（archived）的班：joinClass 回 { ok:false, reason:'ARCHIVED' }；submit 回 RPC FORBIDDEN；排行、幽靈、匯出、getSolution 仍可查詢。
+ * - getSolution：逐關由開班老師開放（setSolutionReleased），學生只拿得到本班已開放的關；
+ *   開班老師（需同時 role === 'teacher'）不需開放即可取得。
+ * - submitBatchResults：先逐列驗證（classId 是呼叫者開的班、playerAlias／opponentAlias 都是該班成員），全部通過才寫入；任一列不合法整批回 FORBIDDEN／INVALID。
+ * - exportGradesCsv：只含該班的學生成員，排除開班老師本人。
+ * - 個資：只存 email、顯示名稱、匿名代號與提交內容；刪除申請由站長人工處理，不提供學生自刪 API。
  *
  * 學生在對戰、排行、幽靈名單中一律以匿名代號（alias）顯示。
  */
@@ -93,13 +111,11 @@ export type Submission =
   /** 進階課的 AI 提交，進入批次結算與幽靈名單 */
   | (SubmissionBase & { kind: 'ai' });
 
+/** 成功寫入的結果；忙碌、權限等錯誤走 RpcResponse */
 export interface SubmitResponse {
-  ok: boolean;
-  /** 重複提交（同 submissionId）也回 ok:true, duplicate:true */
+  ok: true;
+  /** 重複提交（同 submissionId）時為 true，前端視同成功 */
   duplicate?: boolean;
-  /** 伺服器忙碌（拿不到鎖或併發上限）時回 retryAfterMs */
-  retryAfterMs?: number;
-  error?: string;
 }
 
 export interface GhostEntry {
@@ -142,17 +158,69 @@ export interface BatchResultRow {
   turns: number;
 }
 
+/** 站內角色：teacher = 列在 teachers 分頁的人（可開班）；其他登入者都是 student */
 export type Role = 'student' | 'teacher';
 
-export interface StorageApi {
-  // ── 學生 ──
-  whoami(): Promise<{ alias: string; classId: string; role: Role }>;
-  submit(s: Submission): Promise<SubmitResponse>;
-  listGhosts(levelId: string, limit?: number): Promise<GhostEntry[]>;
-  leaderboard(classId: string): Promise<LeaderboardRow[]>;
+/** 加入代碼字母表：去掉易混淆的 0 O 1 I L；長度 6 */
+export const JOIN_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const JOIN_CODE_LENGTH = 6;
+/** joinClass 失敗 5 次後鎖 10 分鐘（以帳號計） */
+export const JOIN_MAX_FAILURES = 5;
+export const JOIN_LOCK_MINUTES = 10;
+/** 每班人數上限預設值 */
+export const DEFAULT_CLASS_CAPACITY = 60;
 
-  // ── 老師（後端檢查 role === 'teacher'，否則回錯誤）──
+export interface ClassInfo {
+  classId: string;
+  name: string;
+  /** 呼叫者在這個班的身分 */
+  myRole: 'teacher' | 'student';
+  /** 呼叫者在這個班的匿名代號（老師也有，用於批次結算顯示） */
+  alias: string;
+  archived: boolean;
+  /** 只有開班老師看得到 */
+  joinCode?: string;
+  memberCount?: number;
+  capacity?: number;
+}
+
+export interface WhoAmI {
+  /** 已驗證的 Google 帳號（顯示與本機分帳用；不得送回後端當身分） */
+  email: string;
+  displayName: string;
+  role: Role;
+  classes: ClassInfo[];
+}
+
+export type JoinClassResult =
+  | { ok: true; class: ClassInfo }
+  /** 業務結果；頻率限制改走 RPC RATE_LIMITED */
+  | { ok: false; reason: 'NOT_FOUND' | 'ARCHIVED' | 'FULL' | 'ALREADY_MEMBER' };
+
+export type SolutionResult = { released: true; code: string } | { released: false };
+
+export interface StorageApi {
+  // ── 所有登入者 ──
+  whoami(): Promise<WhoAmI>;
+  joinClass(code: string): Promise<JoinClassResult>;
+  /** Submission.classId 必須是呼叫者所屬班級 */
+  submit(s: Submission): Promise<SubmitResponse>;
+  listGhosts(classId: string, levelId: string, limit?: number): Promise<GhostEntry[]>;
+  leaderboard(classId: string): Promise<LeaderboardRow[]>;
+  /** 學生：只回傳本班老師已開放的；開班老師：一律回傳 */
+  getSolution(classId: string, levelId: string): Promise<SolutionResult>;
+  /** 該班已開放標準解的 levelId 清單（班級成員與開班老師皆可查） */
+  listReleasedSolutions(classId: string): Promise<string[]>;
+  /** 撤銷目前的 Session（共用電腦登出用） */
+  signOut(): Promise<{ ok: true }>;
+
+  // ── 老師（後端檢查 role === 'teacher'，班級操作另檢查是開班老師）──
+  createClass(name: string): Promise<ClassInfo>;
+  setClassArchived(classId: string, archived: boolean): Promise<ClassInfo>;
+  resetJoinCode(classId: string): Promise<ClassInfo>;
+  setSolutionReleased(classId: string, levelId: string, released: boolean): Promise<{ ok: true }>;
   listClassAIs(classId: string, levelId: string): Promise<ClassAIEntry[]>;
+  /** 每一列的 classId 必須是呼叫者開的班，playerAlias／opponentAlias 必須是該班成員 */
   submitBatchResults(rows: BatchResultRow[]): Promise<SubmitResponse>;
   /** 回傳 CSV 字串，欄位順序 = GRADE_CSV_COLUMNS */
   exportGradesCsv(classId: string): Promise<string>;

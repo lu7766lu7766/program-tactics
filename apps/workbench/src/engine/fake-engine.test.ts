@@ -2,14 +2,13 @@ import type { Level, Trace } from '@pt/contracts';
 import { EXIT_TICKET_REASONS } from '@pt/contracts';
 import { describe, expect, it } from 'vitest';
 import { fakeEngineLevel as level } from './fake-level';
-import { MockStorage } from '../storage/mock-storage';
 import { translateError } from '../errors/translate';
 import { executedLines } from '../exit-ticket/verify';
 import { FakeEngine, computeActionPoints } from './fake-engine';
 import { mulberry32 } from './prng';
 
 const engine = new FakeEngine();
-const L: Level = level;
+const L = level as unknown as Level;
 
 function battle(code: string, ap: number, seed = 1, difficulty: 'normal' | 'hard' = 'normal'): Promise<Trace> {
   return engine.runBattle({ level: L, difficulty, code, actionPointsPerTurn: ap, seed });
@@ -276,39 +275,5 @@ describe('mulberry32', () => {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThan(1);
     }
-  });
-});
-
-describe('MockStorage', () => {
-  const sub = (id: string) => ({
-    kind: 'ai' as const,
-    submissionId: id,
-    classId: 'c',
-    levelId: 'l',
-    difficulty: 'normal' as const,
-    code: '',
-    codeHash: '',
-    clientCreatedAt: '',
-    clientVersion: '',
-    pasteEvents: 0,
-  });
-
-  it('冪等：同一個 submissionId 第二次回 duplicate', async () => {
-    const s = new MockStorage();
-    expect(await s.submit(sub('a'))).toEqual({ ok: true });
-    expect(await s.submit(sub('a'))).toEqual({ ok: true, duplicate: true });
-    expect(s.submissions).toHaveLength(1);
-  });
-
-  it('busyFirstN：前 N 次回 retryAfterMs', async () => {
-    const s = new MockStorage({ busyFirstN: 2, retryAfterMs: 50 });
-    expect(await s.submit(sub('a'))).toMatchObject({ ok: false, retryAfterMs: 50 });
-    expect(await s.submit(sub('a'))).toMatchObject({ ok: false });
-    expect(await s.submit(sub('a'))).toEqual({ ok: true });
-  });
-
-  it('老師功能：學生角色會被拒絕', async () => {
-    await expect(new MockStorage().exportGradesCsv('c')).rejects.toThrow();
-    await expect(new MockStorage({ role: 'teacher' }).exportGradesCsv('c')).resolves.toContain('email');
   });
 });

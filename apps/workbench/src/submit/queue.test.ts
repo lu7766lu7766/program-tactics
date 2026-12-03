@@ -1,5 +1,6 @@
 import type { Submission, SubmitResponse } from '@pt/contracts';
 import { describe, expect, it } from 'vitest';
+import { RpcError } from '../storage/rpc-error';
 import { MemoryKv } from '../util/kv';
 import { DEFAULT_RETRY_AFTER_MS, MAX_RETRIES, QUEUE_STORAGE_KEY, SubmitQueue, computeBackoffMs } from './queue';
 
@@ -121,7 +122,7 @@ describe('SubmitQueue', () => {
   });
 
   it('同一個 submissionId 不會重複入列；重試沿用同一個 id', async () => {
-    const { q, calls, clock } = setup([{ ok: false, retryAfterMs: 500 }, { ok: true }]);
+    const { q, calls, clock } = setup([new RpcError('BUSY', '', 500), { ok: true }]);
     q.enqueue(sub('same'));
     q.enqueue(sub('same'));
     await flushMicrotasks();
@@ -132,7 +133,7 @@ describe('SubmitQueue', () => {
   });
 
   it('伺服器忙碌：依 retryAfterMs 指數退避（抖動 0 時可精確驗證）', async () => {
-    const { q, calls, clock } = setup([{ ok: false, retryAfterMs: 1000 }]);
+    const { q, calls, clock } = setup([new RpcError('BUSY', '', 1000)]);
     q.enqueue(sub('a'));
     await flushMicrotasks();
     const waits: number[] = [];
@@ -142,7 +143,7 @@ describe('SubmitQueue', () => {
   });
 
   it('抖動：等待時間落在 base ~ base×1.5', async () => {
-    const { q, clock } = setup([{ ok: false, retryAfterMs: 1000 }], () => 0.9);
+    const { q, clock } = setup([new RpcError('BUSY', '', 1000)], () => 0.9);
     q.enqueue(sub('a'));
     await flushMicrotasks();
     const w = await clock.fireNext();
@@ -151,7 +152,7 @@ describe('SubmitQueue', () => {
   });
 
   it(`最多重試 ${MAX_RETRIES} 次（共 ${MAX_RETRIES + 1} 次呼叫）後標記失敗，且不再排計時器`, async () => {
-    const { q, calls, clock } = setup([{ ok: false, retryAfterMs: 100 }]);
+    const { q, calls, clock } = setup([new RpcError('BUSY', '', 100)]);
     q.enqueue(sub('a'));
     await flushMicrotasks();
     for (let i = 0; i < MAX_RETRIES; i += 1) await clock.fireNext();
@@ -163,7 +164,7 @@ describe('SubmitQueue', () => {
   });
 
   it('失敗後可手動重新送出，重試次數歸零', async () => {
-    const { q, calls, clock } = setup([{ ok: false, retryAfterMs: 100 }]);
+    const { q, calls, clock } = setup([new RpcError('BUSY', '', 100)]);
     q.enqueue(sub('a'));
     await flushMicrotasks();
     for (let i = 0; i < MAX_RETRIES; i += 1) await clock.fireNext();
@@ -184,14 +185,161 @@ describe('SubmitQueue', () => {
     expect(q.snapshot().sent).toBe(1);
   });
 
-  it('伺服器明確拒絕（ok:false 且無 retryAfterMs）→ 直接標失敗、不重試', async () => {
-    const { q, calls, clock } = setup([{ ok: false, error: '格式錯誤' }]);
+  it('NETWORK／TIMEOUT／INTERNAL 也退避重試', async () => {
+    for (const code of ['NETWORK', 'TIMEOUT', 'INTERNAL', 'BAD_RESPONSE'] as const) {
+      const { q, calls, clock } = setup([new RpcError(code, 'x'), { ok: true }]);
+      q.enqueue(sub('a'));
+      await flushMicrotasks();
+      expect(q.snapshot().items[0]?.status).toBe('pending');
+      await clock.fireNext();
+      expect(calls).toHaveLength(2);
+      expect(q.snapshot().sent).toBe(1);
+    }
+  });
+
+  it('伺服器明確拒絕（FORBIDDEN／INVALID／NOT_FOUND／VERSION）→ 直接標失敗、不重試，附中文說明', async () => {
+    for (const code of ['FORBIDDEN', 'INVALID', 'NOT_FOUND', 'VERSION', 'TOKEN_INVALID'] as const) {
+      const { q, calls, clock } = setup([new RpcError(code, 'server says no')]);
+      q.enqueue(sub('a'));
+      await flushMicrotasks();
+      expect(calls, code).toHaveLength(1);
+      expect(q.snapshot().failed, code).toBe(1);
+      expect(q.snapshot().items[0]?.lastError, code).not.toBe('server says no');
+      expect(clock.pendingTimers(), code).toBe(0);
+    }
+  });
+
+  it('FORBIDDEN（例如班級已封存）的失敗說明提到權限／班級', async () => {
+    const { q } = setup([new RpcError('FORBIDDEN', 'archived')]);
+    q.enqueue(sub('a'));
+    await flushMicrotasks();
+    expect(q.snapshot().items[0]?.lastError).toContain('班級');
+  });
+
+  it('RATE_LIMITED 不自動重試：標失敗並說明要等幾分鐘', async () => {
+    const { q, calls, clock } = setup([new RpcError('RATE_LIMITED', '', 7 * 60_000)]);
     q.enqueue(sub('a'));
     await flushMicrotasks();
     expect(calls).toHaveLength(1);
     expect(q.snapshot().failed).toBe(1);
-    expect(q.snapshot().items[0]?.lastError).toBe('格式錯誤');
+    expect(q.snapshot().items[0]?.lastError).toContain('7 分鐘');
     expect(clock.pendingTimers()).toBe(0);
+  });
+
+  describe('AUTH_EXPIRED：暫停佇列、不消耗重試次數，重新登入後續送', () => {
+    it.each(['AUTH_EXPIRED', 'AUTH_REQUIRED'] as const)('%s → 暫停，項目維持 pending 且 retries 不增加，沒有計時器', async (code) => {
+      const { q, calls, clock } = setup([new RpcError(code, 'x')]);
+      q.enqueue(sub('a'));
+      q.enqueue(sub('b'));
+      await flushMicrotasks();
+      expect(calls).toHaveLength(1); // 第二筆不會繼續送
+      const snap = q.snapshot();
+      expect(snap.paused).toBe(true);
+      expect(snap.pending).toBe(2);
+      expect(snap.failed).toBe(0);
+      expect(snap.items.map((i) => i.retries)).toEqual([0, 0]);
+      expect(clock.pendingTimers()).toBe(0);
+      // 暫停期間再加入的項目也不會送
+      q.enqueue(sub('c'));
+      await flushMicrotasks();
+      expect(calls).toHaveLength(1);
+      expect(q.snapshot().pending).toBe(3);
+    });
+
+    it('重複過期很多次也不會把重試次數用完（超過 MAX_RETRIES 次仍是 pending）', async () => {
+      const { q, calls } = setup([new RpcError('AUTH_EXPIRED', 'x')]);
+      q.enqueue(sub('a'));
+      await flushMicrotasks();
+      for (let i = 0; i < MAX_RETRIES + 3; i += 1) {
+        q.resume();
+        await flushMicrotasks();
+        expect(q.snapshot().paused).toBe(true);
+      }
+      expect(calls).toHaveLength(MAX_RETRIES + 4);
+      expect(q.snapshot().items[0]).toMatchObject({ status: 'pending', retries: 0 });
+    });
+
+    it('resume() 後依序送出全部，沿用同一個 submissionId', async () => {
+      const { q, calls } = setup([new RpcError('AUTH_EXPIRED', 'x'), { ok: true }]);
+      q.enqueue(sub('a'));
+      q.enqueue(sub('b'));
+      await flushMicrotasks();
+      expect(q.snapshot().paused).toBe(true);
+      q.resume();
+      await flushMicrotasks();
+      expect(calls.map((c) => c.submissionId)).toEqual(['a', 'a', 'b']);
+      const snap = q.snapshot();
+      expect(snap.paused).toBe(false);
+      expect(snap.pending).toBe(0);
+      expect(snap.sent).toBe(2);
+    });
+
+    it('先遇到忙碌（已用掉 2 次重試）再過期：重新登入後從 2 次繼續，不歸零也不多扣', async () => {
+      const { q, clock } = setup([new RpcError('BUSY', '', 100), new RpcError('BUSY', '', 100), new RpcError('AUTH_EXPIRED', 'x'), { ok: true }]);
+      q.enqueue(sub('a'));
+      await flushMicrotasks();
+      await clock.fireNext();
+      expect(q.snapshot().items[0]?.retries).toBe(2);
+      await clock.fireNext();
+      expect(q.snapshot().paused).toBe(true);
+      expect(q.snapshot().items[0]?.retries).toBe(2);
+      q.resume();
+      await flushMicrotasks();
+      expect(q.snapshot().sent).toBe(1);
+    });
+
+    it('resume() 在沒有暫停時不做事', async () => {
+      const { q, calls } = setup([{ ok: true }]);
+      q.resume();
+      await flushMicrotasks();
+      expect(calls).toHaveLength(0);
+    });
+
+    it('暫停的佇列重新整理後仍然在 localStorage，重開會再試一次', async () => {
+      const clock = makeClock();
+      const kv = new MemoryKv();
+      const q1 = new SubmitQueue({ storage: { submit: async () => { throw new RpcError('AUTH_EXPIRED', ''); } }, kv, ...clock });
+      q1.enqueue(sub('a'));
+      await flushMicrotasks();
+      expect(q1.snapshot().paused).toBe(true);
+      const calls: string[] = [];
+      const q2 = new SubmitQueue({ storage: { submit: async (s) => { calls.push(s.submissionId); return { ok: true }; } }, kv, ...clock });
+      q2.start();
+      await flushMicrotasks();
+      expect(calls).toEqual(['a']);
+    });
+  });
+
+  it('dispose 之後不再寫 localStorage（登出清除帳號資料後，進行中的請求不能把佇列寫回去）', async () => {
+    const clock = makeClock();
+    const kv = new MemoryKv();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const q = new SubmitQueue({ storage: { submit: async () => { await gate; return { ok: true }; } }, kv, ...clock });
+    q.enqueue(sub('a'));
+    await flushMicrotasks();
+    expect(kv.get(QUEUE_STORAGE_KEY)).toContain('"a"');
+    q.dispose();
+    kv.remove(QUEUE_STORAGE_KEY); // 模擬登出清除
+    release();
+    await flushMicrotasks();
+    expect(kv.get(QUEUE_STORAGE_KEY)).toBeNull();
+  });
+
+  it('subscribe 可以有多個監聽者，取消訂閱後不再通知', async () => {
+    const { q } = setup([{ ok: true }]);
+    const a: number[] = [];
+    const b: number[] = [];
+    const offA = q.subscribe((s) => a.push(s.pending));
+    q.subscribe((s) => b.push(s.pending));
+    q.enqueue(sub('x'));
+    await flushMicrotasks();
+    offA();
+    const aLen = a.length;
+    q.enqueue(sub('y'));
+    await flushMicrotasks();
+    expect(a).toHaveLength(aLen);
+    expect(b.length).toBeGreaterThan(aLen);
   });
 
   it('重複提交（duplicate:true, ok:true）視為成功', async () => {
@@ -205,7 +353,7 @@ describe('SubmitQueue', () => {
     const clock = makeClock();
     const kv = new MemoryKv();
     const down = new SubmitQueue({
-      storage: { submit: async () => ({ ok: false, retryAfterMs: 1000 }) },
+      storage: { submit: async () => { throw new RpcError('BUSY', '', 1000); } },
       kv,
       random: () => 0,
       ...clock,
@@ -243,6 +391,9 @@ describe('SubmitQueue', () => {
         throw new Error('x');
       },
       remove() {
+        throw new Error('x');
+      },
+      removePrefix() {
         throw new Error('x');
       },
     };

@@ -11,7 +11,16 @@ declare module 'node:child_process' {
   ): SpawnSyncResult;
 }
 
+declare module 'node:crypto' {
+  export function createHmac(
+    algorithm: 'sha256',
+    key: string,
+  ): { update(data: string): { digest(): Uint8Array } };
+}
+
 declare module 'node:fs' {
+  export function readdirSync(path: string): string[];
+  export function mkdirSync(path: string, options?: { recursive?: boolean }): void;
   export function existsSync(path: string): boolean;
   export function mkdtempSync(prefix: string): string;
   export function readFileSync(path: string, encoding: 'utf8'): string;

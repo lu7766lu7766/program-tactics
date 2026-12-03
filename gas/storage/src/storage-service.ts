@@ -1,35 +1,52 @@
-import type {
-  BatchResultRow,
-  ClassAIEntry,
-  ExitTicket,
-  GhostEntry,
-  LeaderboardRow,
-  Outcome,
-  Role,
-  StorageApi,
-  Submission,
-  SubmitResponse,
-  TestReport,
-} from '@pt/contracts';
-import type { CellValue, SheetHandle, SpreadsheetAdapter, StorageAdapters } from './adapters';
-import { generateUniqueAlias } from './alias';
-import { computeExitTicketLevel, formatGradesCsv, type GradeCsvRow } from './csv';
 import {
-  ALIAS_COL,
-  ALIASES_HEADERS,
+  DEFAULT_CLASS_CAPACITY,
+  JOIN_LOCK_MINUTES,
+  JOIN_MAX_FAILURES,
+  type BatchResultRow,
+  type ClassAIEntry,
+  type ClassInfo,
+  type ExitTicket,
+  type GhostEntry,
+  type JoinClassResult,
+  type LeaderboardRow,
+  type Outcome,
+  type Role,
+  type SolutionResult,
+  type StorageApi,
+  type Submission,
+  type SubmitResponse,
+  type TestReport,
+  type WhoAmI,
+} from '@pt/contracts';
+import type { CellValue, SheetHandle, StorageAdapters } from './adapters';
+import { generateUniqueAlias } from './alias';
+import { normalizeEmail, revokeSession, type Caller } from './auth';
+import { computeExitTicketLevel, formatGradesCsv, type GradeCsvRow } from './csv';
+import { MESSAGES, RpcError } from './errors';
+import { generateClassId, generateJoinCode } from './ids';
+import {
   BATCH_COL,
   BATCH_RESULTS_HEADERS,
-  DEFAULT_CLASS_ID,
+  CACHE_MAX_TTL_SEC,
+  CLASS_COL,
+  CLASSES_HEADERS,
   DEFAULT_RETRY_AFTER_MS,
   LOCK_TIMEOUT_MS,
+  MAX_BATCH_ROWS,
   MAX_CACHE_VALUE_BYTES,
+  MAX_CLASS_NAME_LENGTH,
   MAX_CODE_LENGTH,
+  MAX_GHOST_LIMIT,
+  MEMBER_COL,
+  MEMBERSHIPS_HEADERS,
   READ_CACHE_TTL_SEC,
+  RELEASE_COL,
   SHEET_NAMES,
+  SOLUTION_RELEASE_HEADERS,
   SUB_COL,
   SUBMISSION_DEDUP_CACHE_TTL_SEC,
   SUBMISSIONS_HEADERS,
-  TEACHER_COL,
+  TEACHER_EMAIL_COL,
   TEACHERS_HEADERS,
 } from './schema';
 
@@ -39,41 +56,42 @@ export type SyncStorageApi = {
     : StorageApi[K];
 };
 
-interface CachedAlias {
-  alias: string;
+const LEVEL_ID_PATTERN = /^(js|gas)-s[12]-u\d{2}$/;
+const CLASS_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const OUTCOMES: readonly string[] = ['win', 'lose', 'draw', 'error', 'timeout'];
+const DIFFICULTIES: readonly string[] = ['normal', 'hard'];
+
+interface ClassRow {
+  /** 資料列索引（標題後第一列為 0） */
+  index: number;
   classId: string;
+  name: string;
+  teacherEmail: string;
+  joinCode: string;
+  capacity: number;
+  archived: boolean;
+  createdAt: string;
 }
 
-export const NO_EMAIL_ERROR_MESSAGE =
-  '無法辨識你的學校帳號，請確認已用學校 Google 帳號登入（若瀏覽器同時登入多個帳號，請登出個人帳號或改用無痕視窗只登入學校帳號後重新整理）。若仍無法進入，請舉手通知老師。';
+interface MemberRow {
+  classId: string;
+  email: string;
+  displayName: string;
+  alias: string;
+  role: 'teacher' | 'student';
+  joinedAt: string;
+}
 
-export const WHOAMI_BUSY_ERROR_MESSAGE =
-  '目前同時登入的同學較多，系統正在排隊建立你的代號，請等幾秒後重新整理頁面再試一次！';
-
-export function normalizeEmail(raw: string): string {
-  return raw.trim().toLowerCase();
+interface Access {
+  cls: ClassRow;
+  member: MemberRow | undefined;
+  /** 這個班的開班老師（同時仍列在 teachers 分頁） */
+  isOwner: boolean;
 }
 
 function cellString(cell: CellValue | undefined): string {
   if (cell === undefined || cell === null) return '';
   return String(cell);
-}
-
-/**
- * Look up a normalized email in the teachers whitelist sheet.
- */
-export function findTeacherEntry(
-  spreadsheet: SpreadsheetAdapter,
-  normalizedEmail: string,
-): { classId: string } | null {
-  if (!normalizedEmail) return null;
-  const rows = spreadsheet.ensureSheet(SHEET_NAMES.teachers, TEACHERS_HEADERS).getDataRows();
-  for (const row of rows) {
-    if (normalizeEmail(cellString(row[TEACHER_COL.email])) === normalizedEmail) {
-      return { classId: cellString(row[TEACHER_COL.classId]).trim() };
-    }
-  }
-  return null;
 }
 
 function cellNumber(cell: CellValue | undefined): number {
@@ -82,24 +100,68 @@ function cellNumber(cell: CellValue | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function cellBool(cell: CellValue | undefined): boolean {
+  return cellString(cell).trim().toLowerCase() === 'true';
+}
+
+function invalid(message: string): RpcError {
+  return new RpcError('INVALID', message);
+}
+
+function forbidden(message: string): RpcError {
+  return new RpcError('FORBIDDEN', message);
+}
+
+function notFound(message: string): RpcError {
+  return new RpcError('NOT_FOUND', message);
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function reqString(v: unknown, label: string, maxLength = 200): string {
+  if (typeof v !== 'string' || v.length === 0 || v.length > maxLength) {
+    throw invalid(`參數「${label}」格式錯誤。`);
+  }
+  return v;
+}
+
+function reqClassId(v: unknown): string {
+  if (typeof v !== 'string' || !CLASS_ID_PATTERN.test(v)) {
+    throw invalid('參數「classId」格式錯誤。');
+  }
+  return v;
+}
+
+function reqLevelId(v: unknown): string {
+  if (typeof v !== 'string' || !LEVEL_ID_PATTERN.test(v)) {
+    throw invalid('levelId 格式錯誤。');
+  }
+  return v;
+}
+
+function reqFiniteNumber(v: unknown, label: string): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) {
+    throw invalid(`參數「${label}」必須是數字。`);
+  }
+  return v;
+}
+
 function subDedupCacheKey(submissionId: string): string {
   return `sub:${submissionId}`;
 }
-
-function aliasCacheKey(email: string): string {
-  return `alias:${email}`;
-}
-
 function ghostsCacheKey(classId: string, levelId: string): string {
   return `ghosts:${classId}:${levelId}`;
 }
-
 function leaderboardCacheKey(classId: string): string {
   return `leaderboard:${classId}`;
 }
-
 function classAIsCacheKey(classId: string, levelId: string): string {
   return `classAIs:${classId}:${levelId}`;
+}
+function joinFailKey(email: string): string {
+  return `joinfail:${email}`;
 }
 
 function batchDedupKey(
@@ -111,64 +173,55 @@ function batchDedupKey(
   return JSON.stringify([batchId, playerAlias, opponentAlias, seed]);
 }
 
-function readCacheJson<T>(adapters: StorageAdapters, key: string): T | null {
-  const raw = adapters.cache.get(key);
-  if (!raw) return null;
+function parseJsonSafe<T>(raw: string): T | undefined {
+  if (!raw) return undefined;
   try {
     return JSON.parse(raw) as T;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-function writeCacheJson(
-  adapters: StorageAdapters,
-  key: string,
-  value: unknown,
-  ttlSec: number,
-): void {
-  const json = JSON.stringify(value);
-  if (json.length > MAX_CACHE_VALUE_BYTES) {
-    return;
-  }
-  adapters.cache.put(key, json, ttlSec);
+function isLossOutcome(outcome: Outcome): boolean {
+  return outcome === 'lose' || outcome === 'error' || outcome === 'timeout';
 }
 
-const LEVEL_ID_PATTERN = /^(js|gas)-s[12]-u\d{2}$/;
-
-function validateSubmission(s: Submission): string | null {
-  if (!s || typeof s !== 'object') {
-    return '提交資料格式錯誤';
+function validateSubmission(s: unknown): asserts s is Submission {
+  if (!isPlainObject(s)) throw invalid('提交資料格式錯誤。');
+  if (typeof s.submissionId !== 'string' || s.submissionId.trim().length === 0 || s.submissionId.length > 100) {
+    throw invalid('缺少 submissionId。');
   }
-  if (typeof s.submissionId !== 'string' || s.submissionId.trim().length === 0) {
-    return '缺少 submissionId';
+  reqClassId(s.classId);
+  reqLevelId(s.levelId);
+  if (typeof s.difficulty !== 'string' || !DIFFICULTIES.includes(s.difficulty)) {
+    throw invalid('難度（difficulty）格式錯誤。');
   }
-  if (typeof s.classId !== 'string' || s.classId.trim().length === 0) {
-    return '缺少 classId';
+  if (typeof s.code !== 'string') throw invalid('缺少程式碼欄位。');
+  if (s.code.length > MAX_CODE_LENGTH) throw invalid(`程式碼超過 ${MAX_CODE_LENGTH} 字元上限。`);
+  if (typeof s.codeHash !== 'string' || s.codeHash.length > 200) throw invalid('codeHash 格式錯誤。');
+  if (typeof s.clientCreatedAt !== 'string' || s.clientCreatedAt.length > 100) {
+    throw invalid('clientCreatedAt 格式錯誤。');
   }
-  if (typeof s.levelId !== 'string' || !LEVEL_ID_PATTERN.test(s.levelId)) {
-    return 'levelId 格式錯誤';
+  if (typeof s.clientVersion !== 'string' || s.clientVersion.length > 100) {
+    throw invalid('clientVersion 格式錯誤。');
   }
-  if (typeof s.code !== 'string') {
-    return '缺少程式碼欄位';
-  }
-  if (s.code.length > MAX_CODE_LENGTH) {
-    return `程式碼超過 ${MAX_CODE_LENGTH} 字元上限`;
+  if (typeof s.pasteEvents !== 'number' || !Number.isFinite(s.pasteEvents) || s.pasteEvents < 0) {
+    throw invalid('pasteEvents 格式錯誤。');
   }
   switch (s.kind) {
     case 'tests':
-      if (!s.report || typeof s.report !== 'object') return '缺少測資報告 report';
-      return null;
+      if (!isPlainObject(s.report)) throw invalid('缺少測資報告 report。');
+      return;
     case 'battle':
-      if (!s.summary || typeof s.summary !== 'object') return '缺少對戰摘要 summary';
-      return null;
+      if (!isPlainObject(s.summary)) throw invalid('缺少對戰摘要 summary。');
+      return;
     case 'exit-ticket':
-      if (!s.ticket || typeof s.ticket !== 'object') return '缺少出場單 ticket';
-      return null;
+      if (!isPlainObject(s.ticket)) throw invalid('缺少出場單 ticket。');
+      return;
     case 'ai':
-      return null;
+      return;
     default:
-      return '不支援的提交類型';
+      throw invalid('不支援的提交類型。');
   }
 }
 
@@ -185,196 +238,295 @@ function serializeSubmissionPayload(s: Submission): string {
   }
 }
 
-function parseJsonSafe<T>(raw: string): T | undefined {
-  if (!raw) return undefined;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return undefined;
+function validateBatchRowShape(row: unknown, index: number): BatchResultRow {
+  const at = `第 ${index + 1} 列`;
+  if (!isPlainObject(row)) throw invalid(`${at}格式錯誤。`);
+  reqString(row.batchId, `${at} batchId`, 100);
+  reqClassId(row.classId);
+  reqLevelId(row.levelId);
+  reqString(row.playerAlias, `${at} playerAlias`, 100);
+  reqString(row.opponentAlias, `${at} opponentAlias`, 100);
+  if (typeof row.playerCodeHash !== 'string' || row.playerCodeHash.length > 200) {
+    throw invalid(`${at} playerCodeHash 格式錯誤。`);
   }
-}
-
-function isLossOutcome(outcome: Outcome): boolean {
-  return outcome === 'lose' || outcome === 'error' || outcome === 'timeout';
+  if (typeof row.opponentCodeHash !== 'string' || row.opponentCodeHash.length > 200) {
+    throw invalid(`${at} opponentCodeHash 格式錯誤。`);
+  }
+  reqFiniteNumber(row.seed, `${at} seed`);
+  reqFiniteNumber(row.turns, `${at} turns`);
+  if (typeof row.outcome !== 'string' || !OUTCOMES.includes(row.outcome)) {
+    throw invalid(`${at} outcome 格式錯誤。`);
+  }
+  return row as unknown as BatchResultRow;
 }
 
 /**
- * Create a synchronous storage implementation backed by injected GAS/fake adapters.
- * GAS top-level functions invoke this directly so google.script.run receives plain values.
+ * 建立「以呼叫者為範圍」的同步儲存服務。呼叫者身分由 rpc.ts 驗證 Session 後傳入；
+ * 這裡的每個方法都不信任參數中的任何身分資訊。
  */
-export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
-  const defaultClassId = adapters.defaultClassId ?? DEFAULT_CLASS_ID;
+export function createSyncStorage(adapters: StorageAdapters, caller: Caller): SyncStorageApi {
   const retryAfterMs = adapters.retryAfterMs ?? DEFAULT_RETRY_AFTER_MS;
+  const email = normalizeEmail(caller.email);
 
-  const getSubmissionsSheet = (): SheetHandle =>
-    adapters.spreadsheet.ensureSheet(SHEET_NAMES.submissions, SUBMISSIONS_HEADERS);
-  const getAliasesSheet = (): SheetHandle =>
-    adapters.spreadsheet.ensureSheet(SHEET_NAMES.aliases, ALIASES_HEADERS);
-  const getBatchResultsSheet = (): SheetHandle =>
-    adapters.spreadsheet.ensureSheet(SHEET_NAMES.batchResults, BATCH_RESULTS_HEADERS);
+  const nowMs = (): number => adapters.utilities.nowMs();
+  const nowIso = (): string => new Date(nowMs()).toISOString();
+  const random = (n: number): number => adapters.utilities.randomInt(n);
 
-  const requireEmail = (): string => {
-    const email = normalizeEmail(adapters.session.getActiveUserEmail());
-    if (!email) {
-      throw new Error(NO_EMAIL_ERROR_MESSAGE);
-    }
-    return email;
-  };
+  // ── 試算表存取 ──
+  const sheet = (name: string, headers: readonly string[]): SheetHandle =>
+    adapters.spreadsheet.ensureSheet(name, headers);
+  const submissionsSheet = (): SheetHandle => sheet(SHEET_NAMES.submissions, SUBMISSIONS_HEADERS);
+  const batchSheet = (): SheetHandle => sheet(SHEET_NAMES.batchResults, BATCH_RESULTS_HEADERS);
+  const classesSheet = (): SheetHandle => sheet(SHEET_NAMES.classes, CLASSES_HEADERS);
+  const membershipsSheet = (): SheetHandle => sheet(SHEET_NAMES.memberships, MEMBERSHIPS_HEADERS);
+  const releaseSheet = (): SheetHandle => sheet(SHEET_NAMES.solutionRelease, SOLUTION_RELEASE_HEADERS);
 
-  const resolveRole = (email: string): Role =>
-    findTeacherEntry(adapters.spreadsheet, email) !== null ? 'teacher' : 'student';
+  const readClasses = (): ClassRow[] =>
+    classesSheet()
+      .getDataRows()
+      .map((row, index) => {
+        const capacity = cellNumber(row[CLASS_COL.capacity]);
+        return {
+          index,
+          classId: cellString(row[CLASS_COL.classId]).trim(),
+          name: cellString(row[CLASS_COL.name]),
+          teacherEmail: normalizeEmail(cellString(row[CLASS_COL.teacherEmail])),
+          joinCode: cellString(row[CLASS_COL.joinCode]).trim().toUpperCase(),
+          capacity: capacity > 0 ? capacity : DEFAULT_CLASS_CAPACITY,
+          archived: cellBool(row[CLASS_COL.archived]),
+          createdAt: cellString(row[CLASS_COL.createdAt]),
+        };
+      })
+      .filter((c) => c.classId.length > 0);
 
-  const assertTeacher = (): string => {
-    const email = requireEmail();
-    if (resolveRole(email) !== 'teacher') {
-      throw new Error('權限不足：僅限老師呼叫此功能');
-    }
-    return email;
-  };
+  const readMemberships = (): MemberRow[] =>
+    membershipsSheet()
+      .getDataRows()
+      .map((row) => ({
+        classId: cellString(row[MEMBER_COL.classId]).trim(),
+        email: normalizeEmail(cellString(row[MEMBER_COL.email])),
+        displayName: cellString(row[MEMBER_COL.displayName]),
+        alias: cellString(row[MEMBER_COL.alias]).trim(),
+        role: cellString(row[MEMBER_COL.role]).trim() === 'teacher' ? ('teacher' as const) : ('student' as const),
+        joinedAt: cellString(row[MEMBER_COL.joinedAt]),
+      }))
+      .filter((m) => m.classId.length > 0 && m.email.length > 0);
 
-  const findAliasInRows = (
-    rows: CellValue[][],
-    email: string,
-    targetClassId?: string,
-  ): CachedAlias | null => {
-    for (const row of rows) {
-      const rowEmail = normalizeEmail(cellString(row[ALIAS_COL.email]));
-      const rowClass = cellString(row[ALIAS_COL.classId]).trim();
-      const rowAlias = cellString(row[ALIAS_COL.alias]).trim();
-      if (rowEmail !== email || !rowAlias) continue;
-      if (targetClassId === undefined || rowClass === targetClassId) {
-        return { alias: rowAlias, classId: rowClass };
-      }
-    }
-    return null;
-  };
+  const classRowValues = (c: ClassRow): CellValue[] => [
+    c.classId,
+    c.name,
+    c.teacherEmail,
+    c.joinCode,
+    c.capacity,
+    c.archived ? 'true' : 'false',
+    c.createdAt,
+  ];
 
-  const collectClassAliases = (rows: CellValue[][], classId: string): Set<string> => {
-    const used = new Set<string>();
-    for (const row of rows) {
-      if (cellString(row[ALIAS_COL.classId]).trim() === classId) {
-        const alias = cellString(row[ALIAS_COL.alias]).trim();
-        if (alias) used.add(alias);
-      }
-    }
-    return used;
-  };
+  /** teachers 分頁只讀 A 欄（第 1 列為標題）。 */
+  const isTeacher = (): boolean =>
+    sheet(SHEET_NAMES.teachers, TEACHERS_HEADERS)
+      .getColumnValues(TEACHER_EMAIL_COL)
+      .some((cell) => normalizeEmail(cellString(cell)) === email);
 
-  const ensureAliasUnderLock = (email: string, preferredClassId?: string): CachedAlias => {
-    const sheet = getAliasesSheet();
-    const rows = sheet.getDataRows();
+  const roleOfCaller = (): Role => (isTeacher() ? 'teacher' : 'student');
 
-    const exact = findAliasInRows(rows, email, preferredClassId);
-    if (exact) {
-      return exact;
-    }
-
-    const existingAny = findAliasInRows(rows, email);
-    let targetClassId = preferredClassId;
-    if (!targetClassId) {
-      // Check if teacher roster pre-assigned a classId for this student/teacher even without alias.
-      for (const row of rows) {
-        if (normalizeEmail(cellString(row[ALIAS_COL.email])) === email) {
-          const preClass = cellString(row[ALIAS_COL.classId]).trim();
-          if (preClass) {
-            targetClassId = preClass;
-            break;
-          }
-        }
-      }
-    }
-    if (!targetClassId) {
-      const teacherEntry = findTeacherEntry(adapters.spreadsheet, email);
-      targetClassId = teacherEntry?.classId || defaultClassId;
-    }
-
-    const usedInClass = collectClassAliases(rows, targetClassId);
-    const alias =
-      existingAny && !usedInClass.has(existingAny.alias)
-        ? existingAny.alias
-        : generateUniqueAlias(usedInClass, (n) => adapters.utilities.randomInt(n));
-
-    sheet.appendRow([email, targetClassId, alias, adapters.utilities.nowIso()]);
-    return { alias, classId: targetClassId };
-  };
-
-  const withLock = <T>(fn: () => T): { acquired: true; value: T } | { acquired: false } => {
-    const acquired = adapters.lock.tryLock(LOCK_TIMEOUT_MS);
-    if (!acquired) {
-      return { acquired: false };
+  // ── 鎖與頻率限制 ──
+  const withLock = <T>(fn: () => T): T => {
+    if (!adapters.lock.tryLock(LOCK_TIMEOUT_MS)) {
+      throw new RpcError('BUSY', MESSAGES.busy, retryAfterMs);
     }
     try {
-      return { acquired: true, value: fn() };
+      return fn();
     } finally {
       adapters.lock.releaseLock();
     }
   };
 
+  const joinFailTtlSec = Math.min(CACHE_MAX_TTL_SEC, JOIN_LOCK_MINUTES * 60);
+
+  const assertJoinNotLocked = (): void => {
+    const state = parseJsonSafe<{ count: number; lockedUntil: number }>(
+      adapters.cache.get(joinFailKey(email)) ?? '',
+    );
+    if (state && state.lockedUntil > nowMs()) {
+      const waitMs = state.lockedUntil - nowMs();
+      const minutes = Math.max(1, Math.ceil(waitMs / 60_000));
+      throw new RpcError('RATE_LIMITED', `加入代碼輸入錯誤次數過多，請約 ${minutes} 分鐘後再試。`, waitMs);
+    }
+  };
+
+  const recordJoinFailure = (): void => {
+    const state = parseJsonSafe<{ count: number; lockedUntil: number }>(
+      adapters.cache.get(joinFailKey(email)) ?? '',
+    );
+    // 上一輪的鎖已到期 → 從 0 重新計算
+    const previous = state && state.lockedUntil <= nowMs() && state.lockedUntil > 0 ? 0 : (state?.count ?? 0);
+    const count = previous + 1;
+    const lockedUntil = count >= JOIN_MAX_FAILURES ? nowMs() + JOIN_LOCK_MINUTES * 60_000 : 0;
+    adapters.cache.put(joinFailKey(email), JSON.stringify({ count, lockedUntil }), joinFailTtlSec);
+  };
+
+  // ── 快取 ──
+  const readCacheJson = <T>(key: string): T | null => {
+    const raw = adapters.cache.get(key);
+    return raw ? (parseJsonSafe<T>(raw) ?? null) : null;
+  };
+  const writeCacheJson = (key: string, value: unknown): void => {
+    const json = JSON.stringify(value);
+    if (json.length > MAX_CACHE_VALUE_BYTES) return;
+    adapters.cache.put(key, json, READ_CACHE_TTL_SEC);
+  };
+
+  // ── 授權 ──
+  /** 班級成員（含開班老師）；找不到班與不是成員一律 FORBIDDEN，避免探測 classId。 */
+  const requireAccess = (classId: string): Access => {
+    const cls = readClasses().find((c) => c.classId === classId);
+    if (!cls) throw forbidden(MESSAGES.notMember);
+    const member = readMemberships().find((m) => m.classId === classId && m.email === email);
+    const isOwner = cls.teacherEmail === email && isTeacher();
+    if (!member && !isOwner) throw forbidden(MESSAGES.notMember);
+    return { cls, member, isOwner };
+  };
+
+  /** 開班老師；用於老師端 API。 */
+  const requireOwner = (classId: string): Access => {
+    if (!isTeacher()) throw forbidden(MESSAGES.notTeacher);
+    const cls = readClasses().find((c) => c.classId === classId);
+    if (!cls) throw notFound(MESSAGES.classNotFound);
+    if (cls.teacherEmail !== email) throw forbidden(MESSAGES.notOwner);
+    const member = readMemberships().find((m) => m.classId === classId && m.email === email);
+    return { cls, member, isOwner: true };
+  };
+
+  const toClassInfo = (
+    cls: ClassRow,
+    member: MemberRow | undefined,
+    showAdmin: boolean,
+    members: readonly MemberRow[],
+  ): ClassInfo => {
+    const info: ClassInfo = {
+      classId: cls.classId,
+      name: cls.name,
+      myRole: member?.role ?? (showAdmin ? 'teacher' : 'student'),
+      alias: member?.alias ?? '',
+      archived: cls.archived,
+    };
+    if (showAdmin) {
+      info.joinCode = cls.joinCode;
+      info.capacity = cls.capacity;
+      info.memberCount = members.filter((m) => m.classId === cls.classId && m.role === 'student').length;
+    }
+    return info;
+  };
+
+  const buildWhoAmI = (): WhoAmI => {
+    const teacher = isTeacher();
+    const classes = readClasses();
+    const members = readMemberships();
+    const mine = members.filter((m) => m.email === email);
+    const infos: ClassInfo[] = [];
+    for (const member of mine) {
+      const cls = classes.find((c) => c.classId === member.classId);
+      if (!cls) continue;
+      const showAdmin = teacher && member.role === 'teacher' && cls.teacherEmail === email;
+      infos.push(toClassInfo(cls, member, showAdmin, members));
+    }
+    return {
+      email,
+      displayName: caller.displayName,
+      role: teacher ? 'teacher' : 'student',
+      classes: infos,
+    };
+  };
+
+  const aliasesInClass = (members: readonly MemberRow[], classId: string): Set<string> => {
+    const used = new Set<string>();
+    for (const m of members) {
+      if (m.classId === classId && m.alias) used.add(m.alias);
+    }
+    return used;
+  };
+
   const api: SyncStorageApi = {
-    whoami(): { alias: string; classId: string; role: Role } {
-      const email = requireEmail();
-      const role = resolveRole(email);
+    // ── 所有登入者 ──
+    whoami(): WhoAmI {
+      return buildWhoAmI();
+    },
 
-      const cached = readCacheJson<CachedAlias>(adapters, aliasCacheKey(email));
-      if (cached && cached.alias && cached.classId) {
-        return { alias: cached.alias, classId: cached.classId, role };
+    joinClass(rawCode: string): JoinClassResult {
+      if (typeof rawCode !== 'string' || rawCode.length > 64) {
+        throw invalid('請輸入加入代碼。');
       }
+      const code = rawCode.trim().toUpperCase();
+      assertJoinNotLocked();
 
-      const existing = findAliasInRows(getAliasesSheet().getDataRows(), email);
-      if (existing) {
-        writeCacheJson(adapters, aliasCacheKey(email), existing, READ_CACHE_TTL_SEC);
-        return { alias: existing.alias, classId: existing.classId, role };
-      }
+      return withLock<JoinClassResult>(() => {
+        const cls = code ? readClasses().find((c) => c.joinCode === code) : undefined;
+        if (!cls) {
+          recordJoinFailure();
+          return { ok: false, reason: 'NOT_FOUND' };
+        }
+        const members = readMemberships();
+        if (members.some((m) => m.classId === cls.classId && m.email === email)) {
+          return { ok: false, reason: 'ALREADY_MEMBER' };
+        }
+        if (cls.archived) {
+          return { ok: false, reason: 'ARCHIVED' };
+        }
+        const studentCount = members.filter((m) => m.classId === cls.classId && m.role === 'student').length;
+        if (studentCount >= cls.capacity) {
+          return { ok: false, reason: 'FULL' };
+        }
 
-      const locked = withLock(() => ensureAliasUnderLock(email));
-      if (!locked.acquired) {
-        throw new Error(WHOAMI_BUSY_ERROR_MESSAGE);
-      }
-      writeCacheJson(adapters, aliasCacheKey(email), locked.value, READ_CACHE_TTL_SEC);
-      return { alias: locked.value.alias, classId: locked.value.classId, role };
+        const member: MemberRow = {
+          classId: cls.classId,
+          email,
+          displayName: caller.displayName,
+          alias: generateUniqueAlias(aliasesInClass(members, cls.classId), random),
+          role: 'student',
+          joinedAt: nowIso(),
+        };
+        membershipsSheet().appendRow([
+          member.classId,
+          member.email,
+          member.displayName,
+          member.alias,
+          member.role,
+          member.joinedAt,
+        ]);
+        adapters.cache.remove(joinFailKey(email));
+        return { ok: true, class: toClassInfo(cls, member, false, [...members, member]) };
+      });
     },
 
     submit(s: Submission): SubmitResponse {
-      const email = normalizeEmail(adapters.session.getActiveUserEmail());
-      if (!email) {
-        return { ok: false, error: NO_EMAIL_ERROR_MESSAGE };
+      validateSubmission(s);
+      const { cls, member } = requireAccess(s.classId);
+      if (cls.archived) {
+        throw forbidden(MESSAGES.classArchived);
       }
-
-      const validationError = validateSubmission(s);
-      if (validationError) {
-        return { ok: false, error: validationError };
-      }
+      const alias = member?.alias ?? '';
 
       if (adapters.cache.get(subDedupCacheKey(s.submissionId)) === '1') {
         return { ok: true, duplicate: true };
       }
 
-      const locked = withLock<SubmitResponse>(() => {
+      return withLock<SubmitResponse>(() => {
         if (adapters.cache.get(subDedupCacheKey(s.submissionId)) === '1') {
           return { ok: true, duplicate: true };
         }
-
-        const submissionsSheet = getSubmissionsSheet();
+        const sheetHandle = submissionsSheet();
         // 只讀 submissionId 一欄，避免在鎖內讀出整張表（含大段程式碼）
-        const ids = submissionsSheet.getColumnValues(SUB_COL.submissionId);
-        for (const id of ids) {
+        for (const id of sheetHandle.getColumnValues(SUB_COL.submissionId)) {
           if (cellString(id) === s.submissionId) {
-            adapters.cache.put(
-              subDedupCacheKey(s.submissionId),
-              '1',
-              SUBMISSION_DEDUP_CACHE_TTL_SEC,
-            );
+            adapters.cache.put(subDedupCacheKey(s.submissionId), '1', SUBMISSION_DEDUP_CACHE_TTL_SEC);
             return { ok: true, duplicate: true };
           }
         }
 
-        const { alias } = ensureAliasUnderLock(email, s.classId);
-        const nowIso = adapters.utilities.nowIso();
-        const payloadJson = serializeSubmissionPayload(s);
-
-        submissionsSheet.appendRow([
+        sheetHandle.appendRow([
           s.submissionId,
-          nowIso,
+          nowIso(),
           email,
           alias,
           s.classId,
@@ -386,97 +538,74 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
           s.pasteEvents,
           s.clientCreatedAt,
           s.clientVersion,
-          payloadJson,
+          serializeSubmissionPayload(s),
         ]);
-
-        adapters.cache.put(
-          subDedupCacheKey(s.submissionId),
-          '1',
-          SUBMISSION_DEDUP_CACHE_TTL_SEC,
-        );
+        adapters.cache.put(subDedupCacheKey(s.submissionId), '1', SUBMISSION_DEDUP_CACHE_TTL_SEC);
         if (s.kind === 'ai') {
           adapters.cache.remove(ghostsCacheKey(s.classId, s.levelId));
           adapters.cache.remove(classAIsCacheKey(s.classId, s.levelId));
         }
-
         return { ok: true };
       });
-
-      if (!locked.acquired) {
-        return { ok: false, retryAfterMs };
-      }
-      return locked.value;
     },
 
-    listGhosts(levelId: string, limit?: number): GhostEntry[] {
-      // 幽靈只取呼叫者自己班上的提交，避免跨班讀取程式碼
-      const callerClassId = api.whoami().classId;
-      const cacheKey = ghostsCacheKey(callerClassId, levelId);
-      const cached = readCacheJson<GhostEntry[]>(adapters, cacheKey);
-      if (cached) {
-        return limit !== undefined ? cached.slice(0, Math.max(0, limit)) : cached;
+    listGhosts(classId: string, levelId: string, limit?: number): GhostEntry[] {
+      reqClassId(classId);
+      reqLevelId(levelId);
+      if (limit !== undefined && (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0)) {
+        throw invalid('參數「limit」格式錯誤。');
       }
+      requireAccess(classId);
+      const take = limit === undefined ? undefined : Math.min(limit, MAX_GHOST_LIMIT);
 
-      const rows = getSubmissionsSheet().getDataRows();
-      const latestByAlias = new Map<string, GhostEntry>();
-
-      for (const row of rows) {
-        if (
-          cellString(row[SUB_COL.classId]) !== callerClassId ||
-          cellString(row[SUB_COL.levelId]) !== levelId ||
-          cellString(row[SUB_COL.kind]) !== 'ai'
-        ) {
-          continue;
+      const cacheKey = ghostsCacheKey(classId, levelId);
+      let entries = readCacheJson<GhostEntry[]>(cacheKey);
+      if (!entries) {
+        const latestByAlias = new Map<string, GhostEntry>();
+        for (const row of submissionsSheet().getDataRows()) {
+          if (
+            cellString(row[SUB_COL.classId]) !== classId ||
+            cellString(row[SUB_COL.levelId]) !== levelId ||
+            cellString(row[SUB_COL.kind]) !== 'ai'
+          ) {
+            continue;
+          }
+          const alias = cellString(row[SUB_COL.alias]);
+          latestByAlias.delete(alias);
+          latestByAlias.set(alias, {
+            alias,
+            levelId,
+            codeHash: cellString(row[SUB_COL.codeHash]),
+            code: cellString(row[SUB_COL.code]),
+            submittedAt: cellString(row[SUB_COL.serverReceivedAt]),
+          });
         }
-        const alias = cellString(row[SUB_COL.alias]);
-        latestByAlias.set(alias, {
-          alias,
-          levelId,
-          codeHash: cellString(row[SUB_COL.codeHash]),
-          code: cellString(row[SUB_COL.code]),
-          submittedAt: cellString(row[SUB_COL.serverReceivedAt]),
-        });
+        entries = Array.from(latestByAlias.values()).reverse();
+        writeCacheJson(cacheKey, entries);
       }
-
-      const entries = Array.from(latestByAlias.values()).reverse();
-      writeCacheJson(adapters, cacheKey, entries, READ_CACHE_TTL_SEC);
-      return limit !== undefined ? entries.slice(0, Math.max(0, limit)) : entries;
+      return take === undefined ? entries : entries.slice(0, take);
     },
 
     leaderboard(classId: string): LeaderboardRow[] {
-      // 學生只能看自己班的排行；老師不受限
-      const me = api.whoami();
-      if (me.role !== 'teacher' && me.classId !== classId) {
-        throw new Error('只能查看自己班級的排行榜');
-      }
-      const cached = readCacheJson<LeaderboardRow[]>(adapters, leaderboardCacheKey(classId));
-      if (cached) {
-        return cached;
-      }
+      reqClassId(classId);
+      requireAccess(classId);
 
-      const rows = getBatchResultsSheet().getDataRows();
+      const cached = readCacheJson<LeaderboardRow[]>(leaderboardCacheKey(classId));
+      if (cached) return cached;
+
       const statsByAlias = new Map<string, LeaderboardRow>();
-
-      for (const row of rows) {
-        if (cellString(row[BATCH_COL.classId]) !== classId) {
-          continue;
-        }
+      for (const row of batchSheet().getDataRows()) {
+        if (cellString(row[BATCH_COL.classId]) !== classId) continue;
         const alias = cellString(row[BATCH_COL.playerAlias]);
         const outcome = cellString(row[BATCH_COL.outcome]) as Outcome;
-
         let entry = statsByAlias.get(alias);
         if (!entry) {
           entry = { alias, wins: 0, losses: 0, draws: 0, titles: [] };
           statsByAlias.set(alias, entry);
         }
-
-        if (outcome === 'win') {
-          entry.wins += 1;
-        } else if (outcome === 'draw') {
-          entry.draws += 1;
-        } else if (isLossOutcome(outcome)) {
-          entry.losses += 1;
-        }
+        if (outcome === 'win') entry.wins += 1;
+        else if (outcome === 'draw') entry.draws += 1;
+        else if (isLossOutcome(outcome)) entry.losses += 1;
       }
 
       const result = Array.from(statsByAlias.values()).sort((a, b) => {
@@ -485,24 +614,152 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
         if (a.losses !== b.losses) return a.losses - b.losses;
         return a.alias.localeCompare(b.alias);
       });
-
-      writeCacheJson(adapters, leaderboardCacheKey(classId), result, READ_CACHE_TTL_SEC);
+      writeCacheJson(leaderboardCacheKey(classId), result);
       return result;
     },
 
-    listClassAIs(classId: string, levelId: string): ClassAIEntry[] {
-      assertTeacher();
+    getSolution(classId: string, levelId: string): SolutionResult {
+      reqClassId(classId);
+      reqLevelId(levelId);
+      const { isOwner } = requireAccess(classId);
+      const solution = Object.prototype.hasOwnProperty.call(adapters.solutions, levelId)
+        ? adapters.solutions[levelId]
+        : undefined;
 
-      const cacheKey = classAIsCacheKey(classId, levelId);
-      const cached = readCacheJson<ClassAIEntry[]>(adapters, cacheKey);
-      if (cached) {
-        return cached;
+      if (isOwner) {
+        if (solution === undefined) throw notFound('找不到這一關的標準解。');
+        return { released: true, code: solution };
+      }
+      if (!isReleased(classId, levelId)) {
+        return { released: false };
+      }
+      if (solution === undefined) throw notFound('找不到這一關的標準解。');
+      return { released: true, code: solution };
+    },
+
+    listReleasedSolutions(classId: string): string[] {
+      reqClassId(classId);
+      requireAccess(classId);
+      const released = new Set<string>();
+      for (const row of releaseSheet().getDataRows()) {
+        if (cellString(row[RELEASE_COL.classId]).trim() === classId && cellBool(row[RELEASE_COL.released])) {
+          released.add(cellString(row[RELEASE_COL.levelId]).trim());
+        }
+      }
+      return Array.from(released).sort();
+    },
+
+    signOut(): { ok: true } {
+      revokeSession(adapters, caller);
+      return { ok: true };
+    },
+
+    // ── 老師 ──
+    createClass(name: string): ClassInfo {
+      if (!isTeacher()) throw forbidden(MESSAGES.notTeacher);
+      const trimmed = typeof name === 'string' ? name.trim() : '';
+      if (trimmed.length === 0 || trimmed.length > MAX_CLASS_NAME_LENGTH) {
+        throw invalid(`班級名稱需為 1–${MAX_CLASS_NAME_LENGTH} 個字。`);
       }
 
-      const rows = getSubmissionsSheet().getDataRows();
-      const latestByAlias = new Map<string, ClassAIEntry>();
+      return withLock(() => {
+        const classes = readClasses();
+        const classId = generateClassId(new Set(classes.map((c) => c.classId)), random);
+        const joinCode = generateJoinCode(new Set(classes.map((c) => c.joinCode)), random);
+        const cls: ClassRow = {
+          index: classes.length,
+          classId,
+          name: trimmed,
+          teacherEmail: email,
+          joinCode,
+          capacity: DEFAULT_CLASS_CAPACITY,
+          archived: false,
+          createdAt: nowIso(),
+        };
+        const member: MemberRow = {
+          classId,
+          email,
+          displayName: caller.displayName,
+          alias: generateUniqueAlias(new Set(), random),
+          role: 'teacher',
+          joinedAt: cls.createdAt,
+        };
+        classesSheet().appendRow(classRowValues(cls));
+        membershipsSheet().appendRow([
+          member.classId,
+          member.email,
+          member.displayName,
+          member.alias,
+          member.role,
+          member.joinedAt,
+        ]);
+        return toClassInfo(cls, member, true, [member]);
+      });
+    },
 
-      for (const row of rows) {
+    setClassArchived(classId: string, archived: boolean): ClassInfo {
+      reqClassId(classId);
+      if (typeof archived !== 'boolean') throw invalid('參數「archived」必須是布林值。');
+      requireOwner(classId);
+
+      return withLock(() => {
+        const { cls, member } = requireOwner(classId);
+        const updated: ClassRow = { ...cls, archived };
+        classesSheet().updateRow(cls.index, classRowValues(updated));
+        return toClassInfo(updated, member, true, readMemberships());
+      });
+    },
+
+    resetJoinCode(classId: string): ClassInfo {
+      reqClassId(classId);
+      requireOwner(classId);
+
+      return withLock(() => {
+        const { cls, member } = requireOwner(classId);
+        const all = readClasses();
+        const joinCode = generateJoinCode(new Set(all.map((c) => c.joinCode)), random);
+        const updated: ClassRow = { ...cls, joinCode };
+        classesSheet().updateRow(cls.index, classRowValues(updated));
+        return toClassInfo(updated, member, true, readMemberships());
+      });
+    },
+
+    setSolutionReleased(classId: string, levelId: string, released: boolean): { ok: true } {
+      reqClassId(classId);
+      reqLevelId(levelId);
+      if (typeof released !== 'boolean') throw invalid('參數「released」必須是布林值。');
+      requireOwner(classId);
+      if (!Object.prototype.hasOwnProperty.call(adapters.solutions, levelId)) {
+        throw notFound('找不到這一關的標準解。');
+      }
+
+      return withLock(() => {
+        requireOwner(classId);
+        const handle = releaseSheet();
+        const rows = handle.getDataRows();
+        const values: CellValue[] = [classId, levelId, released ? 'true' : 'false', nowIso()];
+        const idx = rows.findIndex(
+          (row) =>
+            cellString(row[RELEASE_COL.classId]).trim() === classId &&
+            cellString(row[RELEASE_COL.levelId]).trim() === levelId,
+        );
+        if (idx >= 0) handle.updateRow(idx, values);
+        else handle.appendRow(values);
+        return { ok: true as const };
+      });
+    },
+
+    listClassAIs(classId: string, levelId: string): ClassAIEntry[] {
+      reqClassId(classId);
+      reqLevelId(levelId);
+      requireOwner(classId);
+
+      const cacheKey = classAIsCacheKey(classId, levelId);
+      const cached = readCacheJson<ClassAIEntry[]>(cacheKey);
+      if (cached) return cached;
+
+      const latestByAlias = new Map<string, ClassAIEntry>();
+      for (const row of submissionsSheet().getDataRows()) {
         if (
           cellString(row[SUB_COL.classId]) !== classId ||
           cellString(row[SUB_COL.levelId]) !== levelId ||
@@ -511,6 +768,7 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
           continue;
         }
         const alias = cellString(row[SUB_COL.alias]);
+        latestByAlias.delete(alias);
         latestByAlias.set(alias, {
           alias,
           codeHash: cellString(row[SUB_COL.codeHash]),
@@ -518,24 +776,40 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
           submittedAt: cellString(row[SUB_COL.serverReceivedAt]),
         });
       }
-
       const entries = Array.from(latestByAlias.values()).reverse();
-      writeCacheJson(adapters, cacheKey, entries, READ_CACHE_TTL_SEC);
+      writeCacheJson(cacheKey, entries);
       return entries;
     },
 
     submitBatchResults(rows: BatchResultRow[]): SubmitResponse {
-      assertTeacher();
-      if (rows.length === 0) {
-        return { ok: true };
+      if (!Array.isArray(rows)) throw invalid('批次結果必須是陣列。');
+      if (rows.length > MAX_BATCH_ROWS) throw invalid(`單次最多寫入 ${MAX_BATCH_ROWS} 列。`);
+      if (!isTeacher()) throw forbidden(MESSAGES.notTeacher);
+      if (rows.length === 0) return { ok: true };
+
+      // 逐列驗證：全部通過才寫入（任何一列不合法 → 整批拒絕）
+      const classes = readClasses();
+      const members = readMemberships();
+      const aliasesByClass = new Map<string, Set<string>>();
+      for (const [index, raw] of rows.entries()) {
+        const row = validateBatchRowShape(raw, index);
+        const cls = classes.find((c) => c.classId === row.classId);
+        if (!cls) throw forbidden('批次結果含有不存在或不屬於你的班級。');
+        if (cls.teacherEmail !== email) throw forbidden('批次結果含有不屬於你的班級。');
+        let aliases = aliasesByClass.get(cls.classId);
+        if (!aliases) {
+          aliases = aliasesInClass(members, cls.classId);
+          aliasesByClass.set(cls.classId, aliases);
+        }
+        if (!aliases.has(row.playerAlias) || !aliases.has(row.opponentAlias)) {
+          throw forbidden(`第 ${index + 1} 列的代號不是這個班的成員，整批已拒絕。`);
+        }
       }
 
-      const locked = withLock<SubmitResponse>(() => {
-        const sheet = getBatchResultsSheet();
-        const existingRows = sheet.getDataRows();
+      return withLock<SubmitResponse>(() => {
+        const handle = batchSheet();
         const seenKeys = new Set<string>();
-
-        for (const existing of existingRows) {
+        for (const existing of handle.getDataRows()) {
           seenKeys.add(
             batchDedupKey(
               cellString(existing[BATCH_COL.batchId]),
@@ -546,15 +820,12 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
           );
         }
 
-        const nowIso = adapters.utilities.nowIso();
+        const recordedAt = nowIso();
         const rowsToAppend: CellValue[][] = [];
         const touchedClasses = new Set<string>();
-
         for (const row of rows) {
           const key = batchDedupKey(row.batchId, row.playerAlias, row.opponentAlias, row.seed);
-          if (seenKeys.has(key)) {
-            continue;
-          }
+          if (seenKeys.has(key)) continue;
           seenKeys.add(key);
           touchedClasses.add(row.classId);
           rowsToAppend.push([
@@ -568,32 +839,28 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
             row.seed,
             row.outcome,
             row.turns,
-            nowIso,
+            recordedAt,
           ]);
         }
+        if (rowsToAppend.length === 0) return { ok: true, duplicate: true };
 
-        if (rowsToAppend.length === 0) {
-          return { ok: true, duplicate: true };
-        }
-
-        sheet.appendRows(rowsToAppend);
+        handle.appendRows(rowsToAppend);
         for (const classId of touchedClasses) {
           adapters.cache.remove(leaderboardCacheKey(classId));
         }
-
         return { ok: true };
       });
-
-      if (!locked.acquired) {
-        return { ok: false, retryAfterMs };
-      }
-      return locked.value;
     },
 
     exportGradesCsv(classId: string): string {
-      assertTeacher();
+      reqClassId(classId);
+      const { cls } = requireOwner(classId);
 
-      const rows = getSubmissionsSheet().getDataRows();
+      const teacherEmails = new Set<string>([cls.teacherEmail]);
+      for (const m of readMemberships()) {
+        if (m.classId === classId && m.role === 'teacher') teacherEmails.add(m.email);
+      }
+
       const groups = new Map<
         string,
         {
@@ -607,11 +874,11 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
         }
       >();
 
-      for (const row of rows) {
-        if (cellString(row[SUB_COL.classId]) !== classId) {
-          continue;
-        }
-        const email = normalizeEmail(cellString(row[SUB_COL.email]));
+      for (const row of submissionsSheet().getDataRows()) {
+        if (cellString(row[SUB_COL.classId]) !== classId) continue;
+        const rowEmail = normalizeEmail(cellString(row[SUB_COL.email]));
+        if (teacherEmails.has(rowEmail)) continue; // 成績單排除老師本人
+
         const alias = cellString(row[SUB_COL.alias]);
         const levelId = cellString(row[SUB_COL.levelId]);
         const kind = cellString(row[SUB_COL.kind]);
@@ -619,25 +886,15 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
         const pasteEvents = cellNumber(row[SUB_COL.pasteEvents]);
         const payloadJson = cellString(row[SUB_COL.payloadJson]);
 
-        const groupKey = `${email}\0${levelId}`;
+        const groupKey = `${rowEmail}\0${levelId}`;
         let group = groups.get(groupKey);
         if (!group) {
-          group = {
-            email,
-            alias,
-            levelId,
-            maxPasteEvents: pasteEvents,
-            lastSubmittedAt: receivedAt,
-          };
+          group = { email: rowEmail, alias, levelId, maxPasteEvents: pasteEvents, lastSubmittedAt: receivedAt };
           groups.set(groupKey, group);
         } else {
           if (alias) group.alias = alias;
-          if (pasteEvents > group.maxPasteEvents) {
-            group.maxPasteEvents = pasteEvents;
-          }
-          if (receivedAt > group.lastSubmittedAt) {
-            group.lastSubmittedAt = receivedAt;
-          }
+          if (pasteEvents > group.maxPasteEvents) group.maxPasteEvents = pasteEvents;
+          if (receivedAt > group.lastSubmittedAt) group.lastSubmittedAt = receivedAt;
         }
 
         if (kind === 'tests') {
@@ -668,30 +925,64 @@ export function createSyncStorage(adapters: StorageAdapters): SyncStorageApi {
           pasteEvents: g.maxPasteEvents,
           lastSubmittedAt: g.lastSubmittedAt,
         }));
-
       return formatGradesCsv(csvRows);
     },
   };
+
+  function isReleased(classId: string, levelId: string): boolean {
+    for (const row of releaseSheet().getDataRows()) {
+      if (
+        cellString(row[RELEASE_COL.classId]).trim() === classId &&
+        cellString(row[RELEASE_COL.levelId]).trim() === levelId
+      ) {
+        return cellBool(row[RELEASE_COL.released]);
+      }
+    }
+    return false;
+  }
+
   return api;
 }
 
-/**
- * Wrap the synchronous storage service as an async StorageApi compatible with @pt/contracts.
- */
-export function createStorageApi(adapters: StorageAdapters): StorageApi {
-  const sync = createSyncStorage(adapters);
+/** 以指定呼叫者包成 async StorageApi（型別契約檢查與前端 MockStorage 對照用）。 */
+export function createStorageApi(adapters: StorageAdapters, caller: Caller): StorageApi {
+  const sync = createSyncStorage(adapters, caller);
   return {
     async whoami() {
       return sync.whoami();
     },
+    async joinClass(code) {
+      return sync.joinClass(code);
+    },
     async submit(s) {
       return sync.submit(s);
     },
-    async listGhosts(levelId, limit) {
-      return sync.listGhosts(levelId, limit);
+    async listGhosts(classId, levelId, limit) {
+      return sync.listGhosts(classId, levelId, limit);
     },
     async leaderboard(classId) {
       return sync.leaderboard(classId);
+    },
+    async getSolution(classId, levelId) {
+      return sync.getSolution(classId, levelId);
+    },
+    async listReleasedSolutions(classId) {
+      return sync.listReleasedSolutions(classId);
+    },
+    async signOut() {
+      return sync.signOut();
+    },
+    async createClass(name) {
+      return sync.createClass(name);
+    },
+    async setClassArchived(classId, archived) {
+      return sync.setClassArchived(classId, archived);
+    },
+    async resetJoinCode(classId) {
+      return sync.resetJoinCode(classId);
+    },
+    async setSolutionReleased(classId, levelId, released) {
+      return sync.setSolutionReleased(classId, levelId, released);
     },
     async listClassAIs(classId, levelId) {
       return sync.listClassAIs(classId, levelId);

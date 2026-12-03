@@ -9,7 +9,6 @@ declare namespace GoogleAppsScript {
     interface Sheet {
       getLastRow(): number;
       getLastColumn(): number;
-      getDataRange(): Range;
       getRange(row: number, column: number, numRows: number, numColumns: number): Range;
       appendRow(rowContents: unknown[]): Sheet;
       setFrozenRows(rows: number): void;
@@ -19,7 +18,6 @@ declare namespace GoogleAppsScript {
       insertSheet(sheetName: string): Sheet;
     }
     interface SpreadsheetApp {
-      getActiveSpreadsheet(): Spreadsheet;
       openById(id: string): Spreadsheet;
     }
   }
@@ -42,44 +40,52 @@ declare namespace GoogleAppsScript {
       getScriptCache(): Cache;
     }
   }
-  namespace Base {
-    interface User {
-      getEmail(): string;
+  namespace Properties {
+    interface Properties {
+      getProperty(key: string): string | null;
     }
-    interface Session {
-      getActiveUser(): User;
+    interface PropertiesService {
+      getScriptProperties(): Properties;
+    }
+  }
+  namespace URL_Fetch {
+    interface HTTPResponse {
+      getResponseCode(): number;
+      getContentText(): string;
+    }
+    interface URLFetchRequestOptions {
+      method?: string;
+      muteHttpExceptions?: boolean;
+    }
+    interface UrlFetchApp {
+      fetch(url: string, params?: URLFetchRequestOptions): HTTPResponse;
+    }
+  }
+  namespace Content {
+    enum MimeType {
+      JSON = 0,
+      TEXT = 1,
+    }
+    interface TextOutput {
+      setMimeType(mimeType: MimeType): TextOutput;
+    }
+    interface ContentService {
+      MimeType: typeof MimeType;
+      createTextOutput(content?: string): TextOutput;
     }
   }
   namespace Utilities {
-    enum DigestAlgorithm {
-      SHA_256 = 0,
-    }
-    enum Charset {
-      UTF_8 = 0,
-    }
     interface Utilities {
-      computeDigest(algorithm: DigestAlgorithm, value: string, charset: Charset): number[];
-      DigestAlgorithm: typeof DigestAlgorithm;
-      Charset: typeof Charset;
-    }
-  }
-  namespace HTML {
-    interface HtmlOutput {
-      setTitle(title: string): HtmlOutput;
-      addMetaTag(name: string, content: string): HtmlOutput;
-      getContent(): string;
-    }
-    interface HtmlService {
-      createHtmlOutput(html?: string): HtmlOutput;
-      createHtmlOutputFromFile(filename: string): HtmlOutput;
+      getUuid(): string;
+      computeHmacSha256Signature(value: string, key: string): number[];
     }
   }
   namespace Events {
+    interface DoPost {
+      postData?: { contents?: string; length?: number; type?: string };
+    }
     interface DoGet {
-      queryString?: string;
       parameter?: Record<string, string>;
-      parameters?: Record<string, string[]>;
-      contentLength?: number;
     }
   }
 }
@@ -87,6 +93,10 @@ declare namespace GoogleAppsScript {
 declare const SpreadsheetApp: GoogleAppsScript.Spreadsheet.SpreadsheetApp;
 declare const LockService: GoogleAppsScript.Lock.LockService;
 declare const CacheService: GoogleAppsScript.Cache.CacheService;
-declare const Session: GoogleAppsScript.Base.Session;
+declare const PropertiesService: GoogleAppsScript.Properties.PropertiesService;
+declare const UrlFetchApp: GoogleAppsScript.URL_Fetch.UrlFetchApp;
+declare const ContentService: GoogleAppsScript.Content.ContentService;
 declare const Utilities: GoogleAppsScript.Utilities.Utilities;
-declare const HtmlService: GoogleAppsScript.HTML.HtmlService;
+
+/** 打包時由 build.mjs 以 esbuild define 注入：levelId → 標準解 */
+declare const __PT_SOLUTIONS__: Record<string, string>;

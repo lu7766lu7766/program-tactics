@@ -1,48 +1,14 @@
-import type { BatchResultRow, Submission } from '@pt/contracts';
-import { createGasAdapters, createGasHtmlAdapter } from './gas-adapter';
-import { createSyncStorage, type SyncStorageApi } from './storage-service';
-import { handleDoGet } from './webapp';
+import type { DoPostEvent } from './adapters';
+import { createGasAdapters } from './gas-adapter';
+import { handleDoGet, handleDoPost } from './rpc';
 
-function getStorage(): SyncStorageApi {
-  return createSyncStorage(createGasAdapters());
+// build.mjs 以 esbuild define 注入；只在這裡引用一次，避免標準解在 Code.gs 內重複出現。
+const SOLUTIONS: Record<string, string> = __PT_SOLUTIONS__;
+
+export function doGet(): unknown {
+  return handleDoGet(createGasAdapters(SOLUTIONS));
 }
 
-export function doGet(e?: GoogleAppsScript.Events.DoGet) {
-  const gasAdapters = createGasAdapters();
-  return handleDoGet(
-    {
-      html: gasAdapters.html ?? createGasHtmlAdapter(),
-      spreadsheet: gasAdapters.spreadsheet,
-      session: gasAdapters.session,
-    },
-    e,
-  );
-}
-
-export function whoami() {
-  return getStorage().whoami();
-}
-
-export function submit(s: Submission) {
-  return getStorage().submit(s);
-}
-
-export function listGhosts(levelId: string, limit?: number) {
-  return getStorage().listGhosts(levelId, limit);
-}
-
-export function leaderboard(classId: string) {
-  return getStorage().leaderboard(classId);
-}
-
-export function listClassAIs(classId: string, levelId: string) {
-  return getStorage().listClassAIs(classId, levelId);
-}
-
-export function submitBatchResults(rows: BatchResultRow[]) {
-  return getStorage().submitBatchResults(rows);
-}
-
-export function exportGradesCsv(classId: string) {
-  return getStorage().exportGradesCsv(classId);
+export function doPost(e?: DoPostEvent): unknown {
+  return handleDoPost(createGasAdapters(SOLUTIONS), e);
 }

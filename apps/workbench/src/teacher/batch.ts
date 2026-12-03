@@ -21,11 +21,11 @@ import type {
   ClassAIEntry,
   Difficulty,
   Engine,
-  Level,
   Outcome,
+  PublicLevel,
   StorageApi,
-  SubmitResponse,
 } from '@pt/contracts';
+import { describeError, isAuthError, isRetryableError, isRpcError } from '../storage/rpc-error';
 import { computeBackoffMs } from '../submit/queue';
 import { uuidv4 } from '../util/uuid';
 
@@ -90,7 +90,7 @@ export interface BatchProgress {
 
 export interface RunBatchOptions {
   engine: Pick<Engine, 'runBattle'>;
-  level: Level;
+  level: PublicLevel;
   classId: string;
   difficulty: Difficulty;
   /** 每回合行動點 */
@@ -215,11 +215,15 @@ export interface SubmitBatchResult {
   ok: boolean;
   sentRows: number;
   error?: string;
+  /** 因為登入過期而停下（重新登入後重送） */
+  authExpired?: boolean;
 }
 
 /**
- * 分批回寫。每一批遇到「伺服器忙碌（retryAfterMs）」或呼叫失敗（GasStorage 的 reject）時，
+ * 分批回寫。每一批遇到「伺服器忙碌（BUSY／INTERNAL，附 retryAfterMs）」或連線失敗（NETWORK／TIMEOUT）時，
  * 以 retryAfterMs（沒有就 1 秒）× 指數退避 × 抖動重試，最多 maxRetries 次；仍失敗就停下並回報。
+ * 登入過期（AUTH_*）、權限不足（FORBIDDEN）、格式錯誤（INVALID）重試沒有意義，立刻停下，
+ * 登入過期時 `authExpired` 為 true，畫面提示重新登入後按「重新送出結果」。
  * 因為去重鍵是 (batchId, playerAlias, opponentAlias, seed)，整批重送是安全的。
  */
 export async function submitBatchRows(opts: SubmitBatchOptions): Promise<SubmitBatchResult> {
@@ -233,23 +237,18 @@ export async function submitBatchRows(opts: SubmitBatchOptions): Promise<SubmitB
   for (const part of chunks) {
     let attempt = 0;
     for (;;) {
-      let res: SubmitResponse | undefined;
-      let thrown: string | undefined;
+      let error: unknown;
       try {
-        res = await opts.storage.submitBatchResults([...part]);
+        await opts.storage.submitBatchResults([...part]);
+        break;
       } catch (e) {
-        thrown = e instanceof Error ? e.message : String(e);
+        error = e;
       }
-      if (res?.ok) break;
-      if (res && res.retryAfterMs === undefined) {
-        // 伺服器明確拒絕（例如不是老師）：重試沒有意義
-        return { ok: false, sentRows: sent, error: res.error ?? '伺服器拒絕了這批結果' };
-      }
+      if (isAuthError(error)) return { ok: false, sentRows: sent, error: describeError(error), authExpired: true };
+      if (!isRetryableError(error)) return { ok: false, sentRows: sent, error: describeError(error) };
       attempt += 1;
-      if (attempt > maxRetries) {
-        return { ok: false, sentRows: sent, error: thrown ?? res?.error ?? '伺服器忙碌，重試多次仍失敗' };
-      }
-      await sleep(computeBackoffMs(res?.retryAfterMs ?? 1000, attempt, random()));
+      if (attempt > maxRetries) return { ok: false, sentRows: sent, error: describeError(error) };
+      await sleep(computeBackoffMs((isRpcError(error) ? error.retryAfterMs : undefined) ?? 1000, attempt, random()));
     }
     sent += part.length;
     opts.onProgress?.(sent, opts.rows.length);

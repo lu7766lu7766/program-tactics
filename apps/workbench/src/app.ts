@@ -3,7 +3,7 @@
  * 只透過 contracts 的 Engine / StorageApi 與外界溝通（引擎是真引擎，?engine=fake 才用 FakeEngine；本機儲存層是 MockStorage）。
  */
 
-import type { Difficulty, Engine, ExitTicketReason, Level, Role, StorageApi, Submission, TestReport, Trace } from '@pt/contracts';
+import type { ClassInfo, Difficulty, Engine, ExitTicketReason, PublicLevel, StorageApi, Submission, TestReport, Trace } from '@pt/contracts';
 import { CodeEditor } from './editor/code-editor';
 import { PasteCounter } from './editor/paste';
 import { COMPAT_NOTICE, type EngineStatus } from './engine/workbench-engine';
@@ -20,7 +20,9 @@ import {
 } from './hints/hint-state';
 import { ExitPanel, type ExitMode } from './panels/exit-panel';
 import { HintsPanel } from './panels/hints-panel';
+import { canSubmitIn, classIdOf, gateEnqueue, type PlayContext } from './play-context';
 import { LeaderboardPanel } from './panels/leaderboard-panel';
+import { SolutionCard } from './panels/solution-card';
 import { renderTestsPanel } from './panels/tests-panel';
 import { Replayer } from './replay/replayer';
 import type { ReplayFrame, ReplayModel } from './replay/replay-model';
@@ -31,28 +33,34 @@ import {
   codeTooLongMessage,
   type BaseInfo,
 } from './submit/build';
-import { SubmitQueue, type QueueSnapshot } from './submit/queue';
+import type { SubmitQueue, QueueSnapshot } from './submit/queue';
+import { accountBar } from './ui/account-bar';
 import { h, setChildren } from './ui/dom';
 import { readJson, writeJson, type KeyValueStore } from './util/kv';
 
 export interface AppDeps {
   root: HTMLElement;
-  level: Level;
+  level: PublicLevel;
   engine: Engine;
   storage: StorageApi;
+  /** 已依帳號分開的本機儲存（見 util/account-kv.ts） */
   kv: KeyValueStore;
   dev: DevParams;
   /** kv 是否真的寫進 localStorage（false 時提醒學生不要關分頁） */
   persistent: boolean;
-  /** 已經查好的身分（main 為了決定要顯示哪個畫面先呼叫過 whoami）；沒給就自己呼叫 */
-  identity?: { alias: string; classId: string; role: Role };
-  /** 老師身分時，頂列顯示「老師批次結算」入口；按下去呼叫這個函式 */
+  context: PlayContext;
+  /** 整個帳號共用的提交佇列（由 Shell 持有；離開工作台後仍會繼續送出） */
+  queue: SubmitQueue;
+  account: { displayName: string; onSignOut: () => void; onHome: () => void };
+  /** 老師身分時，頂列顯示「老師管理」入口；按下去呼叫這個函式 */
   onOpenTeacher?: () => void;
   /** 引擎模式（頁尾小字）與「相容模式」提示；沒給就不顯示 */
   engineStatus?: EngineStatus;
   /** 關卡選單：可選的關卡（只列 U1–U4）與切換時的回呼；少於兩關時不顯示選單 */
   levels?: LevelEntry[];
   onSelectLevel?: (id: string) => void;
+  /** 上一關（缺課學生查看標準解用）；第一關沒有 */
+  previousLevel?: { id: string; unit: number; title: string } | null;
   now?: () => number;
 }
 
@@ -82,17 +90,17 @@ const RIGHT_TABS: Array<{ id: RightTab; label: string }> = [
 const RANK_REFRESH_MIN_MS = 20_000;
 
 export class WorkbenchApp {
-  private readonly level: Level;
+  private readonly level: PublicLevel;
   private readonly now: () => number;
   private readonly stateKey: string;
   private readonly startKey: string;
 
   private saved: SavedState;
   private startedAt = 0;
-  private classId = 'unknown';
-  private alias = '';
-  private role: Role = 'student';
+  private readonly canSubmit: boolean;
+  private readonly gate: (s: Submission) => boolean;
   private rankLoadedAt = 0;
+  private unsubQueue: (() => void) | undefined;
 
   // 狀態
   private report: TestReport | null = null;
@@ -116,7 +124,7 @@ export class WorkbenchApp {
   private hints!: HintsPanel;
   private exit!: ExitPanel;
   private rank!: LeaderboardPanel;
-  private queue!: SubmitQueue;
+  private solutionCard!: SolutionCard;
 
   // DOM
   private elEngineNotice = h('div', { class: 'engine-notice', attrs: { role: 'status', hidden: '' } });
@@ -150,6 +158,8 @@ export class WorkbenchApp {
 
   constructor(private readonly deps: AppDeps) {
     this.level = deps.level;
+    this.canSubmit = canSubmitIn(deps.context);
+    this.gate = gateEnqueue(deps.context, deps.queue);
     this.now = deps.now ?? (() => Date.now());
     this.stateKey = `pt.state.v1.${this.level.id}`;
     this.startKey = `pt.start.v1.${this.level.id}`;
@@ -176,17 +186,7 @@ export class WorkbenchApp {
   // ─────────────────────────── 啟動 ───────────────────────────
 
   async start(): Promise<void> {
-    const { root, storage, kv } = this.deps;
-    setChildren(root, h('div', { class: 'boot', text: '載入中…' }));
-
-    try {
-      const who = this.deps.identity ?? (await storage.whoami());
-      this.classId = who.classId;
-      this.alias = who.alias;
-      this.role = who.role;
-    } catch {
-      this.alias = '（未登入）';
-    }
+    const { kv } = this.deps;
 
     // 關卡開始時間（重新整理不會重算，免得學生用重整繞過 18 分鐘）
     const storedStart = Number(kv.get(this.startKey));
@@ -194,13 +194,22 @@ export class WorkbenchApp {
     this.startedAt = Number.isFinite(storedStart) && storedStart > 0 && t - storedStart < START_TTL_MS ? storedStart : t;
     kv.set(this.startKey, String(this.startedAt));
 
-    this.queue = new SubmitQueue({ storage, kv, onChange: (s) => this.renderQueue(s) });
     this.buildUi();
-    this.queue.start();
+    this.unsubQueue = this.deps.queue.subscribe((s) => this.renderQueue(s));
+    this.renderQueue(this.deps.queue.snapshot());
 
     this.tickTimer = setInterval(() => this.tick(), 1000);
     this.tick();
     this.scheduleCheck(0);
+  }
+
+  /** 班級模式的 classId；自由練習沒有 */
+  private get classId(): string | null {
+    return classIdOf(this.deps.context);
+  }
+
+  private get alias(): string {
+    return this.deps.context.mode === 'class' ? this.deps.context.cls.alias : '';
   }
 
   // ─────────────────────────── UI 組裝 ───────────────────────────
@@ -279,25 +288,38 @@ export class WorkbenchApp {
       onGoReplay: () => void this.goReplayForExit(),
       onSubmit: (d) => this.submitExit(d),
     });
+    this.solutionCard = new SolutionCard({
+      previous: this.deps.previousLevel ?? null,
+      classId: this.classId,
+      fetchSolution: (classId, levelId) => this.deps.storage.getSolution(classId, levelId),
+      onLoad: (code) => this.loadSolutionCode(code),
+    });
 
     this.elPanes.tests.appendChild(this.elTestsPane);
     this.elPanes.battle.append(this.elBattleControls, this.replayer.el);
     this.elPanes.hints.appendChild(this.hints.el);
     this.elPanes.exit.appendChild(this.exit.el);
-    // 排行榜：學生端只看自己的班（伺服器也會擋別班）
-    const noClass = this.classId === 'unknown' || this.classId === '';
+    // 排行榜：只看這個班的（伺服器也會檢查是不是班級成員）；自由練習沒有班級
+    const classId = this.classId;
     this.rank = new LeaderboardPanel({
       myAlias: this.alias,
-      load: () => this.deps.storage.leaderboard(this.classId),
-      unavailableMessage: noClass ? '目前查不到你的班級，無法顯示排行榜。請重新整理頁面，或舉手問老師。' : null,
+      load: () => (classId ? this.deps.storage.leaderboard(classId) : Promise.resolve([])),
+      unavailableMessage: classId ? null : '自由練習沒有排行榜。回首頁選一個班級進入，就能看到全班的排名。',
     });
     this.elPanes.rank.appendChild(this.rank.el);
+    this.elPanes.hints.appendChild(this.solutionCard.el);
     const right = h('section', { class: 'right-pane' }, this.elRightTabs, h('div', { class: 'tab-panes' }, ...Object.values(this.elPanes)));
 
     const header = h(
       'header',
       { class: 'app-header' },
-      h('div', { class: 'brand' }, h('strong', { text: '戰棋程式課' }), h('span', { class: 'muted', text: ' 學生工作台' })),
+      h(
+        'div',
+        { class: 'brand' },
+        h('button', { class: 'btn btn-sm', type: 'button', text: '← 首頁', title: '回首頁（換班級或自由練習）', dataset: { action: 'home' }, on: { click: () => this.deps.account.onHome() } }),
+        ' ',
+        h('strong', { text: '戰棋程式課' }),
+      ),
       h('div', { class: 'level-title' }, this.buildLevelMenu(), h('span', { class: 'muted', text: `　${this.level.concept}` })),
       h(
         'div',
@@ -305,25 +327,48 @@ export class WorkbenchApp {
         this.elAp,
         this.elTimer,
         this.elQueue,
-        h('span', { class: 'chip', text: this.alias, title: `班級 ${this.classId}` }),
-        this.role === 'teacher' && this.deps.onOpenTeacher
-          ? h('button', { class: 'btn btn-sm', type: 'button', text: '老師批次結算', on: { click: () => this.deps.onOpenTeacher?.() } })
+        this.deps.context.mode === 'class'
+          ? h('span', { class: 'chip', text: this.alias, title: `你在「${this.deps.context.cls.name}」的匿名代號` })
           : null,
+        this.deps.onOpenTeacher
+          ? h('button', { class: 'btn btn-sm', type: 'button', text: '老師管理', on: { click: () => this.deps.onOpenTeacher?.() } })
+          : null,
+        accountBar({ displayName: this.deps.account.displayName, onSignOut: this.deps.account.onSignOut }),
       ),
     );
 
-    setChildren(root, header, this.elEngineNotice, h('main', { class: 'app-main' }, left, right), this.elFooter);
+    setChildren(root, header, this.buildContextBanner(), this.elEngineNotice, h('main', { class: 'app-main' }, left, right), this.elFooter);
     this.renderEngineStatus();
     this.unsubEngine = this.deps.engineStatus?.subscribe(() => this.renderEngineStatus());
     this.setRightTab('tests');
     this.setLeftView('edit');
     this.renderTests();
-    this.renderQueue(this.queue.snapshot());
     this.updateBlankMark();
     this.updateRestoreButton();
     this.renderBattleMsg();
     this.syncExitPanel();
     this.setStatus('info', '寫好程式後按「執行測資」。');
+  }
+
+  /** 標示目前是哪個班、還是自由練習（不記錄） */
+  private buildContextBanner(): HTMLElement {
+    const ctx = this.deps.context;
+    if (ctx.mode === 'free') {
+      return h('div', { class: 'context-banner banner-free', dataset: { mode: 'free' }, attrs: { role: 'status' } }, h('strong', { text: '自由練習（不記錄）' }), '　成績、對戰與出場單都不會送出，也不會出現在排行榜。');
+    }
+    if (ctx.cls.archived) {
+      return h('div', { class: 'context-banner banner-ended', dataset: { mode: 'ended' }, attrs: { role: 'status' } }, h('strong', { text: `${ctx.cls.name}（已結束）` }), '　這個班級已經結束，可以練習和查看排行榜，但不能再送出成績。');
+    }
+    return h('div', { class: 'context-banner banner-class', dataset: { mode: 'class' } }, h('strong', { text: ctx.cls.name }), h('span', { class: 'muted', text: '　成績會自動送出給老師' }));
+  }
+
+  /** 把標準解載入編輯器（取代目前程式，先確認） */
+  private loadSolutionCode(code: string): void {
+    const ok = this.editor.getCode() === this.saved.lastGood || confirm('載入標準解會取代目前編輯器裡的程式。\n（之後可以按「還原上一個可執行版」或 Ctrl+Z 回來。）\n\n要載入嗎？');
+    if (!ok) return;
+    this.setLeftView('edit');
+    this.editor.setCode(code);
+    this.setStatus('info', '已載入上一關的標準解（它是上一關的答案，這一關的函式要自己寫）。');
   }
 
   /** 關卡選單；只有一關（或沒有提供清單）時退回純文字標題 */
@@ -422,17 +467,17 @@ export class WorkbenchApp {
 
   private renderQueue(s: QueueSnapshot): void {
     const parts: string[] = [];
+    if (s.paused) parts.push('⏸ 登入已過期，重新登入後會繼續送出');
     if (s.failed > 0) parts.push(`✗ ${s.failed} 筆送出失敗`);
-    if (s.pending > 0) parts.push(`⟳ ${s.pending} 筆待送出`);
-    if (parts.length === 0) parts.push(s.sent > 0 ? `✓ 已送出 ${s.sent} 筆` : '○ 尚未送出');
-    this.elQueue.className = `chip chip-queue ${s.failed > 0 ? 'chip-bad' : s.pending > 0 ? 'chip-wait' : 'chip-good'}`;
+    if (s.pending > 0 && !s.paused) parts.push(`⟳ ${s.pending} 筆待送出`);
+    if (s.pending > 0 && s.paused) parts.push(`${s.pending} 筆等待中`);
+    if (parts.length === 0) parts.push(!this.canSubmit ? '○ 不記錄' : s.sent > 0 ? `✓ 已送出 ${s.sent} 筆` : '○ 尚未送出');
+    this.elQueue.className = `chip chip-queue ${s.failed > 0 || s.paused ? 'chip-bad' : s.pending > 0 ? 'chip-wait' : 'chip-good'}`;
     this.elQueue.title = this.deps.persistent ? '成績會自動送出；斷線時會先存在這台電腦，稍後重試。' : '這個瀏覽器無法暫存，請先不要關閉或重新整理分頁。';
     setChildren(
       this.elQueue,
       parts.join('・'),
-      s.failed > 0
-        ? h('button', { class: 'link-btn', type: 'button', text: '重新送出', on: { click: () => this.queue.retryFailed() } })
-        : null,
+      s.failed > 0 ? h('button', { class: 'link-btn', type: 'button', text: '重新送出', on: { click: () => this.deps.queue.retryFailed() } }) : null,
       this.deps.persistent ? null : h('span', { class: 'warn', text: ' ⚠' }),
     );
   }
@@ -538,11 +583,12 @@ export class WorkbenchApp {
   }
 
   private baseInfo(difficulty: Difficulty, code: string): BaseInfo {
-    return { classId: this.classId, levelId: this.level.id, difficulty, code, pasteEvents: this.paste.count };
+    return { classId: this.classId ?? '', levelId: this.level.id, difficulty, code, pasteEvents: this.paste.count };
   }
 
+  /** 自由練習與已結束的班級不送出任何東西（不呼叫 submit） */
   private enqueue(sub: Submission): void {
-    this.queue.enqueue(sub);
+    this.gate(sub);
   }
 
   async runTests(): Promise<void> {
@@ -754,6 +800,12 @@ export class WorkbenchApp {
       this.exit.fail(tooLong);
       return;
     }
+    if (!this.canSubmit) {
+      const why = this.deps.context.mode === 'free' ? '自由練習不記錄，出場單沒有送出。' : '這個班級已結束，出場單沒有送出。';
+      this.exit.setSubmitResult(why);
+      this.setStatus('info', why);
+      return;
+    }
     this.enqueue(buildExitTicketSubmission(this.baseInfo(trace.difficulty, codeForSubmission), ticket));
     this.exit.setSubmitResult('出場單已送出，謝謝！');
     this.setStatus('ok', '出場單已送出。');
@@ -769,13 +821,13 @@ export class WorkbenchApp {
     if (this.checkTimer !== undefined) clearTimeout(this.checkTimer);
     this.checkVersion += 1;
     this.unsubEngine?.();
+    this.unsubQueue?.();
     if (this.tickTimer !== undefined) clearInterval(this.tickTimer);
-    this.queue?.dispose();
     this.replayer?.pause();
   }
 
   /** 開發模式除錯用 */
   get debug(): { queue: SubmitQueue } {
-    return { queue: this.queue };
+    return { queue: this.deps.queue };
   }
 }

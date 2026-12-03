@@ -1,18 +1,18 @@
 import { defineConfig } from 'vite';
-import { viteSingleFile } from 'vite-plugin-singlefile';
+import { stripLevelSecrets } from './build/strip-levels';
 
 /**
- * 打包成單一 dist/index.html：所有 JS、CSS 都 inline，不載入任何外部資源。
- * 由 WP3 的 GAS 專案複製後以 HtmlService 提供（見 README.md）。
+ * 一般的多檔打包（index.html＋hashed JS／CSS 檔）。
+ *
+ * 不再用單一 HTML：Vercel 上的 CSP 不允許 inline script（`script-src 'self' https://accounts.google.com/gsi/client`），
+ * 單檔把所有 JS 塞進 `<script>` 就得開 `'unsafe-inline'`，等於放棄 XSS 防線。
+ * 打包產物只包含自己網站的檔案，不引用任何外部資源（GIS 腳本是登入畫面執行時才動態載入）。
  */
 export default defineConfig({
-  plugins: [viteSingleFile()],
+  plugins: [stripLevelSecrets()],
   server: { port: 5173 },
   build: {
     target: 'es2020',
-    // 不產生 modulepreload polyfill 以外的額外檔案；單檔不需要
-    cssCodeSplit: false,
-    assetsInlineLimit: 100_000_000,
     chunkSizeWarningLimit: 4000,
   },
 });

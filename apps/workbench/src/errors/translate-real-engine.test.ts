@@ -9,6 +9,7 @@ import { ENGINE_ERROR_PREFIX } from '@pt/contracts';
 import { buildTimeoutTrace, checkSync, runBattleSync, runTestsSync } from '@pt/engine';
 import { describe, expect, it } from 'vitest';
 import { getLevel } from '../level-source';
+import { solutionOf } from '../test-support/raw-levels';
 import { tokenAtPosition, translateError, type TranslatedError } from './translate';
 
 const level = getLevel('js-s1-u04')!;
@@ -190,7 +191,7 @@ describe('ENGINE_ERROR_PREFIX：步數超限、超時、敵方錯誤', () => {
   });
 
   it('TimeoutError（牆鐘超時）→「程式執行太久被停下來了」，沒有行號', () => {
-    const trace = buildTimeoutTrace({ level, difficulty: 'normal', code: level.solution, actionPointsPerTurn: 4, seed: 1 }, 2000);
+    const trace = buildTimeoutTrace({ level, difficulty: 'normal', code: solutionOf(level), actionPointsPerTurn: 4, seed: 1 }, 2000);
     const err = trace.steps[0];
     if (err?.kind !== 'error') throw new Error('預期有 error 步驟');
     expect(err.raw.startsWith(ENGINE_ERROR_PREFIX.timeout)).toBe(true);
@@ -204,7 +205,7 @@ describe('ENGINE_ERROR_PREFIX：步數超限、超時、敵方錯誤', () => {
     const trace = runBattleSync({
       level,
       difficulty: 'normal',
-      code: level.solution,
+      code: solutionOf(level),
       actionPointsPerTurn: 4,
       seed: 1,
       opponentCode: 'function onTurn() { undefinedFn(); }',
@@ -220,7 +221,7 @@ describe('ENGINE_ERROR_PREFIX：步數超限、超時、敵方錯誤', () => {
   });
 
   it('敵方程式編譯錯誤（[enemy] 開頭）同樣不算學生的錯', () => {
-    const trace = runBattleSync({ level, difficulty: 'normal', code: level.solution, actionPointsPerTurn: 4, seed: 1, opponentCode: 'function onTurn( {' });
+    const trace = runBattleSync({ level, difficulty: 'normal', code: solutionOf(level), actionPointsPerTurn: 4, seed: 1, opponentCode: 'function onTurn( {' });
     const err = trace.steps.find((s) => s.kind === 'error');
     if (err?.kind !== 'error') throw new Error('預期有敵方 error 步驟');
     expect(err.raw.startsWith('[enemy]')).toBe(true);
