@@ -10,6 +10,9 @@ export const ART_FILES = {
   tallyGoldLeft: 'tally-gold-left.webp',
   tallyGoldRight: 'tally-gold-right.webp',
   bgShanshui: 'bg-shanshui.webp',
+  sealGrain: 'seal-grain.webp',
+  obstacleMountain: 'obstacle-mountain.webp',
+  obstacleWall: 'obstacle-wall.webp',
 } as const;
 
 const cache = new Map<string, Promise<string | null>>();

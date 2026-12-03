@@ -4,6 +4,7 @@
  */
 
 import type { BoardSpec, UnitState } from '@pt/contracts';
+import { ART_FILES, artUrl } from '../theme/art';
 import { KAI_FONT, readPalette, type Palette } from '../theme/palette';
 import { unitGlyph } from '../theme/units';
 import type { DamageEvent } from './replay-model';
@@ -108,6 +109,41 @@ function drawWall(ctx: CanvasRenderingContext2D, px: number, py: number, cell: n
   ctx.strokeRect(x0, y0, w, h);
 }
 
+/**
+ * 棋盤美術圖（Hydrogen 的印泥質感、山、城牆）。drawBoard 是同步的，所以啟動時先預載；
+ * 圖還沒載到（或不存在、或在 Node 測試環境）就照原本用程式畫的版本。
+ */
+const boardArt: { grain?: HTMLImageElement; mountain?: HTMLImageElement; wall?: HTMLImageElement } = {};
+let boardArtRequested = false;
+
+export function preloadBoardArt(): void {
+  if (boardArtRequested || typeof Image === 'undefined') return;
+  boardArtRequested = true;
+  const load = (file: string, key: keyof typeof boardArt): void => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (img.naturalWidth > 0) boardArt[key] = img;
+    };
+    img.src = artUrl(file);
+  };
+  load(ART_FILES.sealGrain, 'grain');
+  load(ART_FILES.obstacleMountain, 'mountain');
+  load(ART_FILES.obstacleWall, 'wall');
+}
+
+function drawObstacle(ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, pal: Palette): void {
+  const kind = obstacleKind(x, y);
+  const img = kind === 'mountain' ? boardArt.mountain : boardArt.wall;
+  if (img) {
+    const pad = cell * 0.08;
+    ctx.drawImage(img, x * cell + pad, y * cell + pad, cell - pad * 2, cell - pad * 2);
+    return;
+  }
+  if (kind === 'mountain') drawMountain(ctx, x * cell, y * cell, cell, pal);
+  else drawWall(ctx, x * cell, y * cell, cell, pal);
+}
+
 function drawSeal(ctx: CanvasRenderingContext2D, u: UnitState, cx: number, cy: number, cell: number, pal: Palette): void {
   const r = cell * 0.38;
   const player = u.team === 'player';
@@ -123,8 +159,20 @@ function drawSeal(ctx: CanvasRenderingContext2D, u: UnitState, cx: number, cy: n
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
+  // 印泥顆粒（有美術圖時疊上，做出蓋印的不均勻感）
+  if (boardArt.grain) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.globalAlpha = 0.55;
+    ctx.drawImage(boardArt.grain, cx - r, cy - r, r * 2, r * 2);
+    ctx.restore();
+  }
   ctx.strokeStyle = pal.ink;
   ctx.lineWidth = Math.max(1.5, cell * 0.05);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
   // 內圈（印章的邊）
   ctx.strokeStyle = withAlpha(face, 0.85);
@@ -198,10 +246,7 @@ export function drawBoard(canvas: HTMLCanvasElement, opts: BoardDrawOptions): vo
   for (let x = 0; x < board.width; x += 1) ctx.fillText(String(x), x * cell + 3, 2);
   for (let y = 1; y < board.height; y += 1) ctx.fillText(String(y), 3, y * cell + 2);
 
-  for (const o of board.obstacles) {
-    if (obstacleKind(o.x, o.y) === 'mountain') drawMountain(ctx, o.x * cell, o.y * cell, cell, pal);
-    else drawWall(ctx, o.x * cell, o.y * cell, cell, pal);
-  }
+  for (const o of board.obstacles) drawObstacle(ctx, o.x, o.y, cell, pal);
 
   // 死亡的單位先畫（淡化），活著的後畫
   const ordered = [...units].sort((a, b) => Number(a.alive) - Number(b.alive));

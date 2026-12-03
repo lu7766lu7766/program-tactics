@@ -151,3 +151,24 @@
     animation: none;
   }
 }
+
+/* ── 有美術圖時（Hydrogen 的虎符：每半 140×96，榫卯重疊 10px，合起來 270×96）──
+   槽改成和合符後的比例一致（約 2.81:1）；兩半各佔 140/270 ≈ 51.85%，左靠左、右靠右，
+   重疊的 3.7% 就是榫卯咬合的部分。 */
+.tally-slot.has-art {
+  width: 64px;
+  height: 23px;
+}
+.tally-slot.has-art .tally-left,
+.tally-slot.has-art .tally-right {
+  width: 51.85%;
+}
+.tally-slot.has-art .tally-img {
+  object-fit: contain;
+}
+@media (max-width: 639px) {
+  .tally-slot.has-art {
+    width: 52px;
+    height: 19px;
+  }
+}
