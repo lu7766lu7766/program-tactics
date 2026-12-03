@@ -77,6 +77,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* 手機不放大縮小：擋掉雙擊放大與雙指縮放（Chrome／Safari 13+；iOS 的雙指另由 no-zoom.ts 擋） */
+  touch-action: pan-x pan-y;
 }
 html,
 body {
@@ -395,6 +397,9 @@ canvas {
   /* 手機的輸入框 16px 以上，iOS 才不會在聚焦時自動放大畫面 */
   .select,
   .input,
+  .join-input,
+  input,
+  select,
   textarea {
     font-size: var(--fs-16);
   }
