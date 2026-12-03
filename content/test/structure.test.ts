@@ -15,8 +15,10 @@ describe('關卡索引 index.json', () => {
     expect(indexed).toEqual(levelFiles.map((f) => f.file));
   });
 
-  it('試教前一律 published = false', () => {
-    for (const l of levelIndex.levels) expect(l.published, l.id).toBe(false);
+  it('published 是布林值；JS 上學期 U1–U4 已公開（使用者要求開班即可遊玩，2026-12-03）', () => {
+    for (const l of levelIndex.levels) expect(typeof l.published, l.id).toBe('boolean');
+    const pilot = ['js-s1-u01', 'js-s1-u02', 'js-s1-u03', 'js-s1-u04'];
+    for (const id of pilot) expect(levelIndex.levels.find((l) => l.id === id)?.published, id).toBe(true);
   });
 
   it('每個項目的欄位與關卡檔一致', () => {

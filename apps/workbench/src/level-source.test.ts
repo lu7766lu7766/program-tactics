@@ -24,7 +24,7 @@ describe('level-source：content/levels 的 index 與各關 JSON', () => {
     expect(listLevels({ all: true })).toHaveLength(4);
   });
 
-  it('正式模式只列 published=true（目前內容都還是 false → 空清單）', () => {
+  it('正式模式只列 published=true', () => {
     const published = listLevelEntries({ all: false });
     expect(published.every((e) => e.published)).toBe(true);
     expect(published.length).toBe(listLevelEntries({ all: true }).filter((e) => e.published).length);
