@@ -54,9 +54,7 @@ export interface SignInResult {
   sessionToken: string;
   /** Unix 秒 */
   expiresAt: number;
-  /** 顯示用；前端不得把 email 送回後端作為身分 */
-  email: string;
-  displayName: string;
+  /** 帳號資訊（email、displayName 只供顯示與本機分帳，不得送回後端作為身分） */
   me: WhoAmI;
 }
 

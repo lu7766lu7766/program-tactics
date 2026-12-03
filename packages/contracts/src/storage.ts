@@ -23,7 +23,7 @@
  * - signIn／whoami 不寫入任何資料表；沒有班級時 classes = []。帳號第一次加入班級時才建立該班的成員紀錄與匿名代號。
  * - 匿名代號以「班」為單位：同一人在不同班有不同 alias；同班內唯一。
  * - joinClass：代碼忽略大小寫；在鎖內檢查班級存在、未封存、人數未滿；失敗 5 次（以帳號計）鎖 10 分鐘 → RPC RATE_LIMITED。
- * - 封存（archived）的班：拒絕 joinClass 與 submit（RPC FORBIDDEN）；排行、幽靈、匯出、getSolution 仍可查詢。
+ * - 封存（archived）的班：joinClass 回 { ok:false, reason:'ARCHIVED' }；submit 回 RPC FORBIDDEN；排行、幽靈、匯出、getSolution 仍可查詢。
  * - getSolution：逐關由開班老師開放（setSolutionReleased），學生只拿得到本班已開放的關；
  *   開班老師（需同時 role === 'teacher'）不需開放即可取得。
  * - submitBatchResults：先逐列驗證（classId 是呼叫者開的班、playerAlias／opponentAlias 都是該班成員），全部通過才寫入；任一列不合法整批回 FORBIDDEN／INVALID。
