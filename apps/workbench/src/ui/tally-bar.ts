@@ -6,7 +6,7 @@
  * 美術：預設是這裡用 SVG 畫的佔位版；`public/art/` 有 tally-left／tally-right（金色另有 tally-gold-*）時自動換成圖，缺圖不影響。
  */
 
-import { ART_FILES, probeArt } from '../theme/art';
+import { ART_FILES, artSrcset, probeArt } from '../theme/art';
 import { EMPTY_TALLY, TALLY_SLOTS, newlyFilled, tallyFromReport, tallyLabel, type TallyReportLike, type TallyState } from '../theme/tally';
 import { h } from './dom';
 import { svg } from './svg';
@@ -69,8 +69,9 @@ export class TallyBar {
       probeArt(gold ? ART_FILES.tallyGoldLeft : ART_FILES.tallyLeft),
       probeArt(gold ? ART_FILES.tallyGoldRight : ART_FILES.tallyRight),
     ]);
-    if (l) slot.left.replaceChildren(h('img', { class: 'tally-img', attrs: { src: l, alt: '', draggable: 'false' } }));
-    if (r) slot.right.replaceChildren(h('img', { class: 'tally-img', attrs: { src: r, alt: '', draggable: 'false' } }));
+    const img = (url: string): HTMLElement => h('img', { class: 'tally-img', attrs: { src: url, srcset: artSrcset(url), alt: '', draggable: 'false' } });
+    if (l) slot.left.replaceChildren(img(l));
+    if (r) slot.right.replaceChildren(img(r));
     if (l || r) slot.el.classList.add('has-art');
   }
 

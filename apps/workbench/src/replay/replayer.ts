@@ -6,7 +6,7 @@
 import type { Trace } from '@pt/contracts';
 import { translateError } from '../errors/translate';
 import { h, setChildren } from '../ui/dom';
-import { drawBoard, fitCell, pointToCell } from './board-canvas';
+import { drawBoard, fitCell, onBoardArtReady, pointToCell } from './board-canvas';
 import { ENGINE_ERROR_PREFIX } from '@pt/contracts';
 import { unitDisplayName, unitGlyph } from '../theme/units';
 import { ReplayModel, describeStep, type ReplayFrame } from './replay-model';
@@ -120,6 +120,8 @@ export class Replayer {
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => this.render()).observe(this.canvasWrap);
     }
+    // 棋盤美術圖晚於第一次繪製載好時，補畫一次（否則沒在播放的棋盤會停在佔位版）
+    onBoardArtReady(() => this.render());
     this.setTrace(null);
   }
 

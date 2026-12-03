@@ -953,10 +953,21 @@
     order: 3;
   }
 }
-@media (min-width: 1024px) and (max-width: 1279.98px) {
+/* 1024–1479px：虎符加大後頁首放不下課程概念與徽章副標，隱藏這兩個才能維持單列（1280×720 實測） */
+@media (min-width: 1024px) and (max-width: 1479.98px) {
   .chip-sub,
   .level-concept {
     display: none;
+  }
+}
+/* 1024–1279px 再省一點：「戰棋程式課」站名與「虎符」兩個字先收起（← 首頁與虎符本身都留著），頁首才放得進一列 */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .brand-name,
+  .tally-title {
+    display: none;
+  }
+  .level-title {
+    flex-basis: 160px;
   }
 }
 
@@ -1039,6 +1050,24 @@
 @media (max-width: 639.98px) {
   .mobile-tip {
     display: flex;
+    gap: 6px;
+    padding: 2px var(--gutter);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  /* 關閉鈕的點擊範圍維持 44px，但用負邊距不撐高提示條（頁首＋兩條橫幅合計要 ≤ 螢幕高度 30%） */
+  .mobile-tip-close {
+    margin: -8px 0;
+    padding: 0 10px;
+  }
+  .app-header {
+    padding: 6px var(--gutter);
+    gap: 6px 12px;
+  }
+  .context-banner {
+    padding: 3px var(--gutter);
+    font-size: 13px;
+    line-height: 1.35;
   }
   .chip-sub,
   .level-concept {

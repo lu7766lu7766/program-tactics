@@ -97,11 +97,6 @@
 .tally-slot:not(.is-on) .tally-left .tally-mark {
   stroke-opacity: 0.18;
 }
-.tally-slot:not(.is-on) .tally-left .tally-img {
-  opacity: 0.3;
-  filter: grayscale(1) brightness(0.7);
-}
-
 /* 合符 */
 .tally-slot.is-on .tally-right {
   opacity: 1;
@@ -153,11 +148,17 @@
 }
 
 /* ── 有美術圖時（Hydrogen 的虎符：每半 140×96，榫卯重疊 10px，合起來 270×96）──
-   槽改成和合符後的比例一致（約 2.81:1）；兩半各佔 140/270 ≈ 51.85%，左靠左、右靠右，
-   重疊的 3.7% 就是榫卯咬合的部分。 */
+   槽的比例和合符後一致（270:96）；兩半各佔 140/270 ≈ 51.85%，左靠左、右靠右，
+   重疊的 3.7% 就是榫卯咬合的部分。
+   圖內有留白：虎身主體只佔高度的 28–84／96（約 58%），所以槽要夠大，虎身才有 16px 以上：
+   桌機 81×29（虎身約 17px）、手機 60×21（虎身約 12px；手機頁首要壓在螢幕高度 30% 內，放不下更大的）。 */
 .tally-slot.has-art {
-  width: 64px;
-  height: 23px;
+  width: 81px;
+  height: auto;
+  aspect-ratio: 270 / 96;
+}
+.tally-slots:has(.has-art) {
+  gap: 6px;
 }
 .tally-slot.has-art .tally-left,
 .tally-slot.has-art .tally-right {
@@ -165,10 +166,54 @@
 }
 .tally-slot.has-art .tally-img {
   object-fit: contain;
+  /* 青銅暗色邊緣在深色頁首（#1E1B18）上會融掉：加一圈淡宣紙色的外緣 */
+  filter: drop-shadow(0 0 0.7px rgba(237, 235, 229, 0.95)) drop-shadow(0 0 1.6px rgba(237, 235, 229, 0.4));
 }
-@media (max-width: 639px) {
+/* 還沒合符：看得見的空槽。底槽是淡色凹框，已有的半枚是提亮的灰階剪影，另外那半枚的位置留虛線凹痕 */
+.tally-slot.has-art:not(.is-on) {
+  background: rgba(237, 235, 229, 0.07);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(201, 195, 181, 0.32);
+}
+.tally-slot.has-art:not(.is-on)::after {
+  content: '';
+  position: absolute;
+  top: 18%;
+  bottom: 14%;
+  right: 5%;
+  width: 41%;
+  border: 1px dashed rgba(201, 195, 181, 0.5);
+  border-radius: 4px;
+  pointer-events: none;
+}
+/* 剪影亮度：灰階後提亮並壓低對比，讓半枚虎符的 95% 以上像素對底槽 ≥ 3:1（青銅中位數約 5.7:1、金色約 6.6:1） */
+.tally-slot.has-art:not(.is-on) .tally-left .tally-img {
+  filter: grayscale(1) brightness(1.9) contrast(0.6) drop-shadow(0 0 0.7px rgba(237, 235, 229, 0.7));
+}
+.tally-slot.has-art.is-gold:not(.is-on) .tally-left .tally-img {
+  filter: grayscale(1) brightness(1.4) contrast(0.5) drop-shadow(0 0 0.7px rgba(237, 235, 229, 0.7));
+}
+/* 1024–1279px：頁首較擠，虎符縮到 72×26（虎身約 15px） */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
   .tally-slot.has-art {
-    width: 52px;
-    height: 19px;
+    width: 72px;
+  }
+  .tally-slots:has(.has-art) {
+    gap: 5px;
+  }
+}
+@media (max-width: 639.98px) {
+  .tally-slot.has-art {
+    width: 60px;
+  }
+  .tally-slots:has(.has-art) {
+    gap: 4px;
+  }
+  .tally {
+    gap: 8px;
+  }
+  .tally-count {
+    min-width: 2.8em;
   }
 }
