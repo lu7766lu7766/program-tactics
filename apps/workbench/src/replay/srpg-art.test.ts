@@ -8,6 +8,7 @@ import {
   grassTileFile,
   hasSpriteVariant,
   hiResFile,
+  isTerrainFile,
   obstacleTileFile,
   resolveSrpgBase,
   spriteFile,
@@ -53,9 +54,11 @@ describe('陣營 → 配色與檔名', () => {
     expect(hasSpriteVariant('bandit', 'blue')).toBe(false);
     expect(unitSpriteFile({ id: 'slime-01', team: 'player' }, 'idle')).toBeNull();
   });
-  it('預載清單：7 張圖塊＋18 張精靈，沒有 bandit-blue', () => {
-    expect(ALL_SRPG_FILES).toHaveLength(25);
-    expect(ALL_SRPG_FILES.filter((f) => f.startsWith('tile-'))).toHaveLength(7);
+  it('預載清單：23 張圖塊（草 3＋障礙 4＋水域自動接邊 16）＋18 張精靈，沒有 bandit-blue', () => {
+    expect(ALL_SRPG_FILES).toHaveLength(41);
+    expect(ALL_SRPG_FILES.filter((f) => f.startsWith('tile-'))).toHaveLength(23);
+    for (let m = 0; m < 16; m += 1) expect(ALL_SRPG_FILES).toContain(`tile-water-${m}.webp`);
+    expect(ALL_SRPG_FILES).toContain('tile-water.webp');
     expect(ALL_SRPG_FILES.some((f) => f.includes('bandit-blue'))).toBe(false);
     expect(new Set(ALL_SRPG_FILES).size).toBe(ALL_SRPG_FILES.length);
   });
@@ -98,19 +101,23 @@ describe('地形選圖：依座標雜湊，固定、可重現', () => {
   });
 });
 
-describe('?srpgArt= 美術資料夾覆寫', () => {
+describe('?srpgArt= 美術資料夾覆寫（只有開發環境生效）', () => {
   const def = '/art/srpg/';
-  it('同源的絕對路徑可以，補上結尾斜線', () => {
-    expect(resolveSrpgBase('?srpgArt=/__fixtures__/srpg/', def)).toBe('/__fixtures__/srpg/');
-    expect(resolveSrpgBase('?srpgArt=/__fixtures__/srpg', def)).toBe('/__fixtures__/srpg/');
+  it('開發環境：同源的絕對路徑可以，補上結尾斜線', () => {
+    expect(resolveSrpgBase('?srpgArt=/__fixtures__/srpg/', def, true)).toBe('/__fixtures__/srpg/');
+    expect(resolveSrpgBase('?srpgArt=/__fixtures__/srpg', def, true)).toBe('/__fixtures__/srpg/');
   });
-  it('沒有參數、外部網址、協定相對網址、路徑跳脫一律用預設', () => {
-    expect(resolveSrpgBase('', def)).toBe(def);
-    expect(resolveSrpgBase('?srpgArt=https://evil.example/', def)).toBe(def);
-    expect(resolveSrpgBase('?srpgArt=//evil.example/x/', def)).toBe(def);
-    expect(resolveSrpgBase('?srpgArt=/a/../b/', def)).toBe(def);
-    expect(resolveSrpgBase('?srpgArt=javascript:alert(1)', def)).toBe(def);
-    expect(resolveSrpgBase('?srpgArt=relative/path/', def)).toBe(def);
+  it('開發環境：沒有參數、外部網址、協定相對網址、路徑跳脫一律用預設', () => {
+    expect(resolveSrpgBase('', def, true)).toBe(def);
+    expect(resolveSrpgBase('?srpgArt=https://evil.example/', def, true)).toBe(def);
+    expect(resolveSrpgBase('?srpgArt=//evil.example/x/', def, true)).toBe(def);
+    expect(resolveSrpgBase('?srpgArt=/a/../b/', def, true)).toBe(def);
+    expect(resolveSrpgBase('?srpgArt=javascript:alert(1)', def, true)).toBe(def);
+    expect(resolveSrpgBase('?srpgArt=relative/path/', def, true)).toBe(def);
+  });
+  it('正式環境（allowOverride 為 false）：就算參數合法也一律忽略', () => {
+    expect(resolveSrpgBase('?srpgArt=/__fixtures__/srpg/', def, false)).toBe(def);
+    expect(resolveSrpgBase('?srpgArt=/other/', def, false)).toBe(def);
   });
 });
 
@@ -170,7 +177,20 @@ describe('SrpgArtStore：載入與缺圖退回', () => {
     FakeImg.bySrc('/art/srpg/a.webp').ok();
     FakeImg.bySrc('/art/srpg/b.webp').ok(0);
     expect(cb).toHaveBeenCalledTimes(1);
-    expect(s.version).toBe(1);
+    expect(s.terrainVersion + s.unitVersion).toBe(1);
+  });
+  it('地形版本號與單位版本號分開計：只有 tile-* 載好才讓地形版本 +1，unit-* 載好只讓單位版本 +1', () => {
+    const s = store(false, ['tile-grass-a.webp', 'tile-water-3.webp', 'unit-cavalry-blue-idle.webp', 'unit-archer-blue-idle.webp']);
+    expect([s.terrainVersion, s.unitVersion]).toEqual([0, 0]);
+    FakeImg.bySrc('/art/srpg/unit-cavalry-blue-idle.webp').ok();
+    FakeImg.bySrc('/art/srpg/unit-archer-blue-idle.webp').ok();
+    expect([s.terrainVersion, s.unitVersion]).toEqual([0, 2]);
+    FakeImg.bySrc('/art/srpg/tile-grass-a.webp').ok();
+    expect([s.terrainVersion, s.unitVersion]).toEqual([1, 2]);
+    FakeImg.bySrc('/art/srpg/tile-water-3.webp').fail(); // 缺圖不算
+    expect([s.terrainVersion, s.unitVersion]).toEqual([1, 2]);
+    expect(isTerrainFile('tile-water-15@2x.webp')).toBe(true);
+    expect(isTerrainFile('unit-bandit-ochre-attack.webp')).toBe(false);
   });
   it('取消訂閱後不再通知', () => {
     const s = store(false, ['a.webp']);

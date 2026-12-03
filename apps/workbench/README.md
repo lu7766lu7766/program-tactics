@@ -22,10 +22,14 @@ Vite＋TypeScript 單頁應用，不用框架，部署在 **Vercel（靜態網�
 - **字型**：標楷體（`DFKai-SB`、`BiauKai`、`Kaiti TC`…）只用在標題、關卡名、印章字、朱批；內文系統黑體；程式碼與數字用自行託管的 **JetBrains Mono**（OFL）Latin 子集 woff2（`public/fonts/`，400／700 各約 21 KB，附 `JetBrainsMono-OFL.txt`），`font-display: swap`，CSP 的 `font-src 'self'` 即可。
 - **美術檔**：`public/art/` 放 Hydrogen 的圖（虎符 `tally-*.webp`＋`@2x`、`seal-grain`、`obstacle-*`、`bg-shanshui`、網站圖示）。程式啟動時探測，**圖存在就用圖，不存在就用 SVG／CSS**，缺圖不影響畫面。虎符每半 140×96、兩半合起來重疊 10px（各占槽 51.85%），圖內有留白，虎身主體只占高度約 58%，所以桌機槽是 81×29（1024–1279px 縮成 72×26、手機 60×21）；青銅圖加一圈淡宣紙色外緣才不會融進深色頁首；未合符時是淡色凹框＋提亮的灰階半枚剪影（對底槽 ≥3:1）＋另一半的虛線凹痕；`<img>` 附 `srcset`（`@2x`）。棋盤的山、城牆、印泥圖由 `preloadBoardArt()` 預載，載好時透過 `onBoardArtReady(cb)` 通知重播器與登入頁主視覺補畫一次。
 - **SRPG 戰場（地形圖塊＋小人兵將＋動畫）**：規格見 `docs/srpg-art-spec.md`，美術放 `public/art/srpg/`（Hydrogen 的範圍）。
-  - 渲染分層：`replay/srpg-art.ts`（檔名規則、前綴→兵種、陣營→配色、座標雜湊選圖塊、載入與缺圖登記）、`replay/board-anim.ts`（純函式的動畫時間軸：移動先 x 後 y、每格 180ms；攻擊前衝 1/4 格 300ms；受傷閃白＋浮字＋血條補間；倒下淡出下沉）、`replay/frame-loop.ts`（rAF 迴圈，沒事不排程、`dispose` 會取消）、`replay/board-canvas.ts`（繪圖：地形層快取成離屏畫布，每幀只貼一張圖）。
+  - 渲染分層：`replay/srpg-art.ts`（檔名規則、前綴→兵種、陣營→配色、座標雜湊選圖塊、載入與缺圖登記）、`replay/srpg-terrain.ts`（障礙連通塊分組、水域遮罩與斜角內角，純函式）、`replay/board-anim.ts`（純函式的動畫時間軸：移動先 x 後 y、每格 180ms；攻擊前衝 1/4 格 300ms；受傷閃白＋浮字＋血條補間；倒下淡出下沉）、`replay/frame-loop.ts`（rAF 迴圈，沒事不排程、`dispose` 會取消）、`replay/board-canvas.ts`（繪圖：地形層快取成離屏畫布，每幀只貼一張圖）。
+  - **兵將放大與上方緩衝**：兵將畫成 1.15 倍格高（`SPRITE_SCALE`）、腳底落在格子上緣往下 0.92 格（`FOOT_Y`），頭頂往上溢出格子；所以 canvas 比棋盤多出**上方 0.3 格高的緩衝**（`BOARD_HEADROOM`，`board-geometry.ts`），第 0 列的槍尖與浮字才不會被切掉。canvas 高度 ＝（列數＋0.3）×格寬；`pointToCell`、`fitCell`、座標刻度、hover／選取框、浮字位置都已換算（點在緩衝區回 null）。兵種徽記畫在格子**左下角**（不蓋頭盔），血條在它右邊。傷害浮字的基線有下限（`floaterLayout`），第 0 列的「暴擊」字整段都在 canvas 內。
+  - **連續障礙與河道自動接邊**（規格第 6 節）：障礙格依上下左右相鄰分成連通塊，**同一塊用同一種地形**，種類由該塊座標最小那一格（先比 y 再比 x）的雜湊決定（單格障礙的結果與舊版完全相同，U1–U4 的選擇不變）。水域依四鄰算遮罩（上 1、右 2、下 4、左 8）選 `tile-water-<遮罩>.webp`，缺圖依序退回 `tile-water.webp`（孤立水塘）→ 程式繪製。16 張圖只看四個方向，所以 3×3 湖四格交會處會剩草地小島：某格的兩個相鄰方向與斜角那一格都是水時，在該角用水色（固定色碼 `#67A3BC`，取自 `tile-water-15` 水面中心）填一塊 0.4 格見方的方塊；只有真的用了遮罩圖才補。相連的水域之間不畫格線。
+  - **地形快取**：地形（圖塊、格線、刻度）快取成離屏畫布，版本號分兩種：地形圖塊（`tile-*`）載好才讓 `terrainVersion` +1、地形才重畫；單位精靈（`unit-*`）載好只讓 `unitVersion` +1，不重畫地形。
   - **缺圖退回是逐張判斷的**：某格圖塊沒有 → 那一格用程式畫的沙盤底與山／城牆符號；某單位精靈沒有 → 那個單位用印璽棋子（attack 圖缺會先用同兵種的 idle 圖）。伺服器對不存在的檔回 `index.html` 時解碼失敗，同樣算缺圖。高 DPR（≥1.5）螢幕另外載 `@2x`，沒有 `@2x` 就用 1x。
   - 動畫只在「播放」「下一步」「下一個行動」時播；拖時間軸、上一步、上一個行動、回到開頭、跳到最後都直接跳到目標狀態。`prefers-reduced-motion` 時全部不補間（自動播放仍會一步一步前進，每步 350ms）。自動播放每步停留：沒有動畫的步驟 350ms，有動畫的步驟「動畫長度＋250ms」。
-  - **實測用的測試圖**：`test-fixtures/generate-srpg.py` 產生規格相符的佔位圖塊與精靈（色塊＋輪廓，不是正式美術，不放進 `public/`）。`dev`／`vite preview` 會把 `test-fixtures/` 以 `/__fixtures__/` 提供（`build/serve-test-fixtures.ts`，只掛在 serve、不進 build），網址加 `?srpgArt=/__fixtures__/srpg/` 就改用這些圖（`?srpgArt=` 只接受同源的絕對路徑）。不加參數就是正式資料夾 `/art/srpg/`，那裡沒圖就是退回模式。
+  - **實測用的測試圖**：`test-fixtures/generate-srpg.py` 產生規格相符的佔位圖塊與精靈（色塊＋輪廓，不是正式美術，不放進 `public/`）。`dev`／`vite preview` 會把 `test-fixtures/` 以 `/__fixtures__/` 提供（`build/serve-test-fixtures.ts`，只掛在 serve、不進 build），網址加 `?srpgArt=/__fixtures__/srpg/` 就改用這些圖（只接受同源的絕對路徑）。**`?srpgArt=` 只在開發環境（`import.meta.env.DEV`，即 `npm run dev`）生效；正式打包一律忽略，bundle 裡連這個參數名稱都沒有**（`vite preview` 跑的是正式打包，所以 preview 下這個參數也無效；`dist-leak.test.ts` 鎖住）。不加參數就是正式資料夾 `/art/srpg/`，那裡沒圖就是退回模式。
+  - **開發用測試盤面**：`npm run dev` 後開 `/terrain-sandbox.html`（`?cell=48` 可改格寬），用自訂的 `BoardSpec` 畫河道（橫河、直河、L、T、十字、3×3 湖）、第 0 列暴擊、五種兵種總覽。這頁與 `src/dev/terrain-sandbox.ts` 不會進正式打包，也不讀 `content/`。
 - **內部說明文件不上線**：美術素材說明（`README.md`）與總覽驗收圖放在 `art-preview/`，不在 `public/`（`public/` 的東西會原封不動進 `dist/`）；建置測試（`dist-leak.test.ts`）鎖住「dist 沒有 `.md`、`public/` 沒有 `.md` 與 `_preview.*`」。
 - **網站清單**：`public/manifest.webmanifest`（名稱「戰棋程式課」、圖示 192／512、`theme_color` `#1E1B18`、`background_color` `#EDEBE5`），`index.html` 有連結。CSP 沒有 `manifest-src`，會落回 `default-src 'self'`，同源即可，`vercel.json` 不用改。
 - **減少動態**：`prefers-reduced-motion` 時虎符直接顯示合好的樣子，登入頁主視覺只顯示一張靜態畫面、不循環。
@@ -59,7 +63,7 @@ Vite＋TypeScript 單頁應用，不用框架，部署在 **Vercel（靜態網�
 4. 假資料庫放在 `sessionStorage`（`pt.mock.db.v1`），重新整理不會掉、關掉分頁就沒了；Mock 完整支援多班、加入代碼（連錯 5 次鎖 10 分鐘 → `RATE_LIMITED`）、封存、標準解開放（標準解只在 dev 由 `storage/mock-solutions.ts` 注入，正式打包不含）。
 5. 想測登入過期：在 console 執行 `__pt.storage.expireSessions()`，下一次呼叫會得到 `AUTH_EXPIRED`，畫面蓋上重新登入面板，提交佇列暫停；重新登入同一個帳號後自動續送。
 
-開發用網址參數：`?srpgArt=/__fixtures__/srpg/`（改用測試用的 SRPG 圖）、`?all=1`（列出全部關卡；dev 預設就是）、`?level=js-s1-u04`、`?engine=fake`（FakeEngine 除錯）、`?busy=N`（Mock 前 N 次 `submit` 回 `BUSY`）、`?speed=`／`?t=`（提示解鎖時間加速）、`?fresh=1`（清掉這個帳號這一關的本機存檔）、`?view=privacy`（隱私權政策）、`?view=teacher`（老師登入後直接進老師頁）。
+開發用網址參數：`?srpgArt=/__fixtures__/srpg/`（只有 dev 生效，改用測試用的 SRPG 圖）、`?all=1`（列出全部關卡；dev 預設就是）、`?level=js-s1-u04`、`?engine=fake`（FakeEngine 除錯）、`?busy=N`（Mock 前 N 次 `submit` 回 `BUSY`）、`?speed=`／`?t=`（提示解鎖時間加速）、`?fresh=1`（清掉這個帳號這一關的本機存檔）、`?view=privacy`（隱私權政策）、`?view=teacher`（老師登入後直接進老師頁）。
 
 **正式模式只列 `published=true` 的關卡**（`content/levels/index.json`）；目前都是 `false`，試教前網址加 `?all=1`。
 
