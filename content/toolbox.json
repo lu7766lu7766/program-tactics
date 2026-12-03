@@ -1,0 +1,837 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "syntax-onturn",
+      "name": "onTurn() 每回合自動執行",
+      "kind": "syntax",
+      "desc": "你的單位輪到行動時，電腦會自動呼叫 onTurn 函式。它已經寫在程式裡了，不要刪掉，也不用自己呼叫它。",
+      "example": "function onTurn() {\n  log(\"輪到我了\");\n}",
+      "covers": []
+    },
+    {
+      "id": "syntax-function",
+      "name": "function 函式",
+      "kind": "syntax",
+      "desc": "把一串動作包成一台「機器」並取個名字，之後用名字就能叫它做事。名字後面小括號裡的是參數，大括號裡是它要做的事。",
+      "example": "function hello() {\n  return \"你好\";\n}",
+      "covers": [
+        "syntax:function"
+      ]
+    },
+    {
+      "id": "syntax-parameter",
+      "name": "參數（函式括號裡的名字）",
+      "kind": "syntax",
+      "desc": "函式括號裡的名字叫參數，是呼叫函式時從外面傳進來的資料。測資會幫你傳好，你不用自己宣告，直接拿來用就行。",
+      "example": "function twice(n) {\n  return n * 2;\n}",
+      "covers": []
+    },
+    {
+      "id": "syntax-call",
+      "name": "呼叫函式 名字(資料)",
+      "kind": "syntax",
+      "desc": "寫出函式的名字再加小括號，就會叫它做事；括號裡放要交給它的資料，有好幾個就用逗號隔開。",
+      "example": "log(\"金幣\", 10);",
+      "covers": []
+    },
+    {
+      "id": "syntax-return",
+      "name": "return 回傳",
+      "kind": "syntax",
+      "desc": "return 的意思是「把答案交回去」，同時立刻結束這個函式，後面的程式不會再執行。忘了寫 return，得到的就是 undefined。",
+      "example": "function five() {\n  return 5;\n}",
+      "result": "→ 呼叫 five() 得到 5",
+      "covers": [
+        "syntax:return"
+      ]
+    },
+    {
+      "id": "syntax-let",
+      "name": "let 變數（可以換內容的盒子）",
+      "kind": "syntax",
+      "desc": "let 會做出一個貼了名字的盒子，裡面可以放數字或文字。之後想換內容，直接寫「盒子名字 = 新的值」就好，不用再寫 let。",
+      "example": "let gold = 10;\ngold = 15;",
+      "covers": [
+        "syntax:let"
+      ]
+    },
+    {
+      "id": "syntax-const",
+      "name": "const 常數（不能再換的盒子）",
+      "kind": "syntax",
+      "desc": "const 也是貼了名字的盒子，但放進去以後就不能換別的東西。適合放「不會變」的資料，例如抓到的單位。",
+      "example": "const hero = getSelf();",
+      "covers": [
+        "syntax:const"
+      ]
+    },
+    {
+      "id": "syntax-comment",
+      "name": "// 註解",
+      "kind": "syntax",
+      "desc": "兩條斜線後面的字是寫給人看的筆記，電腦會直接跳過它。看到 // 開頭的行，通常是在說明下面要做什麼。",
+      "example": "// 這一行電腦不會執行\nlet gold = 1;",
+      "covers": []
+    },
+    {
+      "id": "syntax-if",
+      "name": "if (條件) { … }",
+      "kind": "syntax",
+      "desc": "如果小括號裡的條件成立，就執行大括號裡的程式；不成立就整段跳過。",
+      "example": "if (gold > 5) {\n  log(\"夠了\");\n}",
+      "covers": [
+        "syntax:if"
+      ]
+    },
+    {
+      "id": "syntax-else",
+      "name": "else { … }",
+      "kind": "syntax",
+      "desc": "接在 if 的後面，意思是「前面的條件不成立的話，就改做這個」。",
+      "example": "if (gold > 5) {\n  log(\"夠\");\n} else {\n  log(\"不夠\");\n}",
+      "covers": [
+        "syntax:else"
+      ]
+    },
+    {
+      "id": "syntax-else-if",
+      "name": "else if (條件) { … }",
+      "kind": "syntax",
+      "desc": "前面的 if 不成立時，再檢查另一個條件。可以接很多個，電腦由上往下檢查，遇到第一個成立的就執行，後面的略過。",
+      "example": "if (gold > 9) {\n  log(\"多\");\n} else if (gold > 5) {\n  log(\"中\");\n}",
+      "covers": [
+        "syntax:else-if"
+      ]
+    },
+    {
+      "id": "syntax-for",
+      "name": "for 迴圈（重複固定次數）",
+      "kind": "syntax",
+      "desc": "for (開始; 還要繼續嗎; 每圈做完) 會把大括號裡的程式重複很多次。下面的例子會從 0 數到 2，共做 3 次。",
+      "example": "for (let i = 0; i < 3; i++) {\n  log(i);\n}",
+      "covers": [
+        "syntax:for"
+      ]
+    },
+    {
+      "id": "syntax-for-of",
+      "name": "for…of（一個一個拿出來）",
+      "kind": "syntax",
+      "desc": "把陣列裡的東西一個一個拿出來處理，每一圈拿到的那個東西會放進你取名字的盒子。",
+      "example": "for (const foe of foes) {\n  log(foe.name);\n}",
+      "covers": [
+        "syntax:for-of"
+      ]
+    },
+    {
+      "id": "syntax-while",
+      "name": "while (條件) { … }",
+      "kind": "syntax",
+      "desc": "只要條件成立就一直重複。小心：大括號裡一定要有辦法讓條件變成不成立，不然會停不下來（無限迴圈）。",
+      "example": "while (gold < 20) {\n  gold = gold + 5;\n}",
+      "covers": [
+        "syntax:while"
+      ]
+    },
+    {
+      "id": "syntax-break",
+      "name": "break 跳出迴圈",
+      "kind": "syntax",
+      "desc": "在迴圈裡遇到 break，就立刻離開整個迴圈，不再繼續。",
+      "example": "for (const n of list) {\n  if (n > 5) break;\n}",
+      "covers": [
+        "syntax:break"
+      ]
+    },
+    {
+      "id": "syntax-continue",
+      "name": "continue 跳過這一圈",
+      "kind": "syntax",
+      "desc": "在迴圈裡遇到 continue，這一圈剩下的程式不做了，直接進入下一圈。",
+      "example": "for (const n of list) {\n  if (n < 0) continue;\n}",
+      "covers": [
+        "syntax:continue"
+      ]
+    },
+    {
+      "id": "syntax-array-literal",
+      "name": "[ ] 陣列（排成一排）",
+      "kind": "syntax",
+      "desc": "用中括號把好幾個東西排成一排，中間用逗號隔開。getEnemies() 給你的就是一個陣列。",
+      "example": "const list = [3, 8, 5];",
+      "covers": [
+        "syntax:array-literal"
+      ]
+    },
+    {
+      "id": "syntax-array-index",
+      "name": "陣列[編號]",
+      "kind": "syntax",
+      "desc": "用編號取出陣列裡的某一個。編號從 0 開始數，所以第一個是 [0]，第二個是 [1]。",
+      "example": "const list = [3, 8, 5];\nlist[1]",
+      "result": "→ 8",
+      "covers": [
+        "syntax:array-index"
+      ]
+    },
+    {
+      "id": "syntax-object-literal",
+      "name": "{ 名字: 值 } 物件",
+      "kind": "syntax",
+      "desc": "用大括號把一組資料綁在一起，每一項寫成「名字: 值」，項目之間用逗號隔開。單位（getSelf() 的結果）就是一個物件。",
+      "example": "const unit = { hp: 10, atk: 3 };",
+      "covers": [
+        "syntax:object-literal"
+      ]
+    },
+    {
+      "id": "syntax-dot",
+      "name": "物件.屬性（用點讀資料）",
+      "kind": "syntax",
+      "desc": "在物件後面加一個點和名字，就能讀出裡面那一項資料。",
+      "example": "const u = { hp: 10 };\nu.hp",
+      "result": "→ 10",
+      "covers": []
+    },
+    {
+      "id": "syntax-property-assign",
+      "name": "物件.屬性 = 值（改資料）",
+      "kind": "syntax",
+      "desc": "用 = 把物件裡的某一項換成新的值。",
+      "example": "const u = { hp: 10 };\nu.hp = 7;",
+      "covers": [
+        "syntax:property-assign"
+      ]
+    },
+    {
+      "id": "syntax-template",
+      "name": "`文字 ${變數}`（樣板字串）",
+      "kind": "syntax",
+      "desc": "用反引號（`）包住文字，裡面的 ${…} 會換成變數的值，方便把文字和數字組在一起。",
+      "example": "const msg = `血量 ${hp}`;",
+      "covers": [
+        "syntax:template"
+      ]
+    },
+    {
+      "id": "syntax-ternary",
+      "name": "條件 ? 甲 : 乙",
+      "kind": "syntax",
+      "desc": "if…else 的簡短寫法：條件成立得到甲，不成立得到乙。",
+      "example": "const t = gold > 5 ? \"夠\" : \"不夠\";",
+      "covers": [
+        "syntax:ternary"
+      ]
+    },
+    {
+      "id": "syntax-return-early",
+      "name": "return 會立刻結束函式",
+      "kind": "syntax",
+      "desc": "函式一遇到 return 就馬上結束，後面的程式不會再執行。所以「要先檢查的特殊情況」（例如已經陣亡）要寫在前面。",
+      "example": "function f(n) {\n  if (n < 0) return 0;\n  return n;\n}",
+      "covers": []
+    },
+    {
+      "id": "syntax-write-function",
+      "name": "從空白自己寫函式",
+      "kind": "syntax",
+      "desc": "有些關卡不會幫你寫好 function 那一行，要自己寫：function 名字(參數) { … }，名字要和題目指定的一模一樣。",
+      "example": "function scout(a, b) {\n  return a;\n}",
+      "covers": []
+    },
+    {
+      "id": "syntax-call-in-function",
+      "name": "函式裡呼叫別的函式",
+      "kind": "syntax",
+      "desc": "函式裡面可以呼叫另一個函式，把它的答案拿來用。先寫好的小機器可以被大機器重複使用。",
+      "example": "function big(n) {\n  return twice(n) + 1;\n}",
+      "covers": []
+    },
+    {
+      "id": "op-assign",
+      "name": "= 放進盒子",
+      "kind": "operator",
+      "desc": "= 不是「等於」，而是「把右邊的值放進左邊的盒子」。電腦會先算好右邊，再放進去。",
+      "example": "gold = 10;",
+      "covers": [
+        "op:="
+      ]
+    },
+    {
+      "id": "op-add",
+      "name": "+ 加",
+      "kind": "operator",
+      "desc": "兩邊是數字就是相加；兩邊是文字，就是把文字接在一起。",
+      "example": "3 + 4",
+      "result": "→ 7",
+      "covers": [
+        "op:+"
+      ]
+    },
+    {
+      "id": "op-sub",
+      "name": "- 減",
+      "kind": "operator",
+      "desc": "減法。放在數字前面（例如 -5）就是負數。",
+      "example": "9 - 4",
+      "result": "→ 5",
+      "covers": [
+        "op:-"
+      ]
+    },
+    {
+      "id": "op-mul",
+      "name": "* 乘",
+      "kind": "operator",
+      "desc": "乘法，注意是星號 *，不是 x。",
+      "example": "3 * 4",
+      "result": "→ 12",
+      "covers": [
+        "op:*"
+      ]
+    },
+    {
+      "id": "op-div",
+      "name": "/ 除",
+      "kind": "operator",
+      "desc": "除法。除不盡的時候會得到小數。",
+      "example": "10 / 4",
+      "result": "→ 2.5",
+      "covers": [
+        "op:/"
+      ]
+    },
+    {
+      "id": "op-mod",
+      "name": "% 餘數",
+      "kind": "operator",
+      "desc": "% 會算出「除完以後剩下多少」，可以用來判斷奇數偶數。",
+      "example": "10 % 3",
+      "result": "→ 1",
+      "covers": [
+        "op:%"
+      ]
+    },
+    {
+      "id": "op-add-assign",
+      "name": "+= 加了放回去",
+      "kind": "operator",
+      "desc": "gold += 5 就是 gold = gold + 5 的簡寫：把盒子裡的數字加 5，再放回同一個盒子。",
+      "example": "gold += 5;",
+      "covers": [
+        "op:+="
+      ]
+    },
+    {
+      "id": "op-sub-assign",
+      "name": "-= 減了放回去",
+      "kind": "operator",
+      "desc": "gold -= 5 就是 gold = gold - 5 的簡寫：把盒子裡的數字減 5，再放回同一個盒子。",
+      "example": "gold -= 5;",
+      "covers": [
+        "op:-="
+      ]
+    },
+    {
+      "id": "op-mul-assign",
+      "name": "*= 乘了放回去",
+      "kind": "operator",
+      "desc": "gold *= 2 就是 gold = gold * 2 的簡寫。",
+      "example": "gold *= 2;",
+      "covers": [
+        "op:*="
+      ]
+    },
+    {
+      "id": "op-div-assign",
+      "name": "/= 除了放回去",
+      "kind": "operator",
+      "desc": "gold /= 2 就是 gold = gold / 2 的簡寫。",
+      "example": "gold /= 2;",
+      "covers": [
+        "op:/="
+      ]
+    },
+    {
+      "id": "op-increment",
+      "name": "++ 和 --（加一、減一）",
+      "kind": "operator",
+      "desc": "i++ 讓盒子 i 加 1，i-- 讓它減 1，常用在迴圈計數。",
+      "example": "i++;",
+      "covers": [
+        "op:++",
+        "op:--"
+      ]
+    },
+    {
+      "id": "op-lt",
+      "name": "< 小於",
+      "kind": "operator",
+      "desc": "比較兩邊，左邊比較小就是 true，否則是 false。",
+      "example": "3 < 5",
+      "result": "→ true",
+      "covers": [
+        "op:<"
+      ]
+    },
+    {
+      "id": "op-lte",
+      "name": "<= 小於或等於",
+      "kind": "operator",
+      "desc": "左邊比較小，或兩邊一樣大，都是 true。剛好相等也算。",
+      "example": "5 <= 5",
+      "result": "→ true",
+      "covers": [
+        "op:<="
+      ]
+    },
+    {
+      "id": "op-gt",
+      "name": "> 大於",
+      "kind": "operator",
+      "desc": "左邊比較大就是 true，否則是 false。",
+      "example": "3 > 5",
+      "result": "→ false",
+      "covers": [
+        "op:>"
+      ]
+    },
+    {
+      "id": "op-gte",
+      "name": ">= 大於或等於",
+      "kind": "operator",
+      "desc": "左邊比較大，或兩邊一樣大，都是 true。",
+      "example": "5 >= 5",
+      "result": "→ true",
+      "covers": [
+        "op:>="
+      ]
+    },
+    {
+      "id": "op-eq",
+      "name": "=== 完全一樣",
+      "kind": "operator",
+      "desc": "檢查兩邊是不是完全一樣（數字和文字也要同一種）。注意：一個 = 是放進盒子，三個 === 才是比較。",
+      "example": "3 === 3",
+      "result": "→ true",
+      "covers": [
+        "op:==="
+      ]
+    },
+    {
+      "id": "op-neq",
+      "name": "!== 不一樣",
+      "kind": "operator",
+      "desc": "檢查兩邊是不是不一樣，不一樣就是 true。",
+      "example": "3 !== 4",
+      "result": "→ true",
+      "covers": [
+        "op:!=="
+      ]
+    },
+    {
+      "id": "op-not",
+      "name": "! 相反",
+      "kind": "operator",
+      "desc": "把 true 變成 false，false 變成 true。常用來問「是不是沒有…」。",
+      "example": "!true",
+      "result": "→ false",
+      "covers": [
+        "op:!"
+      ]
+    },
+    {
+      "id": "op-and",
+      "name": "&& 而且",
+      "kind": "operator",
+      "desc": "兩邊都成立，整個才成立。",
+      "example": "3 < 5 && 5 < 9",
+      "result": "→ true",
+      "covers": [
+        "op:&&"
+      ]
+    },
+    {
+      "id": "op-or",
+      "name": "|| 或者",
+      "kind": "operator",
+      "desc": "兩邊只要有一邊成立，整個就成立。",
+      "example": "3 > 5 || 5 < 9",
+      "result": "→ true",
+      "covers": [
+        "op:||"
+      ]
+    },
+    {
+      "id": "value-number",
+      "name": "數字",
+      "kind": "value",
+      "desc": "沒有引號的數字，可以拿來做加減乘除，也可以比大小。",
+      "example": "42",
+      "covers": [
+        "value:number"
+      ]
+    },
+    {
+      "id": "value-string",
+      "name": "文字（要加引號）",
+      "kind": "value",
+      "desc": "用引號包起來的是文字，電腦當成「字」而不是數字：\"4\" 和 4 是不一樣的東西，所以要交數字時不要加引號。",
+      "example": "\"4\" + 1",
+      "result": "→ \"41\"（文字接在一起）",
+      "covers": [
+        "value:string"
+      ]
+    },
+    {
+      "id": "value-boolean",
+      "name": "true 與 false",
+      "kind": "value",
+      "desc": "只有兩種值：true（對、成立）和 false（錯、不成立），寫的時候不加引號。比較的結果就是這兩種之一。",
+      "example": "const ok = 3 < 5;",
+      "covers": [
+        "value:boolean"
+      ]
+    },
+    {
+      "id": "value-null",
+      "name": "null（空的）",
+      "kind": "value",
+      "desc": "表示「這裡什麼都沒有」。",
+      "example": "const nothing = null;",
+      "covers": [
+        "value:null"
+      ]
+    },
+    {
+      "id": "value-undefined",
+      "name": "undefined（還沒有值）",
+      "kind": "value",
+      "desc": "表示「還沒有值」。常見原因：函式忘了寫 return，或讀到不存在的屬性。",
+      "example": "let x;",
+      "covers": [
+        "value:undefined"
+      ]
+    },
+    {
+      "id": "fn-getSelf",
+      "name": "getSelf()",
+      "kind": "function",
+      "desc": "取得「我自己這個單位」的資料（物件），可以讀 hp、atk、x、y 等屬性。每次呼叫拿到的是當下的最新狀態。",
+      "example": "const hero = getSelf();",
+      "covers": [
+        "fn:getSelf"
+      ]
+    },
+    {
+      "id": "fn-getEnemies",
+      "name": "getEnemies()",
+      "kind": "function",
+      "desc": "取得所有還活著的敵人，排成一個陣列。getEnemies()[0] 就是第一個敵人。",
+      "example": "const foe = getEnemies()[0];",
+      "covers": [
+        "fn:getEnemies"
+      ]
+    },
+    {
+      "id": "fn-getAllies",
+      "name": "getAllies()",
+      "kind": "function",
+      "desc": "取得所有還活著的友軍（不含自己），排成一個陣列。",
+      "example": "const mates = getAllies();",
+      "covers": [
+        "fn:getAllies"
+      ]
+    },
+    {
+      "id": "fn-distance",
+      "name": "distance(甲, 乙)",
+      "kind": "function",
+      "desc": "算出兩個單位之間的距離：橫向差加上直向差（斜對角算 2 格）。要把整個單位交給它，不是只給座標數字。",
+      "example": "distance(hero, foe)",
+      "result": "→ 例如 3",
+      "covers": [
+        "fn:distance"
+      ]
+    },
+    {
+      "id": "fn-inRange",
+      "name": "inRange(目標)",
+      "kind": "function",
+      "desc": "問「目標在不在我的射程內」，在就是 true，不在就是 false。",
+      "example": "inRange(foe)",
+      "result": "→ true 或 false",
+      "covers": [
+        "fn:inRange"
+      ]
+    },
+    {
+      "id": "fn-getTurn",
+      "name": "getTurn()",
+      "kind": "function",
+      "desc": "現在是第幾回合。",
+      "example": "const t = getTurn();",
+      "covers": [
+        "fn:getTurn"
+      ]
+    },
+    {
+      "id": "fn-getAP",
+      "name": "getAP()",
+      "kind": "function",
+      "desc": "這回合還剩幾點行動點（AP）。",
+      "example": "const left = getAP();",
+      "covers": [
+        "fn:getAP"
+      ]
+    },
+    {
+      "id": "fn-moveTo",
+      "name": "moveTo(x, y)",
+      "kind": "function",
+      "desc": "往座標 (x, y) 走過去，一次最多走你的移動力（move）那麼多格，成功會用掉 1 點行動點。",
+      "example": "moveTo(foe.x, foe.y);",
+      "covers": [
+        "fn:moveTo"
+      ]
+    },
+    {
+      "id": "fn-attack",
+      "name": "attack(目標)",
+      "kind": "function",
+      "desc": "攻擊目標。目標要在射程內才打得到，成功會用掉 1 點行動點。",
+      "example": "attack(foe);",
+      "covers": [
+        "fn:attack"
+      ]
+    },
+    {
+      "id": "fn-log",
+      "name": "log(…)",
+      "kind": "function",
+      "desc": "把東西印到重播的「紀錄」面板，用來檢查變數裡到底放了什麼，不影響戰鬥。",
+      "example": "log(\"血量是\", hp);",
+      "covers": [
+        "fn:log"
+      ]
+    },
+    {
+      "id": "fn-math-ceil",
+      "name": "Math.ceil(數字)",
+      "kind": "function",
+      "desc": "無條件進位成整數：有小數就進位到下一個整數。注意括號裡只放一個數字（可以是算式）。",
+      "example": "Math.ceil(10 / 4)",
+      "result": "→ 3",
+      "covers": [
+        "fn:Math.ceil"
+      ]
+    },
+    {
+      "id": "fn-math-floor",
+      "name": "Math.floor(數字)",
+      "kind": "function",
+      "desc": "無條件捨去小數，只留整數。",
+      "example": "Math.floor(7 / 2)",
+      "result": "→ 3",
+      "covers": [
+        "fn:Math.floor"
+      ]
+    },
+    {
+      "id": "fn-math-round",
+      "name": "Math.round(數字)",
+      "kind": "function",
+      "desc": "四捨五入成整數。",
+      "example": "Math.round(2.5)",
+      "result": "→ 3",
+      "covers": [
+        "fn:Math.round"
+      ]
+    },
+    {
+      "id": "fn-math-abs",
+      "name": "Math.abs(數字)",
+      "kind": "function",
+      "desc": "取絕對值：去掉負號，只看大小。",
+      "example": "Math.abs(-5)",
+      "result": "→ 5",
+      "covers": [
+        "fn:Math.abs"
+      ]
+    },
+    {
+      "id": "fn-math-max",
+      "name": "Math.max(甲, 乙, …)",
+      "kind": "function",
+      "desc": "回傳括號裡最大的那個數字。",
+      "example": "Math.max(3, 8)",
+      "result": "→ 8",
+      "covers": [
+        "fn:Math.max"
+      ]
+    },
+    {
+      "id": "fn-math-min",
+      "name": "Math.min(甲, 乙, …)",
+      "kind": "function",
+      "desc": "回傳括號裡最小的那個數字。",
+      "example": "Math.min(3, 8)",
+      "result": "→ 3",
+      "covers": [
+        "fn:Math.min"
+      ]
+    },
+    {
+      "id": "prop-length",
+      "name": "陣列.length",
+      "kind": "property",
+      "desc": "陣列裡有幾個東西。",
+      "example": "[4, 5, 6].length",
+      "result": "→ 3",
+      "covers": [
+        "prop:length"
+      ]
+    },
+    {
+      "id": "fn-push",
+      "name": "陣列.push(東西)",
+      "kind": "function",
+      "desc": "在陣列的最後面加一個東西。",
+      "example": "list.push(9);",
+      "covers": [
+        "method:push"
+      ]
+    },
+    {
+      "id": "prop-hp",
+      "name": ".hp 血量",
+      "kind": "property",
+      "desc": "單位目前的血量，降到 0 就陣亡。",
+      "example": "hero.hp",
+      "covers": [
+        "prop:hp"
+      ]
+    },
+    {
+      "id": "prop-maxHp",
+      "name": ".maxHp 血量上限",
+      "kind": "property",
+      "desc": "單位最多能有多少血量。",
+      "example": "hero.maxHp",
+      "covers": [
+        "prop:maxHp"
+      ]
+    },
+    {
+      "id": "prop-atk",
+      "name": ".atk 攻擊力",
+      "kind": "property",
+      "desc": "單位每次攻擊打出的傷害。",
+      "example": "hero.atk",
+      "covers": [
+        "prop:atk"
+      ]
+    },
+    {
+      "id": "prop-range",
+      "name": ".range 射程",
+      "kind": "property",
+      "desc": "單位能打多遠：和目標的距離小於或等於射程，才打得到。",
+      "example": "hero.range",
+      "covers": [
+        "prop:range"
+      ]
+    },
+    {
+      "id": "prop-move",
+      "name": ".move 移動力",
+      "kind": "property",
+      "desc": "單位一次 moveTo 最多能走幾格。",
+      "example": "hero.move",
+      "covers": [
+        "prop:move"
+      ]
+    },
+    {
+      "id": "prop-x",
+      "name": ".x 橫向座標",
+      "kind": "property",
+      "desc": "單位在第幾欄，從最左邊開始數，最左邊是 0。",
+      "example": "foe.x",
+      "covers": [
+        "prop:x"
+      ]
+    },
+    {
+      "id": "prop-y",
+      "name": ".y 直向座標",
+      "kind": "property",
+      "desc": "單位在第幾列，從最上面開始數，最上面是 0。",
+      "example": "foe.y",
+      "covers": [
+        "prop:y"
+      ]
+    },
+    {
+      "id": "prop-name",
+      "name": ".name 名字",
+      "kind": "property",
+      "desc": "單位的中文名字，例如「黃巾兵」。",
+      "example": "foe.name",
+      "covers": [
+        "prop:name"
+      ]
+    },
+    {
+      "id": "prop-id",
+      "name": ".id 編號",
+      "kind": "property",
+      "desc": "單位的編號，每個單位都不一樣。",
+      "example": "foe.id",
+      "covers": [
+        "prop:id"
+      ]
+    },
+    {
+      "id": "prop-team",
+      "name": ".team 隊伍",
+      "kind": "property",
+      "desc": "單位屬於哪一隊：我方是 \"player\"，敵方是 \"enemy\"。",
+      "example": "foe.team",
+      "covers": [
+        "prop:team"
+      ]
+    },
+    {
+      "id": "prop-alive",
+      "name": ".alive 還活著嗎",
+      "kind": "property",
+      "desc": "單位還活著是 true，已經陣亡是 false。",
+      "example": "foe.alive",
+      "covers": [
+        "prop:alive"
+      ]
+    },
+    {
+      "id": "prop-ok",
+      "name": ".ok 行動成功了嗎",
+      "kind": "property",
+      "desc": "moveTo、attack 回傳的結果裡，ok 是 true 代表這次行動成功。",
+      "example": "const r = attack(foe);\nr.ok",
+      "covers": [
+        "prop:ok"
+      ]
+    },
+    {
+      "id": "prop-reason",
+      "name": ".reason 失敗原因",
+      "kind": "property",
+      "desc": "行動失敗時，結果裡的 reason 會告訴你為什麼，例如超出射程。",
+      "example": "r.reason",
+      "covers": [
+        "prop:reason"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EXIT_TICKET_REASONS, LEVEL_SCHEMA_VERSION, STUDENT_ENTRY_POINT } from '@pt/contracts';
 import { BLANK, levelFiles, levelIndex, slides } from './load';
+import { STARTER_WITHOUT_TASK_FUNCTION } from './fixtures';
 
 const CJK = /[一-鿿]/;
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -105,7 +106,11 @@ describe.each(levelFiles.map((f) => [f.file, f.level] as const))('%s 結構驗�
 
     it('函式名稱出現在起始碼、骨架、範例錯誤與標準解', () => {
       const re = new RegExp(`function\\s+${level.task.functionName}\\s*\\(`);
-      for (const code of [level.starterCode, level.skeleton.code, level.sampleBug.code, level.solution]) {
+      // 宣告型關卡（起始碼要學生自己寫 function 那一行）不檢查起始碼
+      const codes = STARTER_WITHOUT_TASK_FUNCTION.has(level.id)
+        ? [level.skeleton.code, level.sampleBug.code, level.solution]
+        : [level.starterCode, level.skeleton.code, level.sampleBug.code, level.solution];
+      for (const code of codes) {
         expect(code).toMatch(re);
       }
     });

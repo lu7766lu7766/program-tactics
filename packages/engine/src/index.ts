@@ -13,6 +13,7 @@ import { createWorkerEngine } from './worker/worker-engine';
 
 export { runBattleSync, buildTimeoutTrace } from './battle';
 export { runTestsSync, computeActionPoints } from './task';
+export { selectTests } from '@pt/contracts';
 export { checkSync } from './check';
 export { checkSyntax } from './compile';
 export { mulberry32 } from './rng';

@@ -9,7 +9,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findLeaks, leakCandidateLines } from './solution-leak';
-import { rawLevels } from './test-support/raw-levels';
+import { indexedLevels, leakLevels, rawLevels } from './test-support/raw-levels';
 
 const workbench = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(workbench, '../..');
@@ -43,22 +43,23 @@ describe('打包產物（dist）不含標準解', () => {
   it('有 index.html 與至少一個 JS 檔（掃描的是真的產物）', () => {
     expect(files.has('index.html')).toBe(true);
     expect([...files.keys()].some((f) => f.endsWith('.js'))).toBe(true);
-    expect(rawLevels).toHaveLength(4);
+    expect(rawLevels.length, '每個關卡檔都要有對應的 index 項目').toBe(indexedLevels.length);
+    expect(rawLevels.length).toBeGreaterThan(0);
   });
 
   it('dist/index.html 與所有產物檔都不含任何一關 solution 的程式行（長度 ≥ 15 的非空行）', () => {
-    const lineCount = rawLevels.reduce((n, l) => n + leakCandidateLines(l.solution).length, 0);
+    const lineCount = leakLevels.reduce((n, l) => n + leakCandidateLines(l.solution).length, 0);
     expect(lineCount).toBeGreaterThan(10); // 確認有東西可比對
     for (const [name, text] of files) {
-      expect(findLeaks(text, rawLevels), `${name} 洩漏標準解`).toEqual([]);
+      expect(findLeaks(text, leakLevels), `${name} 洩漏標準解`).toEqual([]);
     }
   });
 
   it('逐行硬比對：標準解獨有的行（不在公開欄位出現過的）一行都不能出現在任何產物檔', () => {
     const all = [...files.values()].join('\n');
-    const publicText = (lv: (typeof rawLevels)[number]): string => JSON.stringify({ ...lv, solution: undefined, teacherNotes: undefined });
+    const publicText = (lv: (typeof leakLevels)[number]): string => JSON.stringify({ ...lv, solution: undefined, teacherNotes: undefined });
     let exclusive = 0;
-    for (const lv of rawLevels) {
+    for (const lv of leakLevels) {
       const pub = publicText(lv);
       for (const line of leakCandidateLines(lv.solution)) {
         const escaped = JSON.stringify(line).slice(1, -1);
@@ -77,7 +78,7 @@ describe('打包產物（dist）不含標準解', () => {
       expect(all.includes(lv.title), `${lv.id} 的標題應該在 bundle 裡`).toBe(true);
       expect(all.includes(JSON.stringify(lv.starterCode).slice(1, -1)) || all.includes(lv.starterCode), `${lv.id} 的 starterCode 應該在 bundle 裡`).toBe(true);
     }
-    expect(findLeaks(JSON.stringify(rawLevels), rawLevels).length).toBeGreaterThan(0);
+    expect(findLeaks(JSON.stringify(rawLevels), leakLevels).length).toBeGreaterThan(0);
   });
 
   it('老師講義（teacherNotes）也不在產物裡', () => {

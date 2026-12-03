@@ -63,6 +63,9 @@ export const BATTLE_API_NAMES = [
   'onTurn',
 ] as const;
 
+/** 學生程式裡可用的內建全域物件（拼錯大小寫時要能提示，例如 math.ceil → 是不是想寫 Math） */
+const BUILTIN_GLOBAL_NAMES = ['Math'] as const;
+
 /** 只有戰場才有的 API（task 模式呼叫會得到 ReferenceError） */
 const BATTLE_ONLY_NAMES: readonly string[] = BATTLE_API_NAMES.filter(
   (n) => !(TASK_MODE_GLOBALS as readonly string[]).includes(n) && n !== 'onTurn',
@@ -414,7 +417,7 @@ export function translateError(
         line,
       );
     }
-    const known = [...BATTLE_API_NAMES, ...(code ? collectDeclaredNames(code) : [])];
+    const known = [...BATTLE_API_NAMES, ...BUILTIN_GLOBAL_NAMES, ...(code ? collectDeclaredNames(code) : [])];
     const guess = suggestName(name, known);
     return make(
       'not-defined',

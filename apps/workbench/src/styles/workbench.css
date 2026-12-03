@@ -1121,3 +1121,103 @@
     text-align: center;
   }
 }
+
+/* ── 兵書（工具箱）：右側獨立分頁，沿用軍帳色票 ── */
+.toolbox-intro {
+  margin: 0 0 8px;
+}
+.toolbox-heading {
+  margin: 8px 0 6px;
+  font-family: var(--font-kai);
+  font-size: var(--fs-16);
+}
+.toolbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toolbox-entry {
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.toolbox-entry.is-new {
+  border-color: var(--bronze);
+  border-left-width: 4px;
+}
+.toolbox-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0 0 4px;
+  font-size: var(--fs-16);
+}
+.toolbox-title {
+  font-family: var(--mono);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.toolbox-badge {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--cinnabar);
+  color: var(--paper);
+  font-family: var(--font-kai);
+  font-size: var(--fs-12);
+  font-weight: 700;
+}
+.toolbox-kind {
+  margin-left: auto;
+  color: var(--ink-soft);
+  font-size: var(--fs-12);
+  font-weight: 400;
+}
+.toolbox-desc {
+  margin: 0 0 6px;
+}
+.toolbox-example {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--xuan);
+  font-family: var(--mono);
+  font-size: var(--fs-14);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.toolbox-result {
+  margin-top: 4px;
+  color: var(--azurite);
+  font-family: var(--mono);
+  font-size: var(--fs-14);
+}
+.toolbox-learned {
+  margin-top: 12px;
+}
+.toolbox-learned > summary {
+  min-height: var(--touch);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-family: var(--font-kai);
+  font-size: var(--fs-16);
+}
+.toolbox-learned[open] > summary {
+  margin-bottom: 6px;
+}
+
+/* ── 題組標示與老師的版本選單 ── */
+.variant-tag {
+  align-self: flex-end;
+  color: var(--ink-soft);
+  font-size: var(--fs-12);
+}
+.variant-select {
+  max-width: 11em;
+}
+.test-row.pending .test-icon {
+  color: var(--ink-soft);
+}

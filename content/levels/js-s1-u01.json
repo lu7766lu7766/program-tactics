@@ -14,44 +14,105 @@
     "通過後換到 AP，按「對戰」，一起看重播：騎兵走過去、攻擊；打開「紀錄」面板找到「騎兵的攻擊力是 4」",
     "常見狀況：把 4 打成全形「４」、寫成 \"4\"（文字）、或刪掉 return；巡堂時先看這三種"
   ],
-  "starterCode": "// 歡迎來到戰棋學院！\n// 任務：讓 getAttackPower 回傳騎兵的攻擊力 4。\n// 做法：把 return 後面的 0 改成 4，然後按「執行」。\nfunction getAttackPower() {\n  return 0;\n}\n\nfunction onTurn() {\n  log(\"騎兵的攻擊力是\", getAttackPower());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "starterCode": "// 歡迎來到戰棋學院！\n// 任務：讓 getAttackPower 回傳騎兵的攻擊力 {{atk}}。\n// 做法：把 return 後面的 0 改成 {{atk}}，然後按「執行」。\nfunction getAttackPower() {\n  return 0;\n}\n\nfunction onTurn() {\n  log(\"騎兵的攻擊力是\", getAttackPower());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "params": {
+    "atk": 4
+  },
+  "toolbox": {
+    "new": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "op-assign",
+      "syntax-comment",
+      "fn-log",
+      "fn-getEnemies",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "prop-x",
+      "prop-y",
+      "value-number",
+      "value-string"
+    ],
+    "review": []
+  },
   "task": {
     "functionName": "getAttackPower",
     "tests": [
       {
         "id": "t1",
-        "label": "騎兵的攻擊力應該是 4（第 1 次檢查）",
+        "label": "騎兵的攻擊力應該是 {{atk}}（第 1 次檢查）",
         "args": [],
         "expected": 4,
         "tier": "basic"
       },
       {
         "id": "t2",
-        "label": "騎兵的攻擊力應該是 4（第 2 次檢查）",
+        "label": "騎兵的攻擊力應該是 {{atk}}（第 2 次檢查）",
         "args": [],
         "expected": 4,
         "tier": "basic"
       },
       {
         "id": "t3",
-        "label": "騎兵的攻擊力應該是 4（第 3 次檢查）",
+        "label": "騎兵的攻擊力應該是 {{atk}}（第 3 次檢查）",
         "args": [],
         "expected": 4,
         "tier": "basic"
       },
       {
         "id": "h1",
-        "label": "挑戰：答案要是「數字」4，不是文字 \"4\"",
+        "label": "挑戰：答案要是「數字」{{atk}}，不是文字 \"{{atk}}\"",
         "args": [],
         "expected": 4,
         "tier": "hard"
       }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "atk": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "騎兵的攻擊力應該是 {{atk}}（第 1 次檢查）",
+            "args": [],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "騎兵的攻擊力應該是 {{atk}}（第 2 次檢查）",
+            "args": [],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "騎兵的攻擊力應該是 {{atk}}（第 3 次檢查）",
+            "args": [],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：答案要是「數字」{{atk}}，不是文字 \"{{atk}}\"",
+            "args": [],
+            "expected": 6,
+            "tier": "hard"
+          }
+        ]
+      }
     ]
   },
   "hints": {
-    "concept": "return 的意思是「把答案交回去」。這一關的答案很簡單：騎兵的攻擊力是 4，所以要交回數字 4。",
-    "pseudo": "getAttackPower 這台機器要做的事：\n交回 4",
-    "fillIn": "function getAttackPower() {\n  return ____;   // 把 ____ 換成數字 4\n}"
+    "concept": "return 的意思是「把答案交回去」。這一關的答案很簡單：騎兵的攻擊力是 {{atk}}，所以要交回數字 {{atk}}。",
+    "pseudo": "getAttackPower 這台機器要做的事：\n交回 {{atk}}",
+    "fillIn": "function getAttackPower() {\n  return ____;   // 把 ____ 換成數字 {{atk}}\n}"
   },
   "skeleton": {
     "code": "function getAttackPower() {\n  return /*__*/;\n}\n\nfunction onTurn() {\n  log(\"騎兵的攻擊力是\", getAttackPower());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
@@ -159,5 +220,5 @@
       "maxTurns": 12
     }
   },
-  "solution": "function getAttackPower() {\n  return 4;\n}\n\nfunction onTurn() {\n  log(\"騎兵的攻擊力是\", getAttackPower());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
+  "solution": "function getAttackPower() {\n  return {{atk}};\n}\n\nfunction onTurn() {\n  log(\"騎兵的攻擊力是\", getAttackPower());\n  const enemy = getEnemies()[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
 }

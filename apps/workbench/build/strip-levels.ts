@@ -25,13 +25,36 @@ export function isLevelModuleId(id: string): boolean {
   return m !== null && isLevelFileName(m[1] ?? '');
 }
 
+/**
+ * 替換 `{{key}}` 佔位符（與 @pt/contracts 的 applyParams 同一規則）。
+ * 建置設定由 Node 直接載入，不能在這裡 import 工作區套件的執行期程式碼，所以這裡自己寫一份。
+ */
+function applyParams(text: string, params: Record<string, number | string>): string {
+  return text.replace(/\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g, (whole, key: string) =>
+    Object.prototype.hasOwnProperty.call(params, key) ? String(params[key]) : whole,
+  );
+}
+
 /** 原始完整關卡（含 solution、teacherNotes）：只在建置程序裡讀，絕不進入 bundle */
 export function readRawLevels(dir = LEVELS_DIR): LeakSource[] {
   const out: LeakSource[] = [];
   for (const f of readdirSync(dir).sort()) {
     if (!isLevelFileName(f)) continue;
     const lv = JSON.parse(readFileSync(join(dir, f), 'utf8')) as LeakSource;
-    if (typeof lv.id === 'string' && typeof lv.solution === 'string') out.push({ ...lv, teacherNotes: Array.isArray(lv.teacherNotes) ? lv.teacherNotes : [] });
+    if (typeof lv.id === 'string' && typeof lv.solution === 'string') {
+      const teacherNotes = Array.isArray(lv.teacherNotes) ? lv.teacherNotes : [];
+      out.push({ ...lv, teacherNotes });
+      // 常數型關卡的標準解含 {{key}}：把老師示範版（v0）與每個變體展開後的標準解也列入比對
+      const raw = lv as LeakSource & {
+        params?: Record<string, number | string>;
+        task?: { variants?: Array<{ params?: Record<string, number | string> }> };
+      };
+      const paramSets = [raw.params, ...(raw.task?.variants ?? []).map((v) => v.params)];
+      for (const params of paramSets) {
+        const solution = applyParams(lv.solution, params ?? {});
+        if (solution !== lv.solution && !out.some((o) => o.id === lv.id && o.solution === solution)) out.push({ ...lv, solution, teacherNotes });
+      }
+    }
   }
   return out;
 }

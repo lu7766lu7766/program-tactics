@@ -6,7 +6,10 @@ import {
   DEFAULT_LIMITS,
   ENGINE_ERROR_PREFIX,
   type PublicLevel,
+  BASE_VARIANT_ID,
+  selectTests,
   type RunTestsInput,
+  type TestCase,
   type TestCaseResult,
   type TestReport,
 } from '@pt/contracts';
@@ -36,7 +39,7 @@ export function computeActionPoints(r: {
 export function runTestsSync(input: RunTestsInput, onResult?: (index: number, result: TestCaseResult) => void): TestReport {
   const { level, code, usedSkeleton } = input;
   const limits = { ...DEFAULT_LIMITS, ...input.limits };
-  const tests = level.task.tests;
+  const tests = selectTests(level, input.variantId);
   const fnName = level.task.functionName;
 
   const errorResult = (id: string, error: RawError): TestCaseResult => ({ id, passed: false, message: '', error });
@@ -52,12 +55,12 @@ export function runTestsSync(input: RunTestsInput, onResult?: (index: number, re
       return r;
     });
   }
-  return assembleReport(level, usedSkeleton, results);
+  return assembleReport(level, usedSkeleton, results, tests, input.variantId);
 }
 
 function runOneTest(
   program: CompiledProgram,
-  t: PublicLevel['task']['tests'][number],
+  t: TestCase,
   fnName: string,
   maxSteps: number,
   errorResult: (id: string, error: RawError) => TestCaseResult,
@@ -90,8 +93,13 @@ function runOneTest(
 }
 
 /** 由各題結果組成報表（計分與 AP 換算）。 */
-export function assembleReport(level: PublicLevel, usedSkeleton: boolean, results: TestCaseResult[]): TestReport {
-  const tests = level.task.tests;
+export function assembleReport(
+  level: PublicLevel,
+  usedSkeleton: boolean,
+  results: TestCaseResult[],
+  tests: TestCase[] = level.task.tests,
+  variantId: string = BASE_VARIANT_ID,
+): TestReport {
   let basicPassed = 0;
   let basicTotal = 0;
   let hardPassed = 0;
@@ -110,6 +118,7 @@ export function assembleReport(level: PublicLevel, usedSkeleton: boolean, result
   return {
     levelId: level.id,
     usedSkeleton,
+    variantId,
     results,
     basicPassed,
     basicTotal,
@@ -124,7 +133,7 @@ export function assembleReport(level: PublicLevel, usedSkeleton: boolean, result
  * error.raw 以 "TimeoutError:" 開頭。
  */
 export function buildTimeoutReport(input: RunTestsInput, completed: TestCaseResult[], timeoutMs: number): TestReport {
-  const tests = input.level.task.tests;
+  const tests = selectTests(input.level, input.variantId);
   const results = tests.map((t, i): TestCaseResult => {
     const done = completed[i];
     if (done) return done;
@@ -134,5 +143,5 @@ export function buildTimeoutReport(input: RunTestsInput, completed: TestCaseResu
         : `${ENGINE_ERROR_PREFIX.timeout} Not run because an earlier test timed out`;
     return { id: t.id, passed: false, message: '', error: { raw, line: null, column: null } };
   });
-  return assembleReport(input.level, input.usedSkeleton, results);
+  return assembleReport(input.level, input.usedSkeleton, results, tests, input.variantId);
 }

@@ -15,6 +15,37 @@
     "挑戰題：敵人已陣亡（enemy.alive 為 false）時不能攻擊；!enemy.alive 讀作「敵人不是活的」"
   ],
   "starterCode": "// 任務：判斷騎兵現在「打得到敵人嗎」。打得到就回傳 true，打不到就回傳 false。\n// 「打得到」的意思是：騎兵和敵人的距離，小於或等於騎兵的射程（me.range）。\n// distance(me, enemy) 會幫你算出兩個單位之間的距離。\nfunction canAttack(me, enemy) {\n  // 在這裡寫你的判斷：打得到就 return true，打不到就 return false\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  if (canAttack(me, enemy)) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "params": {},
+  "toolbox": {
+    "new": [
+      "syntax-if",
+      "syntax-else",
+      "op-lte",
+      "op-not",
+      "op-eq",
+      "fn-distance",
+      "prop-range",
+      "prop-alive",
+      "value-boolean"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "op-assign",
+      "syntax-comment",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "syntax-dot",
+      "prop-x",
+      "value-number",
+      "prop-y"
+    ]
+  },
   "task": {
     "functionName": "canAttack",
     "tests": [
@@ -89,6 +120,86 @@
         ],
         "expected": false,
         "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {},
+        "tests": [
+          {
+            "id": "t1",
+            "label": "距離 1、射程 1 → true（打得到）",
+            "args": [
+              {
+                "x": 0,
+                "y": 0,
+                "range": 1
+              },
+              {
+                "x": 0,
+                "y": 1,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "距離 4、射程 1 → false（太遠了）",
+            "args": [
+              {
+                "x": 0,
+                "y": 0,
+                "range": 1
+              },
+              {
+                "x": 0,
+                "y": 4,
+                "alive": true
+              }
+            ],
+            "expected": false,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "距離 2、射程 2 → true（剛好等於也算打得到）",
+            "args": [
+              {
+                "x": 0,
+                "y": 0,
+                "range": 2
+              },
+              {
+                "x": 2,
+                "y": 0,
+                "alive": true
+              }
+            ],
+            "expected": true,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：敵人已陣亡 → false（不能再打已倒下的敵人）",
+            "args": [
+              {
+                "x": 0,
+                "y": 0,
+                "range": 2
+              },
+              {
+                "x": 0,
+                "y": 1,
+                "alive": false
+              }
+            ],
+            "expected": false,
+            "tier": "hard"
+          }
+        ]
       }
     ]
   },

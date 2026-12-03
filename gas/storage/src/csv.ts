@@ -13,6 +13,13 @@ export interface GradeCsvRow {
   exitTicketLevel: ExitTicketLevel;
   pasteEvents: number;
   lastSubmittedAt: string;
+  /** 題目變體：沒有測資報告 → ''；有報告但缺欄位 → 'v0'（見 csvVariantId） */
+  variantId: string;
+}
+
+/** 測資報告的 variantId 轉成 CSV 欄位值：缺欄位或格式不對（舊資料）視為 'v0'。 */
+export function csvVariantId(v: unknown): string {
+  return typeof v === 'string' && v.length > 0 && v.length <= 32 ? v : 'v0';
 }
 
 /**

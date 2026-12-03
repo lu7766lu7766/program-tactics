@@ -1,5 +1,5 @@
 /**
- * 端對端煙霧測試：用真引擎（createInlineEngine）把 U1–U4 每一關的學生流程完整跑一遍。
+ * 端對端煙霧測試：用真引擎（createInlineEngine）把 index.json 裡每一關（不寫死數量）的學生流程完整跑一遍。
  * 測資 → 對戰 → 重播 → 出場單（一般與 sampleBug 診斷）→ 組成提交資料。
  */
 import type { Level } from '@pt/contracts';
@@ -7,7 +7,7 @@ import { createInlineEngine } from '@pt/engine';
 import { describe, expect, it } from 'vitest';
 import { buildExitTicket, executedLines, previewExitTicketLevel } from './exit-ticket/verify';
 import { getLevel, listLevelEntries } from './level-source';
-import { solutionOf } from './test-support/raw-levels';
+import { indexedLevels, solutionOf, starterOf } from './test-support/raw-levels';
 import { ReplayModel } from './replay/replay-model';
 import { buildBattleSubmission, buildExitTicketSubmission, buildTestsSubmission } from './submit/build';
 import { deriveSeed, runBatch } from './teacher/batch';
@@ -18,14 +18,16 @@ const levels = listLevelEntries({ all: true }).map((e) => [e.id, getLevel(e.id) 
 const info = (level: Level, code: string) => ({ classId: 'c101', levelId: level.id, difficulty: 'normal' as const, code, pasteEvents: 0 });
 
 describe('關卡來源', () => {
-  it('四關都在：U1–U4', () => {
-    expect(levels.map(([id]) => id)).toEqual(['js-s1-u01', 'js-s1-u02', 'js-s1-u03', 'js-s1-u04']);
+  it('index.json 裡 JS 上學期的每一關都在', () => {
+    const wanted = indexedLevels.filter((l) => l.course === 'js' && l.semester === 1).sort((a, b) => a.unit - b.unit).map((l) => l.id);
+    expect(wanted.length).toBeGreaterThan(0);
+    expect(levels.map(([id]) => id)).toEqual(wanted);
   });
 });
 
 describe.each(levels)('%s 端對端', (_id, level) => {
   it('起始碼 runTests → AP 0；標準解 → AP 4', async () => {
-    const starter = await engine.runTests({ level, code: level.starterCode, usedSkeleton: false });
+    const starter = await engine.runTests({ level, code: starterOf(level), usedSkeleton: false });
     expect(starter.basicPassed, JSON.stringify(starter.results)).toBe(0);
     expect(starter.actionPoints).toBe(0);
 

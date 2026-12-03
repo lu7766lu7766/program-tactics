@@ -240,4 +240,5 @@ export const GRADE_CSV_COLUMNS = [
   'exitTicketLevel', // ExitTicketLevel：0/1/2
   'pasteEvents',
   'lastSubmittedAt',
+  'variantId', // 題目變體：沒有測資報告 → 空字串；有報告但缺欄位 → 'v0'
 ] as const;

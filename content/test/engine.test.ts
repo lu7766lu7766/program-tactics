@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Difficulty, Level, Trace } from '@pt/contracts';
 import { runBattleSync, runTestsSync } from '@pt/engine';
-import { BLANK_ANSWERS, NAIVE_ANSWERS } from './fixtures';
+import { BLANK_ANSWERS, NAIVE_ANSWERS, blankAnswer } from './fixtures';
 import { BLANK, levelFiles } from './load';
 
 /**
@@ -57,7 +57,7 @@ describe('正式引擎：AP 換算（契約 v1.3）', () => {
   });
 
   it.each(levels)('%s：骨架填入正解後（usedSkeleton）AP = 1', (id, level) => {
-    const filled = level.skeleton.code.replace(BLANK, BLANK_ANSWERS[id] as string);
+    const filled = level.skeleton.code.replace(BLANK, blankAnswer(id, level.params));
     expect(filled).not.toContain(BLANK);
     const r = runTests(level, filled, true);
     expect(r.basicPassed).toBe(r.basicTotal);

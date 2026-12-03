@@ -1,8 +1,15 @@
+import { applyParams, type VariantParams } from '@pt/contracts';
+
 /** 各關測試共用的對照表（換關卡要補一列）。 */
+
+/**
+ * 每關至少要有幾個變體（v1…vN）。設計定案是 6；階段 1a 只是讓管線能跑，暫設 1，1b 補齊內容後改回 6。
+ */
+export const MIN_VARIANTS = 1;
 
 /** 骨架空格的「正解填空字串」不在 Level 型別裡，放在這張對照表（換關卡要補一列）。 */
 export const BLANK_ANSWERS: Record<string, string> = {
-  'js-s1-u01': '4',
+  'js-s1-u01': '{{atk}}',
   'js-s1-u02': 'unit.medicine',
   'js-s1-u03': 'hp / atk',
   'js-s1-u04': 'me.range',
@@ -21,3 +28,20 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
     failsHard: ['h1'],
   },
 };
+
+/** 骨架空格的正解：可含 {{key}}，依該版本的 params 替換 */
+export function blankAnswer(levelId: string, params: VariantParams): string {
+  return applyParams(BLANK_ANSWERS[levelId] as string, params);
+}
+
+/**
+ * 「宣告型關卡」：起始碼不含任務函式的宣告，學生要自己從空白寫出 function 那一行（例如 U9）。
+ * 列在這裡的關卡，structure.test 不檢查「函式名稱出現在起始碼」。
+ */
+export const STARTER_WITHOUT_TASK_FUNCTION: ReadonlySet<string> = new Set<string>();
+
+/**
+ * 兵書覆蓋測試只檢查「UnitState／陣列的通用屬性」（見 docs/levels-u05-u14-spec.md）：
+ * 任務專屬的測資欄位（medicine、critAt、retreatHp…）由起始碼註解說明，不要求兵書涵蓋。
+ */
+export const GENERIC_PROPS: ReadonlySet<string> = new Set(['hp', 'atk', 'range', 'move', 'alive', 'maxHp', 'x', 'y', 'name', 'id', 'length']);

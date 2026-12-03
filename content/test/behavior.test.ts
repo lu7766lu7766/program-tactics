@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Level, Point, TestCase } from '@pt/contracts';
-import { BLANK_ANSWERS, NAIVE_ANSWERS } from './fixtures';
+import { BLANK_ANSWERS, NAIVE_ANSWERS, blankAnswer } from './fixtures';
 import { BLANK, levelFiles } from './load';
 
 /**
@@ -67,7 +67,7 @@ describe('行為驗證：直接執行各關程式', () => {
     });
 
     it('骨架填入正解後：basic 全部通過', () => {
-      const filled = level.skeleton.code.replace(BLANK, BLANK_ANSWERS[id] as string);
+      const filled = level.skeleton.code.replace(BLANK, blankAnswer(id, level.params));
       expect(filled).not.toContain(BLANK);
       const rs = runTests(filled, level);
       expect(failedOf(level, rs, 'basic'), JSON.stringify(rs)).toEqual([]);

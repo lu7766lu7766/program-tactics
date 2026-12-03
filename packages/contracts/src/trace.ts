@@ -111,6 +111,8 @@ export interface TestCaseResult {
 export interface TestReport {
   levelId: string;
   usedSkeleton: boolean;
+  /** 這份報表跑的題目變體 id；選填以相容舊離線佇列（缺欄位視為 "v0"） */
+  variantId?: string;
   results: TestCaseResult[];
   basicPassed: number;
   basicTotal: number;

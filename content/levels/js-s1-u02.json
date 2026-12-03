@@ -15,6 +15,35 @@
     "重要伏筆：基本題的金創藥都是 3，寫死 3 也能過；挑戰題金創藥量不同，才會逼出 unit.medicine"
   ],
   "starterCode": "// 任務：騎兵敷上金創藥後，血量變成多少？\n// unit 是騎兵的資料：unit.hp 是目前的血量，unit.medicine 是金創藥能回復的點數。\n// 請算出「用完金創藥後的血量」並回傳。\nfunction applyMedicine(unit) {\n  let hp = unit.hp;     // 先把目前血量放進盒子 hp\n  // 在這裡讓盒子 hp 的數字變大（加上金創藥回復的點數）\n  return hp;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"現在的血量\", me.hp);\n  log(\"用金創藥後的血量\", applyMedicine({ hp: me.hp, medicine: 3 }));\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "params": {},
+  "toolbox": {
+    "new": [
+      "syntax-let",
+      "op-add",
+      "fn-getSelf",
+      "prop-hp",
+      "syntax-object-literal",
+      "syntax-dot",
+      "syntax-parameter"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "op-assign",
+      "syntax-comment",
+      "fn-log",
+      "fn-getEnemies",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "prop-x",
+      "prop-y",
+      "value-number",
+      "value-string"
+    ]
+  },
   "task": {
     "functionName": "applyMedicine",
     "tests": [
@@ -77,6 +106,74 @@
         ],
         "expected": 32,
         "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {},
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 12、金創藥回復 3 → 血量變 15",
+            "args": [
+              {
+                "hp": 12,
+                "medicine": 3
+              }
+            ],
+            "expected": 15,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 7、金創藥回復 3 → 血量變 10",
+            "args": [
+              {
+                "hp": 7,
+                "medicine": 3
+              }
+            ],
+            "expected": 10,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 2、金創藥回復 3 → 血量變 5",
+            "args": [
+              {
+                "hp": 2,
+                "medicine": 3
+              }
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "挑戰：金創藥回復量不一定是 3（血量 5、回復 8 → 13）",
+            "args": [
+              {
+                "hp": 5,
+                "medicine": 8
+              }
+            ],
+            "expected": 13,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "挑戰：金創藥回復量不一定是 3（血量 30、回復 15 → 45）",
+            "args": [
+              {
+                "hp": 30,
+                "medicine": 15
+              }
+            ],
+            "expected": 45,
+            "tier": "hard"
+          }
+        ]
       }
     ]
   },

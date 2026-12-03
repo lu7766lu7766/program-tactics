@@ -23,7 +23,7 @@ import {
 import type { CellValue, SheetHandle, StorageAdapters } from './adapters';
 import { generateUniqueAlias } from './alias';
 import { normalizeEmail, revokeSession, type Caller } from './auth';
-import { computeExitTicketLevel, formatGradesCsv, type GradeCsvRow } from './csv';
+import { computeExitTicketLevel, csvVariantId, formatGradesCsv, type GradeCsvRow } from './csv';
 import { MESSAGES, RpcError } from './errors';
 import { generateClassId, generateJoinCode } from './ids';
 import {
@@ -230,10 +230,14 @@ function validateExitTicket(t: unknown): asserts t is ExitTicket {
   if (t.reasonMatched !== undefined) reqBool(t.reasonMatched, 'ticket.reasonMatched');
 }
 
+const MAX_VARIANT_ID_LENGTH = 32;
+
 function validateTestReport(r: unknown): asserts r is TestReport {
   if (!isPlainObject(r)) throw invalid('缺少測資報告 report。');
   reqString(r.levelId, 'report.levelId', 100);
   reqBool(r.usedSkeleton, 'report.usedSkeleton');
+  // 題目變體 id：選填（相容舊離線佇列），有值才驗證
+  if (r.variantId !== undefined) reqString(r.variantId, 'report.variantId', MAX_VARIANT_ID_LENGTH);
   if (!Array.isArray(r.results)) {
     throw invalid('測資報告 results 必須是陣列。');
   }
@@ -996,6 +1000,8 @@ export function createSyncStorage(adapters: StorageAdapters, caller: Caller): Sy
           exitTicketLevel: computeExitTicketLevel(g.latestTicket),
           pasteEvents: g.maxPasteEvents,
           lastSubmittedAt: g.lastSubmittedAt,
+          // 沒有測資報告 → 空字串；有報告但缺欄位（舊資料）→ 'v0'
+          variantId: g.latestTests === undefined ? '' : csvVariantId(g.latestTests.variantId),
         }));
       return formatGradesCsv(csvRows);
     },

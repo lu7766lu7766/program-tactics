@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import example from '../examples/js-s1-u04.json';
 import index from '../examples/index.json';
-import { EXIT_TICKET_REASONS, LEVEL_SCHEMA_VERSION, STUDENT_ENTRY_POINT, type Level, type LevelIndex } from '../src';
+import { EXIT_TICKET_REASONS, GRADE_CSV_COLUMNS, LEVEL_SCHEMA_VERSION, STUDENT_ENTRY_POINT, type Level, type LevelIndex } from '../src';
 
 const level = example as unknown as Level;
 const levelIndex = index as unknown as LevelIndex;
@@ -54,6 +54,23 @@ describe('範例關卡 js-s1-u04 符合契約', () => {
       }
     });
   }
+
+  it('題目變體：params、toolbox 與 variants 符合契約（v1 與 v0 同樣的測資 id 與 tier）', () => {
+    expect(level.params).toEqual({});
+    expect(Array.isArray(level.toolbox.new)).toBe(true);
+    expect(Array.isArray(level.toolbox.review)).toBe(true);
+    expect(level.task.variants.length).toBeGreaterThanOrEqual(1);
+    const shape = (tests: Level['task']['tests']) => tests.map((t) => `${t.id}:${t.tier}`).sort();
+    for (const v of level.task.variants) {
+      expect(v.id).toMatch(/^v[1-9]\d*$/);
+      expect(shape(v.tests)).toEqual(shape(level.task.tests));
+    }
+  });
+
+  it('成績 CSV 欄位：variantId 在最後', () => {
+    expect(GRADE_CSV_COLUMNS.at(-1)).toBe('variantId');
+    expect(GRADE_CSV_COLUMNS[0]).toBe('email');
+  });
 
   it('關卡索引列出此關', () => {
     expect(levelIndex.levels.some((l) => l.id === level.id && l.file === `${level.id}.json`)).toBe(true);
