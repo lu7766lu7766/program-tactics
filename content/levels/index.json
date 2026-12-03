@@ -54,6 +54,15 @@
       "title": "連環弩",
       "file": "js-s1-u06.json",
       "published": true
+    },
+    {
+      "id": "js-s1-u07",
+      "course": "js",
+      "semester": 1,
+      "unit": 7,
+      "title": "黃巾再起",
+      "file": "js-s1-u07.json",
+      "published": true
     }
   ]
 }

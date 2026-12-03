@@ -17,6 +17,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u05': 'atk * rule.critMul',
   // U6
   'js-s1-u06': 'dmg',
+  // U7
+  'js-s1-u07': 'hp > 0',
 };
 
 /**
@@ -44,6 +46,11 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s1-u06': {
     replace: ['    if (dmg < 0) {\n      dmg = 0;\n    }\n', ''],
     failsHard: ['h1', 'h2'],
+  },
+  // U7：漏掉 hp > atk && 的判斷，atk <= regen 但一擊就倒時會誤判為 -1
+  'js-s1-u07': {
+    replace: ['if (hp > atk && atk <= regen)', 'if (atk <= regen)'],
+    failsHard: ['h3'],
   },
 };
 
