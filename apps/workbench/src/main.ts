@@ -1,118 +1,108 @@
 import './styles.css';
-import { WorkbenchApp } from './app';
+import { AuthController } from './auth/auth-controller';
+import { disableGoogleAutoSelect } from './auth/gis';
+import { configProblem, readConfig } from './config';
 import { createWorkbenchEngine } from './engine/workbench-engine';
 import { parseDevParams } from './hints/hint-state';
-import { listLevelEntries, listLevels, pickLevel, showAllLevels } from './level-source';
-import { readQuery, viewFromQuery } from './route';
+import { showAllLevels } from './level-source';
+import { renderPrivacyPage } from './pages/privacy-page';
+import { readQuery } from './route';
+import { Shell } from './shell';
 import { MockStorage } from './storage/mock-storage';
 import { selectStorage } from './storage/select-storage';
-import { TeacherPage } from './teacher/teacher-page';
+import { SessionStore } from './storage/session-store';
 import { h, setChildren } from './ui/dom';
 import { SafeLocalKv } from './util/kv';
-
-type Identity = { alias: string; classId: string; role: 'student' | 'teacher' };
 
 async function main(): Promise<void> {
   const root = document.getElementById('app');
   if (!root) return;
-  setChildren(root, h('div', { class: 'boot', text: '載入中…' }));
+  const config = readConfig(import.meta.env);
+  const query = readQuery(location.search);
 
-  const kv = new SafeLocalKv();
-  // GAS 的 iframe 看不到網址上的 ?view=teacher，要用 google.script.url.getLocation（見 route.ts）
-  const query = await readQuery(location.search);
-  const dev = parseDevParams(`?${query.toString()}`);
-  const busy = Number(query.get('busy'));
-  const wantTeacherView = viewFromQuery(query) === 'teacher';
-
-  // 儲存層：在 GAS HtmlService 裡用 GasStorage，否則（本機 dev）用 MockStorage。
-  // 本機用 ?view=teacher 或 ?role=teacher 時，假儲存層以老師身分回應，方便開發批次結算頁。
-  const { storage, kind } = selectStorage(
-    () =>
-      new MockStorage({
-        busyFirstN: Number.isFinite(busy) && busy > 0 ? busy : 0,
-        retryAfterMs: 600,
-        role: wantTeacherView || query.get('role') === 'teacher' ? 'teacher' : 'student',
-      }),
-  );
-
-  // 引擎：預設是真引擎 createEngine()（Blob Worker）；Worker 壞掉時自動改用 inline 並在頁首提示。
-  // ?engine=fake 是除錯用的假引擎。學生頁與老師批次結算共用同一個（相容模式的判斷是整頁一次）。
-  const engine = createWorkbenchEngine({ fake: query.get('engine') === 'fake' });
-
-  // 關卡：只列 U1–U4；正式模式只列 published=true，?all=1（或本機 dev）列全部
-  const all = showAllLevels(query, import.meta.env.DEV);
-  const entries = listLevelEntries({ all });
-  const lastLevelKey = 'pt.lastLevel.v1';
-  /** 目前的關卡：網址 ?level= 優先，其次是上次選的，最後是清單第一關 */
-  let currentLevelId: string | null = dev.level ?? kv.get(lastLevelKey);
-
-  let who: Identity;
-  try {
-    who = await storage.whoami();
-  } catch {
-    who = { alias: '（未登入）', classId: 'unknown', role: 'student' };
+  // 隱私權政策：不需要登入，也不載入 Google 的任何東西
+  if (query.get('view') === 'privacy') {
+    renderPrivacyPage(root, config.contactEmail);
+    return;
   }
 
-  let student: WorkbenchApp | null = null;
+  const problem = configProblem(config);
+  if (problem) {
+    setChildren(root, h('div', { class: 'boot' }, h('p', { class: 'warn', text: `網站設定有問題：${problem}` }), h('p', { class: 'muted', text: '請管理者到 Vercel 專案設定環境變數後重新部署。' })));
+    return;
+  }
 
-  const showStudent = async (levelId?: string): Promise<void> => {
-    student?.dispose();
-    student = null;
-    const level = pickLevel(entries, levelId ?? currentLevelId);
-    if (!level) {
-      setChildren(root, h('div', { class: 'boot' }, h('p', { text: '目前沒有開放的關卡。' }), h('p', { class: 'muted', text: '請等老師通知，或舉手問老師。' })));
-      return;
-    }
-    currentLevelId = level.id;
-    kv.set(lastLevelKey, level.id);
-    const app = new WorkbenchApp({
-      root,
-      level,
-      engine,
-      engineStatus: engine,
-      levels: entries,
-      onSelectLevel: (id) => void showStudent(id),
-      storage,
-      kv,
-      dev,
-      persistent: kv.persistent,
-      identity: who,
-      ...(who.role === 'teacher' ? { onOpenTeacher: () => showTeacher() } : {}),
-    });
-    student = app;
-    await app.start();
-    if (import.meta.env.DEV) (window as unknown as { __pt: unknown }).__pt = { app, engine, storage, kind };
-  };
+  setChildren(root, h('div', { class: 'boot', text: '載入中…' }));
+  const dev = parseDevParams(`?${query.toString()}`);
+  const busy = Number(query.get('busy'));
 
-  const showTeacher = (): void => {
-    student?.dispose();
-    student = null;
-    if (who.role !== 'teacher') {
-      setChildren(
-        root,
-        h(
-          'div',
-          { class: 'boot' },
-          h('p', { text: '這個頁面只有老師可以使用。' }),
-          h('button', { class: 'btn', type: 'button', text: '回學生工作台', on: { click: () => void showStudent() } }),
-        ),
-      );
-      return;
-    }
-    new TeacherPage({
-      root,
-      storage,
-      engine,
-      levels: listLevels({ all }),
-      kv,
-      defaultClassId: who.classId === 'unknown' ? '' : who.classId,
-      alias: who.alias,
-      onBack: () => void showStudent(),
-    }).start();
-  };
+  // 登入 Session 放 sessionStorage（關掉分頁就失效）；帳號的本機資料放 localStorage（依帳號雜湊分開）
+  const sessionKv = new SafeLocalKv(safeSessionStorage());
+  const session = new SessionStore(sessionKv);
+  const baseKv = new SafeLocalKv();
 
-  if (wantTeacherView) showTeacher();
-  else await showStudent();
+  // 本機 Mock 才需要標準解（只有 dev 載入；正式打包整個 mock-solutions 模組不會進入 bundle）
+  const solutions = import.meta.env.DEV ? (await import('./storage/mock-solutions')).mockSolutions : undefined;
+
+  let auth: AuthController | undefined;
+  const picked = selectStorage(
+    config,
+    session,
+    () => auth?.markExpired(),
+    () =>
+      new MockStorage({
+        session,
+        persist: sessionKv,
+        busyFirstN: Number.isFinite(busy) && busy > 0 ? busy : 0,
+        retryAfterMs: 600,
+        ...(solutions ? { solutions } : {}),
+      }),
+  );
+  auth = new AuthController({
+    backend: picked.backend,
+    raw: picked.raw,
+    storage: picked.storage,
+    session,
+    baseKv,
+    onSignedOut: () => disableGoogleAutoSelect(),
+  });
+
+  // 引擎：預設是真引擎 createEngine()（Blob Worker）；Worker 壞掉時自動改用 inline 並在頁首提示。
+  // ?engine=fake 是除錯用的假引擎。
+  const engine = createWorkbenchEngine({ fake: query.get('engine') === 'fake' });
+
+  const shell = new Shell({
+    root,
+    config,
+    kind: picked.kind,
+    storage: picked.storage,
+    auth,
+    engine,
+    query,
+    dev,
+    showAll: showAllLevels(query, import.meta.env.DEV),
+    persistent: baseKv.persistent,
+    ...(import.meta.env.DEV
+      ? {
+          onDebug: (info: Record<string, unknown>) => {
+            const w = window as unknown as { __pt?: Record<string, unknown> };
+            w.__pt = { ...(w.__pt ?? {}), engine, storage: picked.raw, auth, kind: picked.kind, ...info };
+          },
+        }
+      : {}),
+  });
+  await shell.start();
+}
+
+function safeSessionStorage(): Storage | undefined {
+  try {
+    const s = window.sessionStorage;
+    s.setItem('__pt_probe__', '1');
+    s.removeItem('__pt_probe__');
+    return s;
+  } catch {
+    return undefined;
+  }
 }
 
 void main();

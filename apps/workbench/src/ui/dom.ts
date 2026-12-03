@@ -13,6 +13,9 @@ type Props = {
   placeholder?: string;
   maxLength?: number;
   name?: string;
+  href?: string;
+  target?: string;
+  rel?: string;
   checked?: boolean;
   min?: number | string;
   max?: number | string;

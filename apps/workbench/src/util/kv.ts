@@ -7,6 +7,8 @@ export interface KeyValueStore {
   get(key: string): string | null;
   set(key: string, value: string): boolean;
   remove(key: string): void;
+  /** 刪除所有以 prefix 開頭的 key（登出時清掉這個帳號的本機暫存） */
+  removePrefix(prefix: string): void;
 }
 
 export class MemoryKv implements KeyValueStore {
@@ -20,6 +22,9 @@ export class MemoryKv implements KeyValueStore {
   }
   remove(key: string): void {
     this.data.delete(key);
+  }
+  removePrefix(prefix: string): void {
+    for (const k of [...this.data.keys()]) if (k.startsWith(prefix)) this.data.delete(k);
   }
 }
 
@@ -76,6 +81,21 @@ export class SafeLocalKv implements KeyValueStore {
     if (!this.ls) return;
     try {
       this.ls.removeItem(key);
+    } catch {
+      /* 忽略 */
+    }
+  }
+
+  removePrefix(prefix: string): void {
+    this.fallback.removePrefix(prefix);
+    if (!this.ls) return;
+    try {
+      const doomed: string[] = [];
+      for (let i = 0; i < this.ls.length; i += 1) {
+        const k = this.ls.key(i);
+        if (k !== null && k.startsWith(prefix)) doomed.push(k);
+      }
+      for (const k of doomed) this.ls.removeItem(k);
     } catch {
       /* 忽略 */
     }

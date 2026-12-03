@@ -890,3 +890,172 @@ body {
   color: var(--muted);
   font-weight: 400;
 }
+
+/* ── v2：登入、首頁、班級、隱私權政策 ── */
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px 18px 40px;
+}
+.page h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+}
+.login-page .card,
+.home-page .card {
+  margin-top: 14px;
+}
+.login-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.login-msg {
+  min-height: 1.4em;
+}
+.gis-button {
+  min-height: 44px;
+}
+.site-footer {
+  margin-top: 28px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.site-footer a {
+  color: var(--primary);
+}
+.class-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.class-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fafbfd;
+}
+.class-card.archived {
+  background: #f1f2f5;
+  color: var(--muted);
+}
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e3e9f5;
+  color: #2b3d5c;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge-ended {
+  background: #e9e0e0;
+  color: #7a3030;
+}
+.badge-on {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.join-input {
+  width: 180px;
+  font-family: var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+.join-code {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  padding: 2px 8px;
+  background: #eef3ff;
+  border-radius: 4px;
+}
+.chip-account {
+  background: #3b4a66;
+}
+.account-bar {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.context-banner {
+  padding: 6px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.banner-free {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.banner-ended {
+  background: #ece6e6;
+  color: #7a3030;
+}
+.banner-class {
+  background: #e8f0ff;
+  color: #1f3a70;
+}
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 28, 44, 0.62);
+}
+.auth-overlay-card {
+  width: min(520px, 92vw);
+  padding: 20px 22px;
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.auth-overlay-card h2 {
+  margin: 0 0 8px;
+}
+.privacy-page h2 {
+  margin: 22px 0 6px;
+  font-size: 17px;
+}
+.privacy-page p,
+.privacy-page li {
+  line-height: 1.7;
+}
+.solution-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.solution-row-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.solution-toggle {
+  flex: 1;
+  cursor: pointer;
+}
+.solution-body {
+  margin-top: 8px;
+}
+.solution-card {
+  margin-top: 10px;
+}
+.teacher-class-list {
+  margin-top: 10px;
+}
+.teacher-scoped {
+  display: contents;
+}

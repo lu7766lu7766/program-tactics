@@ -1,6 +1,6 @@
 /** 提示面板：三層提示（依序解鎖）＋保底骨架（第 18 分鐘解鎖）。 */
 
-import type { Level } from '@pt/contracts';
+import type { PublicLevel } from '@pt/contracts';
 import {
   HINT_TIERS,
   formatClock,
@@ -19,7 +19,7 @@ const TIER_TITLE: Record<HintTier, string> = {
 };
 
 export interface HintsPanelDeps {
-  level: Level;
+  level: PublicLevel;
   getElapsedMs(): number;
   getRevealed(): RevealedMap;
   onReveal(tier: HintTier): void;

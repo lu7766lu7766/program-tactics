@@ -7,6 +7,7 @@ import { createInlineEngine } from '@pt/engine';
 import { describe, expect, it } from 'vitest';
 import { buildExitTicket, executedLines, previewExitTicketLevel } from './exit-ticket/verify';
 import { getLevel, listLevelEntries } from './level-source';
+import { solutionOf } from './test-support/raw-levels';
 import { ReplayModel } from './replay/replay-model';
 import { buildBattleSubmission, buildExitTicketSubmission, buildTestsSubmission } from './submit/build';
 import { deriveSeed, runBatch } from './teacher/batch';
@@ -28,15 +29,15 @@ describe.each(levels)('%s 端對端', (_id, level) => {
     expect(starter.basicPassed, JSON.stringify(starter.results)).toBe(0);
     expect(starter.actionPoints).toBe(0);
 
-    const solved = await engine.runTests({ level, code: level.solution, usedSkeleton: false });
+    const solved = await engine.runTests({ level, code: solutionOf(level), usedSkeleton: false });
     expect(solved.results.filter((r) => !r.passed)).toEqual([]);
     expect(solved.actionPoints).toBe(4);
-    expect(buildTestsSubmission(info(level, level.solution), solved).kind).toBe('tests');
+    expect(buildTestsSubmission(info(level, solutionOf(level)), solved).kind).toBe('tests');
   });
 
   it('標準解 runBattle normal（用測資換到的 AP）→ 勝利，重播能走完', async () => {
-    const report = await engine.runTests({ level, code: level.solution, usedSkeleton: false });
-    const trace = await engine.runBattle({ level, difficulty: 'normal', code: level.solution, actionPointsPerTurn: report.actionPoints, seed: 7 });
+    const report = await engine.runTests({ level, code: solutionOf(level), usedSkeleton: false });
+    const trace = await engine.runBattle({ level, difficulty: 'normal', code: solutionOf(level), actionPointsPerTurn: report.actionPoints, seed: 7 });
     expect(trace.result.outcome, trace.result.reason).toBe('win');
     expect(trace.steps.some((s) => s.kind === 'error')).toBe(false);
     trace.steps.forEach((s, i) => expect(s.seq).toBe(i));
@@ -47,11 +48,11 @@ describe.each(levels)('%s 端對端', (_id, level) => {
     const lineCount = trace.code.split('\n').length;
     for (const f of model.frames) if (f.line !== null) expect(f.line).toBeLessThanOrEqual(lineCount);
 
-    expect(buildBattleSubmission(info(level, level.solution), trace).kind).toBe('battle');
+    expect(buildBattleSubmission(info(level, solutionOf(level)), trace).kind).toBe('battle');
   });
 
   it('出場單：選一個真的執行過的行號 → lineVerified 為 true；沒執行過的行號為 false', async () => {
-    const trace = await engine.runBattle({ level, difficulty: 'normal', code: level.solution, actionPointsPerTurn: 4, seed: 7 });
+    const trace = await engine.runBattle({ level, difficulty: 'normal', code: solutionOf(level), actionPointsPerTurn: 4, seed: 7 });
     const executed = [...executedLines(trace)].sort((a, b) => a - b);
     expect(executed.length).toBeGreaterThan(0);
     const model = new ReplayModel(trace);
@@ -64,7 +65,7 @@ describe.each(levels)('%s 端對端', (_id, level) => {
     expect(ticket.lineVerified).toBe(true);
     expect(ticket.battleSeed).toBe(7);
     expect(previewExitTicketLevel(ticket)).toBe(2);
-    expect(buildExitTicketSubmission(info(level, level.solution), ticket).kind).toBe('exit-ticket');
+    expect(buildExitTicketSubmission(info(level, solutionOf(level)), ticket).kind).toBe('exit-ticket');
 
     const unexecuted = trace.code.split('\n').length + 5;
     const bad = buildExitTicket({ level, trace, line: unexecuted, stepSeq: 0, reason: 'other', note: '亂選的一行', diagnosedSample: false });

@@ -4,7 +4,7 @@
  *  - 診斷範例：line === sampleBug.bugLine，另算 reasonMatched = reason === sampleBug.expectedReason。
  */
 
-import type { ExitTicket, ExitTicketLevel, ExitTicketReason, Level, Trace } from '@pt/contracts';
+import type { ExitTicket, ExitTicketLevel, ExitTicketReason, PublicLevel, Trace } from '@pt/contracts';
 import { EXIT_TICKET_REASONS } from '@pt/contracts';
 
 export const NOTE_MAX_LENGTH = 100;
@@ -37,7 +37,7 @@ export function executedLines(trace: Pick<Trace, 'steps'>): Set<number> {
 
 export type LineVerifyInput =
   | { diagnosedSample: false; trace: Pick<Trace, 'steps'>; line: number }
-  | { diagnosedSample: true; sampleBug: Pick<Level['sampleBug'], 'bugLine'>; line: number };
+  | { diagnosedSample: true; sampleBug: Pick<PublicLevel['sampleBug'], 'bugLine'>; line: number };
 
 export function computeLineVerified(input: LineVerifyInput): boolean {
   if (input.diagnosedSample) return input.line === input.sampleBug.bugLine;
@@ -45,7 +45,7 @@ export function computeLineVerified(input: LineVerifyInput): boolean {
 }
 
 export interface BuildTicketInput {
-  level: Pick<Level, 'sampleBug'>;
+  level: Pick<PublicLevel, 'sampleBug'>;
   /** 學生點選行號時使用的 trace（診斷範例時為 sampleBug 的 trace） */
   trace: Pick<Trace, 'steps' | 'seed'>;
   line: number;
