@@ -80,6 +80,20 @@ describe.each(levelFiles.map((f) => [f.file, f.level] as const))('%s 結構驗�
     expect(level.teacherNotes.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('學生與老師看得到的文字不含字面的反斜線 n（兩個字元 \\n，畫面會原樣顯示而不是換行）', () => {
+    const texts: Array<[string, string]> = [
+      ['starterCode', level.starterCode],
+      ['hints.concept', level.hints.concept],
+      ['hints.pseudo', level.hints.pseudo],
+      ['hints.fillIn', level.hints.fillIn],
+      ['skeleton.code', level.skeleton.code],
+      ...level.task.tests.map((t): [string, string] => [`tests.${t.id}.label`, t.label]),
+      ...level.task.variants.flatMap((v) => v.tests.map((t): [string, string] => [`${v.id}.${t.id}.label`, t.label])),
+      ...level.teacherNotes.map((n, i): [string, string] => [`teacherNotes[${i}]`, n]),
+    ];
+    for (const [where, text] of texts) expect(text.includes('\\n'), `${level.id} ${where} 含字面的 \\n`).toBe(false);
+  });
+
   it('不含 email 或帳號樣式的字串', () => {
     expect(JSON.stringify(level)).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
   });
@@ -113,6 +127,12 @@ describe.each(levelFiles.map((f) => [f.file, f.level] as const))('%s 結構驗�
       for (const code of codes) {
         expect(code).toMatch(re);
       }
+    });
+
+    it('宣告型關卡（STARTER_WITHOUT_TASK_FUNCTION）的起始碼確實沒有任務函式宣告（白名單不是漏洞）', () => {
+      const re = new RegExp(`function\\s+${level.task.functionName}\\s*\\(`);
+      if (STARTER_WITHOUT_TASK_FUNCTION.has(level.id)) expect(level.starterCode).not.toMatch(re);
+      else expect(level.starterCode).toMatch(re);
     });
 
     it('起始碼、骨架、範例錯誤與標準解都含 onTurn', () => {

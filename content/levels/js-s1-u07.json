@@ -1,0 +1,801 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u07",
+  "course": "js",
+  "semester": 1,
+  "unit": 7,
+  "title": "黃巾再起",
+  "concept": "條件迴圈 while：不知道要跑幾次時用 while (hp > 0)，並用 && 先擋掉無窮迴圈",
+  "teacherNotes": [
+    "複習 U6 的 for 與這關的 while 差別：for 知道要跑幾次（shots 次），while 不知道要打幾回合，只知道「敵人還沒倒就繼續」",
+    "while (hp > 0) 只要條件成立就一直重複；大括號裡一定要讓 hp 有機會降到 0 以下，否則會變成停不下來的無窮迴圈",
+    "新的複合寫法：hp -= atk 是 hp = hp - atk 的簡寫；&& 是「而且」，兩邊都成立才算成立",
+    "示範每回合順序：先扣 atk（hp -= atk），若還活著（if (hp > 0)）才回血（hp += regen），rounds++ 記回合數",
+    "兩個關鍵陷阱要帶學生檢查：1) 永遠打不倒（hp > atk && atk <= regen，包含 atk === regen）要先 return -1 防無窮迴圈；2) 就算 atk <= regen，只要第一擊就把敵人打倒（hp <= atk），照樣 1 回合結束，不能回傳 -1",
+    "本關不用 Math.min，也沒有回血上限；最後一擊把敵人打倒後不回血",
+    "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：敵人每回合會回血，算出需要幾回合才能打倒它。\n// 回合順序：\n//   1. 回合數加 1\n//   2. 先扣除我方攻擊力 atk\n//   3. 如果敵人還活著（血量大於 0），才加上回血 regen\n//   （最後一擊打倒後不會再回血）\n// 範例（hp={{exHp}}, atk={{exAtk}}, regen={{exRegen}}）：\n//   第 1 回合後剩 {{exHp}} - {{exAtk}} + {{exRegen}}…，共 {{exRounds}} 回合打倒\n// 防止無窮迴圈：\n//   如果一擊打不倒，而且每次打的傷害小於或等於回血量\n//   （含剛好打平），就會永遠打不倒 → 直接回傳 -1。\n//   注意：就算傷害 <= 回血，如果一擊就能打倒，\n//     還是會 1 回合結束，不能回傳 -1！\n// 工具指引（可查右邊「兵書」分頁）：\n//   不確定跑幾次 → 用 while；「而且」→ 用 &&\n//   大於 → >；減並放回 → -=；加並放回 → +=；加一 → ++\nfunction roundsToDefeat(hp, atk, regen) {\n  // 1. 先在這裡檢查永遠打不倒的情況（回傳 -1）\n  let rounds = 0;\n  // 2. 再用 while 模擬每一回合，直到敵人血量歸零\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估回合數\", roundsToDefeat(enemy.hp, me.atk, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "params": {
+    "exHp": 10,
+    "exAtk": 4,
+    "exRegen": 1,
+    "exRounds": 3
+  },
+  "toolbox": {
+    "new": [
+      "syntax-while",
+      "op-gt",
+      "op-sub-assign",
+      "op-and"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "syntax-let",
+      "op-assign",
+      "syntax-comment",
+      "syntax-parameter",
+      "syntax-dot",
+      "syntax-if",
+      "syntax-else",
+      "syntax-return-early",
+      "op-lt",
+      "op-lte",
+      "op-add-assign",
+      "op-increment",
+      "op-sub",
+      "fn-log",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-distance",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "prop-hp",
+      "prop-atk",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "roundsToDefeat",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "血量 13、攻擊 5、回血 2 → 4 回合",
+        "args": [
+          13,
+          5,
+          2
+        ],
+        "expected": 4,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "血量 15、攻擊 6、回血 1 → 3 回合",
+        "args": [
+          15,
+          6,
+          1
+        ],
+        "expected": 3,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "血量 8、攻擊 5、回血 1 → 2 回合",
+        "args": [
+          8,
+          5,
+          1
+        ],
+        "expected": 2,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "打不倒（atk < regen：血量 12、攻擊 3、回血 5 → -1）",
+        "args": [
+          12,
+          3,
+          5
+        ],
+        "expected": -1,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "剛好打平也打不倒（atk === regen：血量 10、攻擊 4、回血 4 → -1）",
+        "args": [
+          10,
+          4,
+          4
+        ],
+        "expected": -1,
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "atk <= regen 但一擊就倒（血量 4、攻擊 4、回血 6 → 1 回合）",
+        "args": [
+          4,
+          4,
+          6
+        ],
+        "expected": 1,
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "最後一擊剛好歸零不回血（血量 10、攻擊 4、回血 1 → 3 回合）",
+        "args": [
+          10,
+          4,
+          1
+        ],
+        "expected": 3,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "exHp": 14,
+          "exAtk": 5,
+          "exRegen": 2,
+          "exRounds": 4
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 14、攻擊 6、回血 2 → 3 回合",
+            "args": [
+              14,
+              6,
+              2
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 17、攻擊 5、回血 2 → 5 回合",
+            "args": [
+              17,
+              5,
+              2
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 11、攻擊 6、回血 1 → 2 回合",
+            "args": [
+              11,
+              6,
+              1
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "打不倒（atk < regen：血量 15、攻擊 4、回血 6 → -1）",
+            "args": [
+              15,
+              4,
+              6
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "剛好打平也打不倒（atk === regen：血量 12、攻擊 5、回血 5 → -1）",
+            "args": [
+              12,
+              5,
+              5
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "atk <= regen 但一擊就倒（血量 3、攻擊 5、回血 7 → 1 回合）",
+            "args": [
+              3,
+              5,
+              7
+            ],
+            "expected": 1,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "最後一擊剛好歸零不回血（血量 13、攻擊 5、回血 1 → 3 回合）",
+            "args": [
+              13,
+              5,
+              1
+            ],
+            "expected": 3,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exHp": 11,
+          "exAtk": 4,
+          "exRegen": 2,
+          "exRounds": 5
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 18、攻擊 6、回血 3 → 5 回合",
+            "args": [
+              18,
+              6,
+              3
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 10、攻擊 7、回血 2 → 2 回合",
+            "args": [
+              10,
+              7,
+              2
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 16、攻擊 5、回血 1 → 4 回合",
+            "args": [
+              16,
+              5,
+              1
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "打不倒（atk < regen：血量 14、攻擊 3、回血 6 → -1）",
+            "args": [
+              14,
+              3,
+              6
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "剛好打平也打不倒（atk === regen：血量 11、攻擊 3、回血 3 → -1）",
+            "args": [
+              11,
+              3,
+              3
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "atk <= regen 但一擊就倒（血量 5、攻擊 5、回血 8 → 1 回合）",
+            "args": [
+              5,
+              5,
+              8
+            ],
+            "expected": 1,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "最後一擊剛好歸零不回血（血量 11、攻擊 5、回血 2 → 3 回合）",
+            "args": [
+              11,
+              5,
+              2
+            ],
+            "expected": 3,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exHp": 9,
+          "exAtk": 6,
+          "exRegen": 2,
+          "exRounds": 2
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 12、攻擊 7、回血 1 → 2 回合",
+            "args": [
+              12,
+              7,
+              1
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 19、攻擊 7、回血 3 → 4 回合",
+            "args": [
+              19,
+              7,
+              3
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 18、攻擊 5、回血 2 → 6 回合",
+            "args": [
+              18,
+              5,
+              2
+            ],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "打不倒（atk < regen：血量 16、攻擊 4、回血 7 → -1）",
+            "args": [
+              16,
+              4,
+              7
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "剛好打平也打不倒（atk === regen：血量 13、攻擊 6、回血 6 → -1）",
+            "args": [
+              13,
+              6,
+              6
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "atk <= regen 但一擊就倒（血量 4、攻擊 6、回血 9 → 1 回合）",
+            "args": [
+              4,
+              6,
+              9
+            ],
+            "expected": 1,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "最後一擊剛好歸零不回血（血量 16、攻擊 6、回血 1 → 3 回合）",
+            "args": [
+              16,
+              6,
+              1
+            ],
+            "expected": 3,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exHp": 15,
+          "exAtk": 5,
+          "exRegen": 3,
+          "exRounds": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 21、攻擊 6、回血 3 → 6 回合",
+            "args": [
+              21,
+              6,
+              3
+            ],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 16、攻擊 7、回血 2 → 3 回合",
+            "args": [
+              16,
+              7,
+              2
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 22、攻擊 8、回血 4 → 5 回合",
+            "args": [
+              22,
+              8,
+              4
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "打不倒（atk < regen：血量 18、攻擊 5、回血 8 → -1）",
+            "args": [
+              18,
+              5,
+              8
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "剛好打平也打不倒（atk === regen：血量 15、攻擊 7、回血 7 → -1）",
+            "args": [
+              15,
+              7,
+              7
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "atk <= regen 但一擊就倒（血量 6、攻擊 6、回血 10 → 1 回合）",
+            "args": [
+              6,
+              6,
+              10
+            ],
+            "expected": 1,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "最後一擊剛好歸零不回血（血量 19、攻擊 7、回血 1 → 3 回合）",
+            "args": [
+              19,
+              7,
+              1
+            ],
+            "expected": 3,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exHp": 12,
+          "exAtk": 5,
+          "exRegen": 1,
+          "exRounds": 3
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 20、攻擊 7、回血 2 → 4 回合",
+            "args": [
+              20,
+              7,
+              2
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 25、攻擊 8、回血 4 → 6 回合",
+            "args": [
+              25,
+              8,
+              4
+            ],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 15、攻擊 7、回血 2 → 3 回合",
+            "args": [
+              15,
+              7,
+              2
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "打不倒（atk < regen：血量 20、攻擊 4、回血 8 → -1）",
+            "args": [
+              20,
+              4,
+              8
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "剛好打平也打不倒（atk === regen：血量 17、攻擊 5、回血 5 → -1）",
+            "args": [
+              17,
+              5,
+              5
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "atk <= regen 但一擊就倒（血量 2、攻擊 4、回血 6 → 1 回合）",
+            "args": [
+              2,
+              4,
+              6
+            ],
+            "expected": 1,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "最後一擊剛好歸零不回血（血量 17、攻擊 7、回血 2 → 3 回合）",
+            "args": [
+              17,
+              7,
+              2
+            ],
+            "expected": 3,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exHp": 15,
+          "exAtk": 6,
+          "exRegen": 3,
+          "exRounds": 4
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "血量 19、攻擊 8、回血 2 → 3 回合",
+            "args": [
+              19,
+              8,
+              2
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "血量 23、攻擊 8、回血 3 → 4 回合",
+            "args": [
+              23,
+              8,
+              3
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "血量 26、攻擊 9、回血 4 → 5 回合",
+            "args": [
+              26,
+              9,
+              4
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "打不倒（atk < regen：血量 19、攻擊 5、回血 9 → -1）",
+            "args": [
+              19,
+              5,
+              9
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "剛好打平也打不倒（atk === regen：血量 14、攻擊 4、回血 4 → -1）",
+            "args": [
+              14,
+              4,
+              4
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "atk <= regen 但一擊就倒（血量 5、攻擊 7、回血 11 → 1 回合）",
+            "args": [
+              5,
+              7,
+              11
+            ],
+            "expected": 1,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "最後一擊剛好歸零不回血（血量 18、攻擊 8、回血 3 → 3 回合）",
+            "args": [
+              18,
+              8,
+              3
+            ],
+            "expected": 3,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "不知道要跑幾次、只知道「只要條件還成立就繼續」時，用 while 迴圈，例如：\n  while (gold < 20) { gold += 5; }（只要金幣不到 20 就一直加 5）\n迴圈裡一定要讓數字有機會讓條件變成不成立，否則會停不下來（無窮迴圈）。\n兩個條件都要同時成立才算數，要用 &&（而且），例如 3 < 5 && 5 < 9；扣掉並放回同一個盒子可用 -=（就像 += 的減法版）。\n這題進迴圈前要先擋住「一擊打不倒，而且每次扣的沒有回的多（含打平）」的情況回傳 -1，而且只有敵人還沒倒下時才回血。\n範例（hp={{exHp}}, atk={{exAtk}}, regen={{exRegen}}）會打 {{exRounds}} 回合。",
+    "pseudo": "1. 先判斷是否永遠打不倒：如果一擊打不倒，而且攻擊力小於或等於回血量 → 直接回傳 -1\n2. 準備計數盒子 rounds = 0\n3. 只要敵人血量 hp 還大於 0（用 while）：\n   - 回合數 rounds 加 1\n   - 讓 hp 扣掉 atk\n   - 如果 hp 還大於 0，再讓 hp 加上 regen\n4. 迴圈結束後回傳 rounds",
+    "fillIn": "// 放在 let rounds = 0; 前面（先擋住打不倒的情況）：\nif (hp > atk && atk <= ____) {\n  return -1;\n}\n// 放在 let rounds = 0; 後面（每回合扣血與回血）：\nwhile (____) {\n  rounds++;\n  hp -= ____;\n  if (hp > 0) {\n    hp += ____;\n  }\n}"
+  },
+  "skeleton": {
+    "code": "function roundsToDefeat(hp, atk, regen) {\n  if (atk <= regen) {\n    return -1;\n  }\n  let rounds = 0;\n  while (/*__*/) {\n    rounds++;\n    hp -= atk;\n    if (hp > 0) {\n      hp += regen;\n    }\n  }\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估回合數\", roundsToDefeat(enemy.hp, me.atk, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "blankLine": 6,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function roundsToDefeat(hp, atk, regen) {\n  if (hp > atk && atk <= regen) {\n    return -1;\n  }\n  let rounds = 1;\n  while (hp > 0) {\n    rounds++;\n    hp -= atk;\n    if (hp > 0) {\n      hp += regen;\n    }\n  }\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估回合數\", roundsToDefeat(enemy.hp, me.atk, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "seed": 701,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 5,
+    "expectedReason": "bad-number"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 24,
+          "atk": 5,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 20,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 20,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15
+    },
+    "hard": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 24,
+          "atk": 5,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 20,
+          "atk": 6,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 20,
+          "atk": 6,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15
+    }
+  },
+  "solution": "function roundsToDefeat(hp, atk, regen) {\n  if (hp > atk && atk <= regen) {\n    return -1;\n  }\n  let rounds = 0;\n  while (hp > 0) {\n    rounds++;\n    hp -= atk;\n    if (hp > 0) {\n      hp += regen;\n    }\n  }\n  return rounds;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"預估回合數\", roundsToDefeat(enemy.hp, me.atk, 1));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n"
+}

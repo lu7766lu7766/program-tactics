@@ -39,6 +39,19 @@ function numbersIn(x: unknown, out: number[] = []): number[] {
   return out;
 }
 
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((v, i) => deepEqual(v, b[i]));
+  }
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Object.hasOwn(b, k) && deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
+}
+
 describe('變體：佔位符替換（contracts 純函式）', () => {
   it('applyParams 替換 {{key}}、允許空白、未定義的 key 原樣保留', () => {
     expect(applyParams('攻擊力 {{atk}} 與 {{ hp }}', { atk: 4, hp: '十' })).toBe('攻擊力 4 與 十');
@@ -94,6 +107,18 @@ describe.each(levels.map((l) => [l.id, l] as const))('%s 題目變體', (levelId
       expect(new Set(prints).size, '兩個版本的測資參數與期望值完全相同').toBe(prints.length);
       for (const vid of vids) {
         for (const n of numbersIn(testsOf(level, vid).map((t) => [t.args, t.expected]))) expect(Number.isInteger(n), `${vid} 有非整數 ${n}`).toBe(true);
+      }
+    });
+
+    it('同一個版本內，任兩題測資的 args 不得完全相同（U1 零參數常數關除外）', () => {
+      if (level.unit === 1) return;
+      for (const vid of vids) {
+        const ts = testsOf(level, vid);
+        for (let i = 0; i < ts.length; i++) {
+          for (let j = i + 1; j < ts.length; j++) {
+            expect(deepEqual(ts[i]!.args, ts[j]!.args), `${vid} 的 ${ts[i]!.id} 與 ${ts[j]!.id} args 相同`).toBe(false);
+          }
+        }
       }
     });
 

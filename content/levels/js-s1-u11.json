@@ -1,0 +1,1010 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u11",
+  "course": "js",
+  "semester": 1,
+  "unit": 11,
+  "title": "點兵",
+  "concept": "陣列與 for 走訪：用 .length 知道有幾個，一個一個加總",
+  "teacherNotes": [
+    "陣列＝排成一排的東西，編號從 0 開始；enemies.length 是有幾個。畫一排格子，每格寫一個敵人的血量，格子上方標 0、1、2",
+    "for 迴圈走訪陣列：用 i 當編號，從 0 開始、到 i < enemies.length 為止、每圈 i++；enemies[i].hp 是「第 i 個敵人的血量」。這是 U6 for 的複習，重點換成「走訪陣列」",
+    "加總＝先放一個盒子 total（一開始 0），每走到一個敵人就 total += 他的血量，最後 return total。示範用 v0：血量 7 和 5 → 12；血量 10 和 4 → 14（示範用 v0 的數字；學生題組的數字不同）",
+    "基本題固定 2 個敵人，所以寫死 enemies[0].hp + enemies[1].hp 也過得了基本題；挑戰題才有空陣列、1 個敵人、4 個以上，逼出 for 與 length",
+    "空陣列時迴圈一次都不會跑，total 維持 0，剛好是對的，不需要另外判斷",
+    "常見錯誤：i <= enemies.length（多跑一圈，讀到 undefined 當機）、i 從 1 開始（漏掉第一個）、迴圈裡忘了 += 寫成 =（只剩最後一個）、return 寫在迴圈裡面（只加第一個就結束）",
+    "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：算出敵軍的「總血量」。\n//   enemies 是測資傳進來的陣列，\n//   裡面每個敵人都有 hp（血量）。\n//   例如三個敵人的血量是 {{exA}}、{{exB}}、{{exC}}，\n//   總血量就是 {{exSum}}。\n//   請回傳「所有敵人血量加起來」的總和。\n// 要把陣列裡的東西一個一個處理，\n//   用 for 迴圈（兵書查「for」）。\n//   陣列有幾個東西：enemies.length\n//   取第幾個：enemies[編號]，編號從 0 開始，\n//   所以第一個是 enemies[0]。\n//   把數字加進盒子可以用 +=（兵書查「+=」）。\n// 沒有敵人（空陣列）時，總和是 0。\n//   敵人的數量不一定是 2，不要寫死。\n// 怎麼寫 for，可以看第 1 層提示的示範。\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction totalHp(enemies) {\n  let total = 0;     // 放總和的盒子，一開始是 0\n  // 在這裡把每個敵人的血量加進 total\n  return total;\n}\n\nfunction onTurn() {\n  const enemies = getEnemies();\n  log(\"敵軍總血量\", totalHp(enemies));\n  const enemy = enemies[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+  "params": {
+    "exA": 5,
+    "exB": 8,
+    "exC": 6,
+    "exSum": 19
+  },
+  "toolbox": {
+    "new": [
+      "prop-length"
+    ],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "syntax-let",
+      "op-assign",
+      "syntax-comment",
+      "fn-log",
+      "fn-getEnemies",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "syntax-dot",
+      "syntax-parameter",
+      "syntax-for",
+      "op-add-assign",
+      "op-increment",
+      "op-lt",
+      "prop-hp",
+      "prop-x",
+      "prop-y",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "totalHp",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "兩個敵人，血量 7、5 → 總血量 12",
+        "args": [
+          [
+            {
+              "name": "黃巾兵",
+              "hp": 7
+            },
+            {
+              "name": "弓兵",
+              "hp": 5
+            }
+          ]
+        ],
+        "expected": 12,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "兩個敵人，血量 10、4 → 總血量 14",
+        "args": [
+          [
+            {
+              "name": "弓兵",
+              "hp": 10
+            },
+            {
+              "name": "刀盾兵",
+              "hp": 4
+            }
+          ]
+        ],
+        "expected": 14,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "兩個敵人，血量 6、9 → 總血量 15",
+        "args": [
+          [
+            {
+              "name": "刀盾兵",
+              "hp": 6
+            },
+            {
+              "name": "長槍兵",
+              "hp": 9
+            }
+          ]
+        ],
+        "expected": 15,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "沒有敵人（空陣列）→ 總血量 0",
+        "args": [
+          []
+        ],
+        "expected": 0,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "只有一個敵人，血量 12 → 總血量 12",
+        "args": [
+          [
+            {
+              "name": "長槍兵",
+              "hp": 12
+            }
+          ]
+        ],
+        "expected": 12,
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "5 個敵人，血量 4、6、3、8、5 → 總血量 26",
+        "args": [
+          [
+            {
+              "name": "弓兵",
+              "hp": 4
+            },
+            {
+              "name": "刀盾兵",
+              "hp": 6
+            },
+            {
+              "name": "長槍兵",
+              "hp": 3
+            },
+            {
+              "name": "騎兵",
+              "hp": 8
+            },
+            {
+              "name": "謀士",
+              "hp": 5
+            }
+          ]
+        ],
+        "expected": 26,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "exA": 9,
+          "exB": 4,
+          "exC": 7,
+          "exSum": 20
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "兩個敵人，血量 8、3 → 總血量 11",
+            "args": [
+              [
+                {
+                  "name": "弓兵",
+                  "hp": 8
+                },
+                {
+                  "name": "刀盾兵",
+                  "hp": 3
+                }
+              ]
+            ],
+            "expected": 11,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "兩個敵人，血量 11、6 → 總血量 17",
+            "args": [
+              [
+                {
+                  "name": "刀盾兵",
+                  "hp": 11
+                },
+                {
+                  "name": "長槍兵",
+                  "hp": 6
+                }
+              ]
+            ],
+            "expected": 17,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "兩個敵人，血量 5、5 → 總血量 10",
+            "args": [
+              [
+                {
+                  "name": "長槍兵",
+                  "hp": 5
+                },
+                {
+                  "name": "騎兵",
+                  "hp": 5
+                }
+              ]
+            ],
+            "expected": 10,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "沒有敵人（空陣列）→ 總血量 0",
+            "args": [
+              []
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "只有一個敵人，血量 9 → 總血量 9",
+            "args": [
+              [
+                {
+                  "name": "騎兵",
+                  "hp": 9
+                }
+              ]
+            ],
+            "expected": 9,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "4 個敵人，血量 7、2、9、4 → 總血量 22",
+            "args": [
+              [
+                {
+                  "name": "刀盾兵",
+                  "hp": 7
+                },
+                {
+                  "name": "長槍兵",
+                  "hp": 2
+                },
+                {
+                  "name": "騎兵",
+                  "hp": 9
+                },
+                {
+                  "name": "謀士",
+                  "hp": 4
+                }
+              ]
+            ],
+            "expected": 22,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exA": 3,
+          "exB": 6,
+          "exC": 9,
+          "exSum": 18
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "兩個敵人，血量 12、7 → 總血量 19",
+            "args": [
+              [
+                {
+                  "name": "刀盾兵",
+                  "hp": 12
+                },
+                {
+                  "name": "長槍兵",
+                  "hp": 7
+                }
+              ]
+            ],
+            "expected": 19,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "兩個敵人，血量 4、9 → 總血量 13",
+            "args": [
+              [
+                {
+                  "name": "長槍兵",
+                  "hp": 4
+                },
+                {
+                  "name": "騎兵",
+                  "hp": 9
+                }
+              ]
+            ],
+            "expected": 13,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "兩個敵人，血量 8、13 → 總血量 21",
+            "args": [
+              [
+                {
+                  "name": "騎兵",
+                  "hp": 8
+                },
+                {
+                  "name": "謀士",
+                  "hp": 13
+                }
+              ]
+            ],
+            "expected": 21,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "沒有敵人（空陣列）→ 總血量 0",
+            "args": [
+              []
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "只有一個敵人，血量 15 → 總血量 15",
+            "args": [
+              [
+                {
+                  "name": "謀士",
+                  "hp": 15
+                }
+              ]
+            ],
+            "expected": 15,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "5 個敵人，血量 6、6、2、10、3 → 總血量 27",
+            "args": [
+              [
+                {
+                  "name": "長槍兵",
+                  "hp": 6
+                },
+                {
+                  "name": "騎兵",
+                  "hp": 6
+                },
+                {
+                  "name": "謀士",
+                  "hp": 2
+                },
+                {
+                  "name": "衛兵",
+                  "hp": 10
+                },
+                {
+                  "name": "黃巾兵",
+                  "hp": 3
+                }
+              ]
+            ],
+            "expected": 27,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exA": 7,
+          "exB": 7,
+          "exC": 4,
+          "exSum": 18
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "兩個敵人，血量 9、6 → 總血量 15",
+            "args": [
+              [
+                {
+                  "name": "長槍兵",
+                  "hp": 9
+                },
+                {
+                  "name": "騎兵",
+                  "hp": 6
+                }
+              ]
+            ],
+            "expected": 15,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "兩個敵人，血量 3、12 → 總血量 15",
+            "args": [
+              [
+                {
+                  "name": "騎兵",
+                  "hp": 3
+                },
+                {
+                  "name": "謀士",
+                  "hp": 12
+                }
+              ]
+            ],
+            "expected": 15,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "兩個敵人，血量 10、10 → 總血量 20",
+            "args": [
+              [
+                {
+                  "name": "謀士",
+                  "hp": 10
+                },
+                {
+                  "name": "衛兵",
+                  "hp": 10
+                }
+              ]
+            ],
+            "expected": 20,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "沒有敵人（空陣列）→ 總血量 0",
+            "args": [
+              []
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "只有一個敵人，血量 7 → 總血量 7",
+            "args": [
+              [
+                {
+                  "name": "衛兵",
+                  "hp": 7
+                }
+              ]
+            ],
+            "expected": 7,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "4 個敵人，血量 5、9、4、4 → 總血量 22",
+            "args": [
+              [
+                {
+                  "name": "騎兵",
+                  "hp": 5
+                },
+                {
+                  "name": "謀士",
+                  "hp": 9
+                },
+                {
+                  "name": "衛兵",
+                  "hp": 4
+                },
+                {
+                  "name": "黃巾兵",
+                  "hp": 4
+                }
+              ]
+            ],
+            "expected": 22,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exA": 6,
+          "exB": 2,
+          "exC": 8,
+          "exSum": 16
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "兩個敵人，血量 5、11 → 總血量 16",
+            "args": [
+              [
+                {
+                  "name": "騎兵",
+                  "hp": 5
+                },
+                {
+                  "name": "謀士",
+                  "hp": 11
+                }
+              ]
+            ],
+            "expected": 16,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "兩個敵人，血量 14、3 → 總血量 17",
+            "args": [
+              [
+                {
+                  "name": "謀士",
+                  "hp": 14
+                },
+                {
+                  "name": "衛兵",
+                  "hp": 3
+                }
+              ]
+            ],
+            "expected": 17,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "兩個敵人，血量 7、4 → 總血量 11",
+            "args": [
+              [
+                {
+                  "name": "衛兵",
+                  "hp": 7
+                },
+                {
+                  "name": "黃巾兵",
+                  "hp": 4
+                }
+              ]
+            ],
+            "expected": 11,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "沒有敵人（空陣列）→ 總血量 0",
+            "args": [
+              []
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "只有一個敵人，血量 11 → 總血量 11",
+            "args": [
+              [
+                {
+                  "name": "黃巾兵",
+                  "hp": 11
+                }
+              ]
+            ],
+            "expected": 11,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "5 個敵人，血量 3、8、8、5、2 → 總血量 26",
+            "args": [
+              [
+                {
+                  "name": "謀士",
+                  "hp": 3
+                },
+                {
+                  "name": "衛兵",
+                  "hp": 8
+                },
+                {
+                  "name": "黃巾兵",
+                  "hp": 8
+                },
+                {
+                  "name": "弓兵",
+                  "hp": 5
+                },
+                {
+                  "name": "刀盾兵",
+                  "hp": 2
+                }
+              ]
+            ],
+            "expected": 26,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exA": 8,
+          "exB": 5,
+          "exC": 3,
+          "exSum": 16
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "兩個敵人，血量 4、13 → 總血量 17",
+            "args": [
+              [
+                {
+                  "name": "謀士",
+                  "hp": 4
+                },
+                {
+                  "name": "衛兵",
+                  "hp": 13
+                }
+              ]
+            ],
+            "expected": 17,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "兩個敵人，血量 9、9 → 總血量 18",
+            "args": [
+              [
+                {
+                  "name": "衛兵",
+                  "hp": 9
+                },
+                {
+                  "name": "黃巾兵",
+                  "hp": 9
+                }
+              ]
+            ],
+            "expected": 18,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "兩個敵人，血量 12、5 → 總血量 17",
+            "args": [
+              [
+                {
+                  "name": "黃巾兵",
+                  "hp": 12
+                },
+                {
+                  "name": "弓兵",
+                  "hp": 5
+                }
+              ]
+            ],
+            "expected": 17,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "沒有敵人（空陣列）→ 總血量 0",
+            "args": [
+              []
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "只有一個敵人，血量 6 → 總血量 6",
+            "args": [
+              [
+                {
+                  "name": "弓兵",
+                  "hp": 6
+                }
+              ]
+            ],
+            "expected": 6,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "4 個敵人，血量 10、2、7、6 → 總血量 25",
+            "args": [
+              [
+                {
+                  "name": "衛兵",
+                  "hp": 10
+                },
+                {
+                  "name": "黃巾兵",
+                  "hp": 2
+                },
+                {
+                  "name": "弓兵",
+                  "hp": 7
+                },
+                {
+                  "name": "刀盾兵",
+                  "hp": 6
+                }
+              ]
+            ],
+            "expected": 25,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exA": 4,
+          "exB": 9,
+          "exC": 5,
+          "exSum": 18
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "兩個敵人，血量 6、8 → 總血量 14",
+            "args": [
+              [
+                {
+                  "name": "衛兵",
+                  "hp": 6
+                },
+                {
+                  "name": "黃巾兵",
+                  "hp": 8
+                }
+              ]
+            ],
+            "expected": 14,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "兩個敵人，血量 13、2 → 總血量 15",
+            "args": [
+              [
+                {
+                  "name": "黃巾兵",
+                  "hp": 13
+                },
+                {
+                  "name": "弓兵",
+                  "hp": 2
+                }
+              ]
+            ],
+            "expected": 15,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "兩個敵人，血量 11、7 → 總血量 18",
+            "args": [
+              [
+                {
+                  "name": "弓兵",
+                  "hp": 11
+                },
+                {
+                  "name": "刀盾兵",
+                  "hp": 7
+                }
+              ]
+            ],
+            "expected": 18,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "沒有敵人（空陣列）→ 總血量 0",
+            "args": [
+              []
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "只有一個敵人，血量 14 → 總血量 14",
+            "args": [
+              [
+                {
+                  "name": "刀盾兵",
+                  "hp": 14
+                }
+              ]
+            ],
+            "expected": 14,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "5 個敵人，血量 9、3、5、7、4 → 總血量 28",
+            "args": [
+              [
+                {
+                  "name": "黃巾兵",
+                  "hp": 9
+                },
+                {
+                  "name": "弓兵",
+                  "hp": 3
+                },
+                {
+                  "name": "刀盾兵",
+                  "hp": 5
+                },
+                {
+                  "name": "長槍兵",
+                  "hp": 7
+                },
+                {
+                  "name": "騎兵",
+                  "hp": 4
+                }
+              ]
+            ],
+            "expected": 28,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "「總和」的做法：準備一個盒子 total，一開始放 0；把敵人一個一個拿出來，把他的血量加進盒子；全部拿完，盒子裡就是總和。例如血量 {{exA}}、{{exB}}、{{exC}} 加起來是 {{exSum}}。\n一個一個處理陣列用 for 迴圈。語法示範（糧草陣列 food，不是答案）：for (let k = 0; k < food.length; k++) { log(food[k]); } 會把每一包糧草印出來——k 是第幾個（從 0 開始），food.length 是有幾包，food[k] 是第 k 包。\n把數字加進盒子用 +=：gold += 5 就是 gold = gold + 5。\n敵人的數量不一定是 2；沒有敵人時迴圈一次都不會跑，盒子還是 0。",
+    "pseudo": "1. 盒子 total 一開始是 0（程式裡已經有了）\n2. 用 for 迴圈，從第 0 個走到最後一個（一共 enemies.length 個）\n3. 每走到一個敵人，就把「他的血量」加進 total\n4. 迴圈結束後回傳 total（程式裡已經有 return，要放在迴圈外面）\n（挑戰題）不要把「兩個敵人」寫死：空陣列、只有一個、有四五個，都要算對。",
+    "fillIn": "for (let i = 0; i < ____; i++) {\n  total += ____;   // 第 i 個敵人的血量\n}"
+  },
+  "skeleton": {
+    "code": "function totalHp(enemies) {\n  let total = 0;\n  for (let i = 0; i < enemies.length; i++) {\n    total += /*__*/;\n  }\n  return total;\n}\n\nfunction onTurn() {\n  const enemies = getEnemies();\n  log(\"敵軍總血量\", totalHp(enemies));\n  const enemy = enemies[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "blankLine": 4,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function totalHp(enemies) {\n  let total = 0;\n  for (let i = 1; i < enemies.length; i++) {\n    total += enemies[i].hp;\n  }\n  return total;\n}\n\nfunction onTurn() {\n  const enemies = getEnemies();\n  log(\"敵軍總血量\", totalHp(enemies));\n  const enemy = enemies[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n",
+    "seed": 111,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 3,
+    "expectedReason": "loop-range"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 7,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-03",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 14
+    },
+    "hard": {
+      "board": {
+        "width": 7,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 9,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 9,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-03",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 9,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 16
+    }
+  },
+  "solution": "function totalHp(enemies) {\n  let total = 0;\n  for (let i = 0; i < enemies.length; i++) {\n    total += enemies[i].hp;\n  }\n  return total;\n}\n\nfunction onTurn() {\n  const enemies = getEnemies();\n  log(\"敵軍總血量\", totalHp(enemies));\n  const enemy = enemies[0];\n  moveTo(enemy.x, enemy.y);\n  attack(enemy);\n}\n"
+}
