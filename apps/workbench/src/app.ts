@@ -610,6 +610,7 @@ export class WorkbenchApp {
     this.persist();
     this.scheduleCheck(350);
     if (this.report) this.renderTests();
+    this.syncGhost();
   }
 
   private scheduleCheck(delay: number): void {
@@ -951,6 +952,10 @@ export class WorkbenchApp {
     const frame = model.frame(hit ?? this.replayer.index);
     const stepSeq = frame.step?.seq ?? trace.steps[0]?.seq ?? 0;
     this.replayCode.setMarks('selected', [line]);
+    if (this.viewing === 'ghost') {
+      this.setStatus('info', `已跳到幽靈對戰中執行第 ${line} 行的步驟（幽靈對戰不計入出場單）。`);
+      return;
+    }
     this.exit.setSelection({
       line,
       stepSeq,

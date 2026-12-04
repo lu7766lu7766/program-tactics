@@ -107,7 +107,7 @@ export class GhostPanel {
   constructor(private readonly opts: GhostPanelOptions) {
     setChildren(
       this.el,
-      h('div', { class: 'ghost-head' }, h('h3', { class: 'ghost-title', text: '幽靈對戰・提交 AI' }), h('span', { class: 'ghost-tag', text: '期末全班對戰' })),
+      h('div', { class: 'ghost-head' }, h('h3', { class: 'ghost-title', text: '幽靈對戰・提交 AI' }), h('span', { class: 'ghost-tag', text: '同班幽靈對戰' })),
       this.elNotice,
       h(
         'div',
