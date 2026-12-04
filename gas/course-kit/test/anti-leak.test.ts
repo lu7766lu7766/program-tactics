@@ -17,8 +17,32 @@ import u04Starter from '../units/u04/starter.js?raw';
 import u04Skeleton from '../units/u04/skeleton.js?raw';
 import u04Solution from '../units/u04/solution.js?raw';
 
+import u05Starter from '../units/u05/starter.js?raw';
+import u05Skeleton from '../units/u05/skeleton.js?raw';
+import u05Solution from '../units/u05/solution.js?raw';
+
+import u06Starter from '../units/u06/starter.js?raw';
+import u06Skeleton from '../units/u06/skeleton.js?raw';
+import u06Solution from '../units/u06/solution.js?raw';
+
+import u07Starter from '../units/u07/starter.js?raw';
+import u07Skeleton from '../units/u07/skeleton.js?raw';
+import u07Solution from '../units/u07/solution.js?raw';
+
+import u08Starter from '../units/u08/starter.js?raw';
+import u08Skeleton from '../units/u08/skeleton.js?raw';
+import u08Solution from '../units/u08/solution.js?raw';
+
+import u09Starter from '../units/u09/starter.js?raw';
+import u09Skeleton from '../units/u09/skeleton.js?raw';
+import u09Solution from '../units/u09/solution.js?raw';
+
+import u10Starter from '../units/u10/starter.js?raw';
+import u10Skeleton from '../units/u10/skeleton.js?raw';
+import u10Solution from '../units/u10/solution.js?raw';
+
 interface AntiLeakSpec {
-  unitId: 'u01' | 'u02' | 'u03' | 'u04';
+  unitId: 'u01' | 'u02' | 'u03' | 'u04' | 'u05' | 'u06' | 'u07' | 'u08' | 'u09' | 'u10';
   starter: string;
   skeleton: string;
   solution: string;
@@ -54,6 +78,48 @@ const ANTI_LEAK_SPECS: AntiLeakSpec[] = [
     skeleton: u04Skeleton,
     solution: u04Solution,
     skeletonAnswer: 'nextY + 2',
+  },
+  {
+    unitId: 'u05',
+    starter: u05Starter,
+    skeleton: u05Skeleton,
+    solution: u05Solution,
+    skeletonAnswer: "targetValue === '#'",
+  },
+  {
+    unitId: 'u06',
+    starter: u06Starter,
+    skeleton: u06Skeleton,
+    solution: u06Solution,
+    skeletonAnswer: 'Math.max(0, enemyHp - heroAtk)',
+  },
+  {
+    unitId: 'u07',
+    starter: u07Starter,
+    skeleton: u07Skeleton,
+    solution: u07Solution,
+    skeletonAnswer: 'dist <= 2',
+  },
+  {
+    unitId: 'u08',
+    starter: u08Starter,
+    skeleton: u08Skeleton,
+    solution: u08Solution,
+    skeletonAnswer: "named['行動']",
+  },
+  {
+    unitId: 'u09',
+    starter: u09Starter,
+    skeleton: u09Skeleton,
+    solution: u09Solution,
+    skeletonAnswer: 'MailApp.getRemainingDailyQuota() <= 0',
+  },
+  {
+    unitId: 'u10',
+    starter: u10Starter,
+    skeleton: u10Skeleton,
+    solution: u10Solution,
+    skeletonAnswer: 'HtmlService.createHtmlOutput(html)',
   },
 ];
 
