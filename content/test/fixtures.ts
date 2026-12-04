@@ -31,6 +31,12 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u13': 'hp > 0',
   // ── U14 ──
   'js-s1-u14': 'best.hp',
+  // ── U08 ──
+  'js-s1-u08': 'myTurns < enemyTurns',
+  // ── U15 ──
+  'js-s1-u15': 'me.atk',
+  // ── U16 ──
+  'js-s1-u16': 'o.x < bestX',
 };
 
 /**
@@ -100,6 +106,28 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
     replace: ['  if (best === null) {\n    for (let i = 0; i < enemies.length; i++) {\n      const foe = enemies[i];\n      if (foe.alive) {\n        if (best === null || distance(me, foe) < distance(me, best)) {\n          best = foe;\n        }\n      }\n    }\n  }\n', ''],
     failsHard: ['h1'],
   },
+  // ── U08：漏檢查 firstStrike，把回合相等一律當成能贏（基本題皆先手且回合不相等）──
+  'js-s1-u08': {
+    replace: [
+      '  if (myTurns < enemyTurns) {\n    return myTurns;\n  } else if (myTurns === enemyTurns && firstStrike) {\n    return myTurns;\n  }',
+      '  if (myTurns <= enemyTurns) {\n    return myTurns;\n  }',
+    ],
+    failsHard: ['h1'],
+  },
+  // ── U15 ──
+  // 寫死本版的 rangeBonus／finishBonus（基本題用本版規則所以全過），挑戰題換規則（h1、h2）會失敗；陣亡、邊界、同分、空陣列等與加分數字無關的題目仍會過
+  'js-s1-u15': {
+    replace: [
+      'score = score + rule.rangeBonus;\n      }\n      if (foe.hp <= me.atk) {\n        score = score + rule.finishBonus;',
+      'score = score + {{rangeBonus}};\n      }\n      if (foe.hp <= me.atk) {\n        score = score + {{finishBonus}};',
+    ],
+    failsHard: ['h1', 'h2'],
+  },
+  // ── U16：漏檢查 o.y === me.y（基本題同一列恰好有最近障礙，但別列更近的挑戰題會失敗）──
+  'js-s1-u16': {
+    replace: ['if (o.y === me.y && o.x > me.x)', 'if (o.x > me.x)'],
+    failsHard: ['h1', 'h5'],
+  },
 };
 
 /** 天真解：把標準解依該版本的 params 展開後，套用 NAIVE_ANSWERS 的替換（behavior／engine／variants 三支測試共用） */
@@ -128,3 +156,13 @@ export const STARTER_WITHOUT_TASK_FUNCTION: ReadonlySet<string> = new Set<string
  * 任務專屬的測資欄位（medicine、critAt、retreatHp…）由起始碼註解說明，不要求兵書涵蓋。
  */
 export const GENERIC_PROPS: ReadonlySet<string> = new Set(['hp', 'atk', 'range', 'move', 'alive', 'maxHp', 'x', 'y', 'name', 'id', 'length']);
+
+/**
+ * 答案位置類關卡：各版（v0..vN）basic 預期答案組合與正解在輸入陣列中的索引組合皆必須兩兩互異。
+ */
+export const ANSWER_POSITION_LEVELS: readonly string[] = [
+  'js-s1-u12',
+  'js-s1-u14',
+  'js-s1-u15',
+  'js-s1-u16',
+];

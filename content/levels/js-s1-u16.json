@@ -1,0 +1,1074 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u16",
+  "course": "js",
+  "semester": 1,
+  "unit": 16,
+  "title": "八陣圖",
+  "concept": "地形偵查與新地圖應變：座標篩選與障礙物掃描，找出同一列右側最近的障壁",
+  "teacherNotes": [
+    "本關是地形偵查與新地圖實戰（不教新語意鍵，只使用 U1–U14 教過的工具），困難戰場為全新的 1v1 點對稱八陣圖競技場，也供幽靈對戰與全班循環賽使用",
+    "任務函式 firstWallX(me, obstacles)：在障礙物陣列中找出與 me 同一列（o.y === me.y）且在 me 右邊（o.x > me.x）的障礙物裡，x 最小的那一個並回傳 x；沒有就回傳 null",
+    "這題的走訪找最小模式與 U12 完全相同：let bestX = null;，再以 if (bestX === null || o.x < bestX) { bestX = o.x; } 更新",
+    "挑戰題四大陷阱：別列的障礙物 x 更小、左邊或同一格（o.x <= me.x）、同列多個障礙物且較遠者排前面、空陣列或右邊無障礙回傳 null",
+    "預寫好的 onTurn 會呼叫 log(\"同列右側最近單位 x\", firstWallX(me, getEnemies()))，並內建繞障邏輯：記錄移動前座標，若 moveTo 被擋沒動就往 y 偏移一格繞開",
+    "hard 戰場雙方起點沿先 x 後 y 路徑第 1 步即遇障礙，靠預寫的繞障邏輯脫困（已實跑 seed 1–5 驗證）；鏡像對戰中先手不等於必勝，須靠策略差異",
+    "每個題組的基本題答案 x 與正解在障礙物陣列中的位置索引組合皆不同；學生舉手時請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：偵查同一列右側的障礙物，回傳離我最近那一道牆壁的 x 座標。\n// 規則：\n//   1. obstacles 是陣列，每個元素是一個座標物件 { x, y }\n//   2. 只看與 me 同一列（o.y === me.y）且在 me 右邊（o.x > me.x）的障礙物\n//   3. 從符合條件的障礙物裡找出 x 最小（最靠近 me）的，回傳它的 x 數字\n//   4. 如果右邊同一列沒有任何障礙物（含空陣列），回傳 null\n// 範例（me 在 ({{meX}}, {{meY}})）：\n//   障礙物有 ({{w1x}}, {{w1y}})、({{w2x}}, {{w2y}})、({{w3x}}, {{w3y}})\n//   → 同一列右邊最近的是 x = {{ansX}}\n// 工具指引（可查右邊「兵書」分頁）：\n//   for、陣列.length、.x / .y、null、===、>、<、&&、||\nfunction firstWallX(me, obstacles) {\n  // 在這裡走訪 obstacles，找出同一列右側最小的 x；沒有就回傳 null\n  return null;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"同列右側最近單位 x\", firstWallX(me, getEnemies()));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    const oldX = me.x;\n    const oldY = me.y;\n    moveTo(enemy.x, enemy.y);\n    const now = getSelf();\n    if (now.x === oldX && now.y === oldY) {\n      if (me.y < enemy.y) {\n        moveTo(me.x, me.y + 1);\n      } else if (me.y > enemy.y) {\n        moveTo(me.x, me.y - 1);\n      } else if (me.y > 0) {\n        moveTo(me.x, me.y - 1);\n      } else {\n        moveTo(me.x, me.y + 1);\n      }\n    }\n  }\n}\n",
+  "params": {
+    "meX": 1,
+    "meY": 2,
+    "w1x": 7,
+    "w1y": 2,
+    "w2x": 4,
+    "w2y": 2,
+    "w3x": 6,
+    "w3y": 1,
+    "ansX": 4
+  },
+  "toolbox": {
+    "new": [],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "syntax-let",
+      "op-assign",
+      "syntax-comment",
+      "syntax-parameter",
+      "syntax-dot",
+      "syntax-array-index",
+      "syntax-if",
+      "syntax-else",
+      "syntax-else-if",
+      "syntax-for",
+      "op-add",
+      "op-sub",
+      "op-lt",
+      "op-lte",
+      "op-gt",
+      "op-eq",
+      "op-and",
+      "op-or",
+      "op-increment",
+      "value-null",
+      "value-number",
+      "value-string",
+      "prop-length",
+      "prop-x",
+      "prop-y",
+      "prop-range",
+      "fn-log",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-distance",
+      "fn-moveTo",
+      "fn-attack"
+    ]
+  },
+  "task": {
+    "functionName": "firstWallX",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "me 在 (1, 2)，第 2 個障礙 (4, 2) 是同列右邊最近 → 回傳 4",
+        "args": [
+          { "x": 1, "y": 2 },
+          [
+            { "x": 7, "y": 2 },
+            { "x": 4, "y": 2 },
+            { "x": 6, "y": 1 },
+            { "x": 8, "y": 3 }
+          ]
+        ],
+        "expected": 4,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "me 在 (2, 1)，第 3 個障礙 (7, 1) 是同列右邊最近 → 回傳 7",
+        "args": [
+          { "x": 2, "y": 1 },
+          [
+            { "x": 9, "y": 0 },
+            { "x": 10, "y": 1 },
+            { "x": 7, "y": 1 },
+            { "x": 8, "y": 2 }
+          ]
+        ],
+        "expected": 7,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "me 在 (0, 3)，第 1 個障礙 (5, 3) 是同列右邊最近 → 回傳 5",
+        "args": [
+          { "x": 0, "y": 3 },
+          [
+            { "x": 5, "y": 3 },
+            { "x": 8, "y": 3 },
+            { "x": 6, "y": 2 },
+            { "x": 9, "y": 1 }
+          ]
+        ],
+        "expected": 5,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "別列的障礙 (2, 1) x 更小，同列只有 (6, 2) → 不可跨列誤選，回傳 6",
+        "args": [
+          { "x": 1, "y": 2 },
+          [
+            { "x": 2, "y": 1 },
+            { "x": 6, "y": 2 },
+            { "x": 3, "y": 0 }
+          ]
+        ],
+        "expected": 6,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "同列左邊 (0, 2) 與腳下同格 (2, 2) 都不算右邊，右邊只有 (5, 2) → 回傳 5",
+        "args": [
+          { "x": 2, "y": 2 },
+          [
+            { "x": 0, "y": 2 },
+            { "x": 2, "y": 2 },
+            { "x": 5, "y": 2 }
+          ]
+        ],
+        "expected": 5,
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "同列有多個右邊障礙且較遠者 (9, 2) 排最前 → 不可提早回傳，選最近的 4",
+        "args": [
+          { "x": 1, "y": 2 },
+          [
+            { "x": 9, "y": 2 },
+            { "x": 7, "y": 2 },
+            { "x": 4, "y": 2 }
+          ]
+        ],
+        "expected": 4,
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "空陣列沒有任何障礙物 → 回傳 null",
+        "args": [
+          { "x": 1, "y": 2 },
+          []
+        ],
+        "expected": null,
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "同一列右邊沒有障礙物（只有左邊與別列）→ 回傳 null",
+        "args": [
+          { "x": 4, "y": 2 },
+          [
+            { "x": 2, "y": 2 },
+            { "x": 6, "y": 1 },
+            { "x": 7, "y": 3 }
+          ]
+        ],
+        "expected": null,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "meX": 2,
+          "meY": 0,
+          "w1x": 9,
+          "w1y": 0,
+          "w2x": 8,
+          "w2y": 2,
+          "w3x": 6,
+          "w3y": 0,
+          "ansX": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "me 在 (2, 0)，第 3 個障礙 (6, 0) 是同列右邊最近 → 回傳 6",
+            "args": [
+              { "x": 2, "y": 0 },
+              [
+                { "x": 9, "y": 0 },
+                { "x": 8, "y": 2 },
+                { "x": 6, "y": 0 },
+                { "x": 10, "y": 1 }
+              ]
+            ],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "me 在 (1, 3)，第 1 個障礙 (4, 3) 是同列右邊最近 → 回傳 4",
+            "args": [
+              { "x": 1, "y": 3 },
+              [
+                { "x": 4, "y": 3 },
+                { "x": 7, "y": 3 },
+                { "x": 5, "y": 1 },
+                { "x": 9, "y": 2 }
+              ]
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "me 在 (3, 2)，第 2 個障礙 (8, 2) 是同列右邊最近 → 回傳 8",
+            "args": [
+              { "x": 3, "y": 2 },
+              [
+                { "x": 11, "y": 1 },
+                { "x": 8, "y": 2 },
+                { "x": 10, "y": 2 },
+                { "x": 9, "y": 4 }
+              ]
+            ],
+            "expected": 8,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "別列的障礙 (3, 1) x 更小，同列只有 (7, 0) → 不可跨列誤選，回傳 7",
+            "args": [
+              { "x": 2, "y": 0 },
+              [
+                { "x": 3, "y": 1 },
+                { "x": 7, "y": 0 },
+                { "x": 4, "y": 2 }
+              ]
+            ],
+            "expected": 7,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "同列左邊 (1, 0) 與腳下同格 (3, 0) 都不算右邊，右邊只有 (6, 0) → 回傳 6",
+            "args": [
+              { "x": 3, "y": 0 },
+              [
+                { "x": 1, "y": 0 },
+                { "x": 3, "y": 0 },
+                { "x": 6, "y": 0 }
+              ]
+            ],
+            "expected": 6,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "同列有多個右邊障礙且較遠者 (11, 0) 排最前 → 不可提早回傳，選最近的 5",
+            "args": [
+              { "x": 2, "y": 0 },
+              [
+                { "x": 11, "y": 0 },
+                { "x": 8, "y": 0 },
+                { "x": 5, "y": 0 }
+              ]
+            ],
+            "expected": 5,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "空陣列沒有任何障礙物 → 回傳 null",
+            "args": [
+              { "x": 2, "y": 0 },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "同一列右邊沒有障礙物（只有左邊與別列）→ 回傳 null",
+            "args": [
+              { "x": 5, "y": 0 },
+              [
+                { "x": 2, "y": 0 },
+                { "x": 7, "y": 1 },
+                { "x": 8, "y": 2 }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "meX": 1,
+          "meY": 1,
+          "w1x": 5,
+          "w1y": 1,
+          "w2x": 8,
+          "w2y": 1,
+          "w3x": 7,
+          "w3y": 0,
+          "ansX": 5
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "me 在 (1, 1)，第 1 個障礙 (5, 1) 是同列右邊最近 → 回傳 5",
+            "args": [
+              { "x": 1, "y": 1 },
+              [
+                { "x": 5, "y": 1 },
+                { "x": 8, "y": 1 },
+                { "x": 7, "y": 0 },
+                { "x": 9, "y": 3 }
+              ]
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "me 在 (3, 4)，第 2 個障礙 (8, 4) 是同列右邊最近 → 回傳 8",
+            "args": [
+              { "x": 3, "y": 4 },
+              [
+                { "x": 10, "y": 2 },
+                { "x": 8, "y": 4 },
+                { "x": 11, "y": 4 },
+                { "x": 9, "y": 1 }
+              ]
+            ],
+            "expected": 8,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "me 在 (2, 2)，第 3 個障礙 (6, 2) 是同列右邊最近 → 回傳 6",
+            "args": [
+              { "x": 2, "y": 2 },
+              [
+                { "x": 9, "y": 2 },
+                { "x": 7, "y": 0 },
+                { "x": 6, "y": 2 },
+                { "x": 10, "y": 3 }
+              ]
+            ],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "別列的障礙 (2, 0) x 更小，同列只有 (7, 1) → 不可跨列誤選，回傳 7",
+            "args": [
+              { "x": 1, "y": 1 },
+              [
+                { "x": 2, "y": 0 },
+                { "x": 7, "y": 1 },
+                { "x": 4, "y": 3 }
+              ]
+            ],
+            "expected": 7,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "同列左邊 (0, 1) 與腳下同格 (2, 1) 都不算右邊，右邊只有 (6, 1) → 回傳 6",
+            "args": [
+              { "x": 2, "y": 1 },
+              [
+                { "x": 0, "y": 1 },
+                { "x": 2, "y": 1 },
+                { "x": 6, "y": 1 }
+              ]
+            ],
+            "expected": 6,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "同列有多個右邊障礙且較遠者 (10, 1) 排最前 → 不可提早回傳，選最近的 4",
+            "args": [
+              { "x": 1, "y": 1 },
+              [
+                { "x": 10, "y": 1 },
+                { "x": 7, "y": 1 },
+                { "x": 4, "y": 1 }
+              ]
+            ],
+            "expected": 4,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "空陣列沒有任何障礙物 → 回傳 null",
+            "args": [
+              { "x": 1, "y": 1 },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "同一列右邊沒有障礙物（只有左邊與別列）→ 回傳 null",
+            "args": [
+              { "x": 4, "y": 1 },
+              [
+                { "x": 1, "y": 1 },
+                { "x": 6, "y": 0 },
+                { "x": 8, "y": 2 }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "meX": 2,
+          "meY": 3,
+          "w1x": 10,
+          "w1y": 3,
+          "w2x": 8,
+          "w2y": 1,
+          "w3x": 7,
+          "w3y": 3,
+          "ansX": 7
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "me 在 (2, 3)，第 4 個障礙 (7, 3) 是同列右邊最近 → 回傳 7",
+            "args": [
+              { "x": 2, "y": 3 },
+              [
+                { "x": 10, "y": 3 },
+                { "x": 8, "y": 1 },
+                { "x": 9, "y": 2 },
+                { "x": 7, "y": 3 }
+              ]
+            ],
+            "expected": 7,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "me 在 (1, 0)，第 2 個障礙 (5, 0) 是同列右邊最近 → 回傳 5",
+            "args": [
+              { "x": 1, "y": 0 },
+              [
+                { "x": 8, "y": 0 },
+                { "x": 5, "y": 0 },
+                { "x": 6, "y": 2 },
+                { "x": 9, "y": 3 }
+              ]
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "me 在 (4, 1)，第 1 個障礙 (9, 1) 是同列右邊最近 → 回傳 9",
+            "args": [
+              { "x": 4, "y": 1 },
+              [
+                { "x": 9, "y": 1 },
+                { "x": 12, "y": 1 },
+                { "x": 10, "y": 3 },
+                { "x": 11, "y": 2 }
+              ]
+            ],
+            "expected": 9,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "別列的障礙 (3, 2) x 更小，同列只有 (8, 3) → 不可跨列誤選，回傳 8",
+            "args": [
+              { "x": 2, "y": 3 },
+              [
+                { "x": 3, "y": 2 },
+                { "x": 8, "y": 3 },
+                { "x": 5, "y": 1 }
+              ]
+            ],
+            "expected": 8,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "同列左邊 (1, 3) 與腳下同格 (4, 3) 都不算右邊，右邊只有 (8, 3) → 回傳 8",
+            "args": [
+              { "x": 4, "y": 3 },
+              [
+                { "x": 1, "y": 3 },
+                { "x": 4, "y": 3 },
+                { "x": 8, "y": 3 }
+              ]
+            ],
+            "expected": 8,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "同列有多個右邊障礙且較遠者 (12, 3) 排最前 → 不可提早回傳，選最近的 6",
+            "args": [
+              { "x": 2, "y": 3 },
+              [
+                { "x": 12, "y": 3 },
+                { "x": 9, "y": 3 },
+                { "x": 6, "y": 3 }
+              ]
+            ],
+            "expected": 6,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "空陣列沒有任何障礙物 → 回傳 null",
+            "args": [
+              { "x": 2, "y": 3 },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "同一列右邊沒有障礙物（只有左邊與別列）→ 回傳 null",
+            "args": [
+              { "x": 5, "y": 3 },
+              [
+                { "x": 3, "y": 3 },
+                { "x": 7, "y": 2 },
+                { "x": 9, "y": 0 }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "meX": 3,
+          "meY": 1,
+          "w1x": 11,
+          "w1y": 1,
+          "w2x": 8,
+          "w2y": 1,
+          "w3x": 9,
+          "w3y": 0,
+          "ansX": 8
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "me 在 (3, 1)，第 2 個障礙 (8, 1) 是同列右邊最近 → 回傳 8",
+            "args": [
+              { "x": 3, "y": 1 },
+              [
+                { "x": 11, "y": 1 },
+                { "x": 8, "y": 1 },
+                { "x": 9, "y": 0 },
+                { "x": 10, "y": 3 }
+              ]
+            ],
+            "expected": 8,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "me 在 (2, 2)，第 4 個障礙 (6, 2) 是同列右邊最近 → 回傳 6",
+            "args": [
+              { "x": 2, "y": 2 },
+              [
+                { "x": 9, "y": 2 },
+                { "x": 7, "y": 4 },
+                { "x": 8, "y": 0 },
+                { "x": 6, "y": 2 }
+              ]
+            ],
+            "expected": 6,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "me 在 (0, 4)，第 3 個障礙 (4, 4) 是同列右邊最近 → 回傳 4",
+            "args": [
+              { "x": 0, "y": 4 },
+              [
+                { "x": 7, "y": 4 },
+                { "x": 5, "y": 1 },
+                { "x": 4, "y": 4 },
+                { "x": 8, "y": 2 }
+              ]
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "別列的障礙 (4, 0) x 更小，同列只有 (9, 1) → 不可跨列誤選，回傳 9",
+            "args": [
+              { "x": 3, "y": 1 },
+              [
+                { "x": 4, "y": 0 },
+                { "x": 9, "y": 1 },
+                { "x": 6, "y": 2 }
+              ]
+            ],
+            "expected": 9,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "同列左邊 (2, 1) 與腳下同格 (5, 1) 都不算右邊，右邊只有 (9, 1) → 回傳 9",
+            "args": [
+              { "x": 5, "y": 1 },
+              [
+                { "x": 2, "y": 1 },
+                { "x": 5, "y": 1 },
+                { "x": 9, "y": 1 }
+              ]
+            ],
+            "expected": 9,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "同列有多個右邊障礙且較遠者 (13, 1) 排最前 → 不可提早回傳，選最近的 7",
+            "args": [
+              { "x": 3, "y": 1 },
+              [
+                { "x": 13, "y": 1 },
+                { "x": 10, "y": 1 },
+                { "x": 7, "y": 1 }
+              ]
+            ],
+            "expected": 7,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "空陣列沒有任何障礙物 → 回傳 null",
+            "args": [
+              { "x": 3, "y": 1 },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "同一列右邊沒有障礙物（只有左邊與別列）→ 回傳 null",
+            "args": [
+              { "x": 6, "y": 1 },
+              [
+                { "x": 4, "y": 1 },
+                { "x": 8, "y": 0 },
+                { "x": 10, "y": 3 }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "meX": 4,
+          "meY": 2,
+          "w1x": 12,
+          "w1y": 2,
+          "w2x": 10,
+          "w2y": 0,
+          "w3x": 9,
+          "w3y": 2,
+          "ansX": 9
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "me 在 (4, 2)，第 3 個障礙 (9, 2) 是同列右邊最近 → 回傳 9",
+            "args": [
+              { "x": 4, "y": 2 },
+              [
+                { "x": 12, "y": 2 },
+                { "x": 10, "y": 0 },
+                { "x": 9, "y": 2 },
+                { "x": 11, "y": 4 }
+              ]
+            ],
+            "expected": 9,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "me 在 (3, 0)，第 4 個障礙 (7, 0) 是同列右邊最近 → 回傳 7",
+            "args": [
+              { "x": 3, "y": 0 },
+              [
+                { "x": 10, "y": 0 },
+                { "x": 8, "y": 3 },
+                { "x": 9, "y": 1 },
+                { "x": 7, "y": 0 }
+              ]
+            ],
+            "expected": 7,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "me 在 (1, 4)，第 2 個障礙 (5, 4) 是同列右邊最近 → 回傳 5",
+            "args": [
+              { "x": 1, "y": 4 },
+              [
+                { "x": 8, "y": 2 },
+                { "x": 5, "y": 4 },
+                { "x": 7, "y": 4 },
+                { "x": 9, "y": 1 }
+              ]
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "別列的障礙 (5, 1) x 更小，同列只有 (10, 2) → 不可跨列誤選，回傳 10",
+            "args": [
+              { "x": 4, "y": 2 },
+              [
+                { "x": 5, "y": 1 },
+                { "x": 10, "y": 2 },
+                { "x": 7, "y": 3 }
+              ]
+            ],
+            "expected": 10,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "同列左邊 (2, 2) 與腳下同格 (6, 2) 都不算右邊，右邊只有 (10, 2) → 回傳 10",
+            "args": [
+              { "x": 6, "y": 2 },
+              [
+                { "x": 2, "y": 2 },
+                { "x": 6, "y": 2 },
+                { "x": 10, "y": 2 }
+              ]
+            ],
+            "expected": 10,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "同列有多個右邊障礙且較遠者 (14, 2) 排最前 → 不可提早回傳，選最近的 8",
+            "args": [
+              { "x": 4, "y": 2 },
+              [
+                { "x": 14, "y": 2 },
+                { "x": 11, "y": 2 },
+                { "x": 8, "y": 2 }
+              ]
+            ],
+            "expected": 8,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "空陣列沒有任何障礙物 → 回傳 null",
+            "args": [
+              { "x": 4, "y": 2 },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "同一列右邊沒有障礙物（只有左邊與別列）→ 回傳 null",
+            "args": [
+              { "x": 7, "y": 2 },
+              [
+                { "x": 5, "y": 2 },
+                { "x": 9, "y": 1 },
+                { "x": 11, "y": 4 }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "meX": 0,
+          "meY": 1,
+          "w1x": 4,
+          "w1y": 1,
+          "w2x": 7,
+          "w2y": 1,
+          "w3x": 6,
+          "w3y": 3,
+          "ansX": 4
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "me 在 (0, 1)，第 1 個障礙 (4, 1) 是同列右邊最近 → 回傳 4",
+            "args": [
+              { "x": 0, "y": 1 },
+              [
+                { "x": 4, "y": 1 },
+                { "x": 7, "y": 1 },
+                { "x": 6, "y": 3 },
+                { "x": 8, "y": 0 }
+              ]
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "me 在 (5, 3)，第 3 個障礙 (9, 3) 是同列右邊最近 → 回傳 9",
+            "args": [
+              { "x": 5, "y": 3 },
+              [
+                { "x": 12, "y": 3 },
+                { "x": 10, "y": 1 },
+                { "x": 9, "y": 3 },
+                { "x": 11, "y": 0 }
+              ]
+            ],
+            "expected": 9,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "me 在 (2, 0)，第 4 個障礙 (7, 0) 是同列右邊最近 → 回傳 7",
+            "args": [
+              { "x": 2, "y": 0 },
+              [
+                { "x": 10, "y": 0 },
+                { "x": 8, "y": 2 },
+                { "x": 9, "y": 4 },
+                { "x": 7, "y": 0 }
+              ]
+            ],
+            "expected": 7,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "別列的障礙 (1, 2) x 更小，同列只有 (5, 1) → 不可跨列誤選，回傳 5",
+            "args": [
+              { "x": 0, "y": 1 },
+              [
+                { "x": 1, "y": 2 },
+                { "x": 5, "y": 1 },
+                { "x": 3, "y": 0 }
+              ]
+            ],
+            "expected": 5,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "同列左邊 (1, 1) 與腳下同格 (3, 1) 都不算右邊，右邊只有 (7, 1) → 回傳 7",
+            "args": [
+              { "x": 3, "y": 1 },
+              [
+                { "x": 1, "y": 1 },
+                { "x": 3, "y": 1 },
+                { "x": 7, "y": 1 }
+              ]
+            ],
+            "expected": 7,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "同列有多個右邊障礙且較遠者 (11, 1) 排最前 → 不可提早回傳，選最近的 3",
+            "args": [
+              { "x": 0, "y": 1 },
+              [
+                { "x": 11, "y": 1 },
+                { "x": 8, "y": 1 },
+                { "x": 3, "y": 1 }
+              ]
+            ],
+            "expected": 3,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "空陣列沒有任何障礙物 → 回傳 null",
+            "args": [
+              { "x": 0, "y": 1 },
+              []
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "同一列右邊沒有障礙物（只有左邊與別列）→ 回傳 null",
+            "args": [
+              { "x": 4, "y": 1 },
+              [
+                { "x": 1, "y": 1 },
+                { "x": 6, "y": 0 },
+                { "x": 9, "y": 3 }
+              ]
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "先準備一個盒子記住「目前找到最小的 x」，一開始放 null（代表還沒找到任何障礙物）。\n接著用 for 走訪整個陣列：先篩選出「與我同一列」而且「在我右邊（同格不算）」的障礙物，再從這些符合條件的障礙物裡找出 x 最小的那一個；注意要走完整個陣列才能回傳結果，若右邊同一列沒有障礙物就回傳 null。\n語法示範（挑糧袋，不是這題完整流程）：if (bag.dry && bag.weight > 5) { count++; }——用 && 同時檢查兩個條件是否都成立。\n範例：me 在 ({{meX}}, {{meY}})，障礙 ({{w1x}}, {{w1y}})、({{w2x}}, {{w2y}})、({{w3x}}, {{w3y}}) → 同列右邊最近 x 為 {{ansX}}。",
+    "pseudo": "1. 準備盒子 bestX = null（目前還沒找到障礙物）\n2. 用 for 走訪 obstacles 每個元素 o：\n   - 如果 o.y === me.y 而且 o.x > me.x（同一列且在右邊）：\n     - 如果 bestX === null 或者 o.x < bestX → 更新 bestX = o.x\n3. 迴圈結束後回傳 bestX",
+    "fillIn": "for (let i = 0; i < obstacles.length; i++) {\n  const o = obstacles[i];\n  if (o.y === me.y && o.x > me.x) {\n    if (bestX === null || o.x < ____) {\n      bestX = o.x;\n    }\n  }\n}"
+  },
+  "skeleton": {
+    "code": "function firstWallX(me, obstacles) {\n  let bestX = null;\n  for (let i = 0; i < obstacles.length; i++) {\n    const o = obstacles[i];\n    if (o.y === me.y && o.x > me.x) {\n      if (bestX === null || /*__*/) {\n        bestX = o.x;\n      }\n    }\n  }\n  return bestX;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"同列右側最近單位 x\", firstWallX(me, getEnemies()));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    const oldX = me.x;\n    const oldY = me.y;\n    moveTo(enemy.x, enemy.y);\n    const now = getSelf();\n    if (now.x === oldX && now.y === oldY) {\n      if (me.y < enemy.y) {\n        moveTo(me.x, me.y + 1);\n      } else if (me.y > enemy.y) {\n        moveTo(me.x, me.y - 1);\n      } else if (me.y > 0) {\n        moveTo(me.x, me.y - 1);\n      } else {\n        moveTo(me.x, me.y + 1);\n      }\n    }\n  }\n}\n",
+    "blankLine": 6,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function firstWallX(me, obstacles) {\n  let bestX = null;\n  for (let i = 0; i < obstacles.length; i++) {\n    const o = obstacles[i];\n    if (o.y === me.y && o.x > me.x) {\n      if (bestX === null || o.x > bestX) {\n        bestX = o.x;\n      }\n    }\n  }\n  return bestX;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"同列右側最近單位 x\", firstWallX(me, getEnemies()));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    const oldX = me.x;\n    const oldY = me.y;\n    moveTo(enemy.x, enemy.y);\n    const now = getSelf();\n    if (now.x === oldX && now.y === oldY) {\n      if (me.y < enemy.y) {\n        moveTo(me.x, me.y + 1);\n      } else if (me.y > enemy.y) {\n        moveTo(me.x, me.y - 1);\n      } else if (me.y > 0) {\n        moveTo(me.x, me.y - 1);\n      } else {\n        moveTo(me.x, me.y + 1);\n      }\n    }\n  }\n}\n",
+    "seed": 1601,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 6,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 9,
+        "height": 5,
+        "obstacles": [
+          { "x": 2, "y": 2 },
+          { "x": 5, "y": 1 },
+          { "x": 5, "y": 3 }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 18,
+          "atk": 5,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾伏兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 4,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 2
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾守將",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 4,
+          "range": 1,
+          "move": 1,
+          "x": 8,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15
+    },
+    "hard": {
+      "board": {
+        "width": 8,
+        "height": 5,
+        "obstacles": [
+          { "x": 2, "y": 1 },
+          { "x": 5, "y": 3 },
+          { "x": 3, "y": 3 },
+          { "x": 4, "y": 1 },
+          { "x": 3, "y": 0 },
+          { "x": 4, "y": 4 }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 21,
+          "atk": 7,
+          "range": 1,
+          "move": 1,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "knight-02",
+          "name": "敵軍騎兵",
+          "team": "enemy",
+          "hp": 21,
+          "atk": 7,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 3
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 2,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 20
+    }
+  },
+  "solution": "function firstWallX(me, obstacles) {\n  let bestX = null;\n  for (let i = 0; i < obstacles.length; i++) {\n    const o = obstacles[i];\n    if (o.y === me.y && o.x > me.x) {\n      if (bestX === null || o.x < bestX) {\n        bestX = o.x;\n      }\n    }\n  }\n  return bestX;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  log(\"同列右側最近單位 x\", firstWallX(me, getEnemies()));\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    const oldX = me.x;\n    const oldY = me.y;\n    moveTo(enemy.x, enemy.y);\n    const now = getSelf();\n    if (now.x === oldX && now.y === oldY) {\n      if (me.y < enemy.y) {\n        moveTo(me.x, me.y + 1);\n      } else if (me.y > enemy.y) {\n        moveTo(me.x, me.y - 1);\n      } else if (me.y > 0) {\n        moveTo(me.x, me.y - 1);\n      } else {\n        moveTo(me.x, me.y + 1);\n      }\n    }\n  }\n}\n"
+}

@@ -83,6 +83,19 @@ describe('deriveSeed', () => {
 });
 
 describe('runBatch', () => {
+  it('每一場雙方 AP 一致：不論 AP 設幾點，opponentActionPointsPerTurn 都等於 actionPointsPerTurn', async () => {
+    for (const ap of [1, 2, 4]) {
+      const { engine, calls } = spyEngine();
+      await runBatch({ ...base, actionPointsPerTurn: ap, difficulty: 'hard', engine, ais: makeAIs(3), baseSeed: 1 });
+      expect(calls).toHaveLength(6);
+      for (const c of calls) {
+        expect(c.actionPointsPerTurn).toBe(ap);
+        expect(c.opponentActionPointsPerTurn).toBe(ap);
+        expect(c.difficulty).toBe('hard');
+      }
+    }
+  });
+
   it('N 份 AI → N×(N−1) 列，欄位（alias、codeHash、seed、batchId、classId、levelId）都正確', async () => {
     const { engine, calls } = spyEngine((i) => (i.seed % 2 === 0 ? 'win' : 'lose'));
     const ais = makeAIs(4);
@@ -111,6 +124,8 @@ describe('runBatch', () => {
       expect(call.opponentCode).toBe(opp.code);
       expect(call.seed).toBe(row.seed);
       expect(call.actionPointsPerTurn).toBe(3);
+      // 雙方 AP 一致：對手 AP 也要傳（引擎預設會沿用關卡的 enemyActionPointsPerTurn）
+      expect(call.opponentActionPointsPerTurn).toBe(3);
       expect(call.difficulty).toBe('normal');
       expect(call.level.id).toBe(level.id);
     });

@@ -4,13 +4,16 @@
  */
 
 import { resolveLevelVariant, variantIdsOf } from '@pt/contracts';
-import type { ClassInfo, Difficulty, Engine, ExitTicketReason, PublicLevel, StorageApi, Submission, TestReport, Trace } from '@pt/contracts';
+import type { ClassInfo, Difficulty, Engine, ExitTicketReason, GhostEntry, PublicLevel, StorageApi, Submission, TestReport, Trace } from '@pt/contracts';
 import { CodeEditor } from './editor/code-editor';
 import { PasteCounter } from './editor/paste';
 import { COMPAT_NOTICE, type EngineStatus } from './engine/workbench-engine';
 import { listAllPublicLevels, type LevelEntry } from './level-source';
 import { translateError } from './errors/translate';
 import { buildExitTicket, executedLines } from './exit-ticket/verify';
+import { canSubmitAi, filterOtherGhosts } from './ghost/ghost-gate';
+import { GhostPanel } from './ghost/ghost-panel';
+import { isGhostLevel } from './ghost/ghost-levels';
 import {
   FILL_IN_UNLOCK_MS,
   elapsedGameMs,
@@ -29,6 +32,7 @@ import { renderToolboxPanel } from './panels/toolbox-panel';
 import { Replayer } from './replay/replayer';
 import type { ReplayFrame, ReplayModel } from './replay/replay-model';
 import {
+  buildAiSubmission,
   buildBattleSubmission,
   buildExitTicketSubmission,
   buildTestsSubmission,
@@ -42,6 +46,7 @@ import { setButtonLabel } from './ui/button-label';
 import { buildToolboxView, toolbox as toolboxDict } from './toolbox/toolbox-data';
 import { h, setChildren } from './ui/dom';
 import { TallyBar } from './ui/tally-bar';
+import { sha256Hex } from './util/sha256';
 import { writeJson, type KeyValueStore } from './util/kv';
 import { loadDraft, stateKeyOf } from './variants/draft';
 import { variantLabel } from './variants/variant-select';
@@ -92,7 +97,7 @@ interface SavedState {
 
 type RightTab = 'tests' | 'toolbox' | 'battle' | 'hints' | 'exit' | 'rank';
 type LeftView = 'edit' | 'replay';
-type TraceKind = 'battle' | 'sample';
+type TraceKind = 'battle' | 'sample' | 'ghost';
 
 const START_TTL_MS = 3 * 60 * 60 * 1000;
 const RIGHT_TABS: Array<{ id: RightTab; label: string }> = [
@@ -130,6 +135,10 @@ export class WorkbenchApp {
   private testsRunning = false;
   private battleRunning = false;
   private lastBattle: Trace | null = null;
+  /** 最近一場幽靈對戰（只用來重播；不拿來填出場單） */
+  private lastGhostBattle: Trace | null = null;
+  /** 最近一次執行測資時程式碼的雜湊（提交 AI 要求「目前程式就是測過的那份」） */
+  private testedCodeHash: string | null = null;
   private sampleTrace: Trace | null = null;
   private viewing: TraceKind | null = null;
   private checkVersion = 0;
@@ -147,6 +156,8 @@ export class WorkbenchApp {
   private exit!: ExitPanel;
   private rank!: LeaderboardPanel;
   private solutionCard!: SolutionCard;
+  /** 幽靈對戰／提交 AI 面板：只有幽靈關卡（isGhostLevel）才有 */
+  private ghost: GhostPanel | null = null;
 
   // DOM
   private elEngineNotice = h('div', { class: 'engine-notice', attrs: { role: 'status', hidden: '' } });
@@ -181,6 +192,7 @@ export class WorkbenchApp {
   private btnBattle!: HTMLButtonElement;
   private btnViewMine!: HTMLButtonElement;
   private btnViewSample!: HTMLButtonElement;
+  private btnViewGhost!: HTMLButtonElement;
   private selDifficulty!: HTMLSelectElement;
   private tickTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -309,7 +321,9 @@ export class WorkbenchApp {
     setButtonLabel(this.btnBattle, '開始對戰', '出陣');
     this.btnViewMine = h('button', { class: 'btn btn-sm', type: 'button', text: '看我的對戰', on: { click: () => this.lastBattle && this.showTrace('battle', this.lastBattle) } });
     this.btnViewSample = h('button', { class: 'btn btn-sm', type: 'button', text: '看診斷範例', on: { click: () => this.sampleTrace && this.showTrace('sample', this.sampleTrace) } });
-    setChildren(this.elBattleControls, this.selDifficulty, this.btnBattle, this.btnViewMine, this.btnViewSample, this.elBattleMsg);
+    this.btnViewGhost = h('button', { class: 'btn btn-sm', type: 'button', text: '看幽靈對戰', on: { click: () => this.lastGhostBattle && this.showTrace('ghost', this.lastGhostBattle) } });
+    this.btnViewGhost.hidden = true;
+    setChildren(this.elBattleControls, this.selDifficulty, this.btnBattle, this.btnViewMine, isGhostLevel(this.level.id) ? this.btnViewGhost : null, this.btnViewSample, this.elBattleMsg);
 
     this.hints = new HintsPanel({
       level: this.level,
@@ -334,6 +348,15 @@ export class WorkbenchApp {
     this.elPanes.toolbox.appendChild(this.elToolboxPane);
     renderToolboxPanel(this.elToolboxPane, buildToolboxView(toolboxDict, this.rawLevel, listAllPublicLevels()));
     this.elPanes.battle.append(this.elBattleControls, this.replayer.el);
+    // 幽靈關（U8／U15／U16）才有：幽靈對戰與提交 AI（不干擾其他關卡）
+    if (isGhostLevel(this.level.id)) {
+      this.ghost = new GhostPanel({
+        loadGhosts: () => this.loadGhosts(),
+        onChallenge: (g) => void this.challengeGhost(g),
+        onSubmitAi: () => this.submitAi(),
+      });
+      this.elPanes.battle.appendChild(this.ghost.el);
+    }
     this.elPanes.hints.appendChild(this.hints.el);
     this.elPanes.exit.appendChild(this.exit.el);
     // 排行榜：只看這個班的（伺服器也會檢查是不是班級成員）；自由練習沒有班級
@@ -388,6 +411,7 @@ export class WorkbenchApp {
     this.updateBlankMark();
     this.updateRestoreButton();
     this.renderBattleMsg();
+    this.syncGhost();
     this.syncExitPanel();
     this.setStatus('info', '寫好程式後按「執行測資」。');
   }
@@ -586,6 +610,7 @@ export class WorkbenchApp {
     this.persist();
     this.scheduleCheck(350);
     if (this.report) this.renderTests();
+    this.syncGhost();
   }
 
   private scheduleCheck(delay: number): void {
@@ -674,6 +699,7 @@ export class WorkbenchApp {
     const stale = this.report !== null && this.reportCode !== this.editor.getCode();
     renderTestsPanel(this.elTestsPane, this.level, { variantId: this.variantId, report: this.report, reportCode: this.reportCode, running: this.testsRunning, stale });
     this.tally.set(this.report);
+    this.syncGhost();
   }
 
   private baseInfo(difficulty: Difficulty, code: string): BaseInfo {
@@ -702,6 +728,7 @@ export class WorkbenchApp {
       const report = await this.deps.engine.runTests({ level: this.rawLevel, code, usedSkeleton: this.saved.usedSkeleton, variantId: this.variantId });
       this.report = report;
       this.reportCode = code;
+      this.testedCodeHash = sha256Hex(code);
       this.enqueue(buildTestsSubmission(this.baseInfo(this.saved.difficulty, code), report));
       const msg =
         report.actionPoints > 0
@@ -730,6 +757,113 @@ export class WorkbenchApp {
         ? '目前沒有行動點（AP 0），單位不能行動。回去讓更多測資通過吧。'
         : `每回合 ${ap} 點行動點（AP）`;
     this.btnBattle.disabled = this.battleRunning || ap === 0;
+    this.syncGhost();
+  }
+
+  // ─────────────────────────── 幽靈對戰／提交 AI（只有幽靈關卡） ───────────────────────────
+
+  /** 目前這份測資報告的基本題結果；還沒跑過就是 0／0 */
+  private basicResult(): { passed: number; total: number } {
+    return { passed: this.report?.basicPassed ?? 0, total: this.report?.basicTotal ?? 0 };
+  }
+
+  private syncGhost(): void {
+    if (!this.ghost || !this.editor) return;
+    const basic = this.basicResult();
+    const ctx = this.deps.context;
+    this.ghost.update({
+      mode: ctx.mode,
+      archived: ctx.mode === 'class' && ctx.cls.archived,
+      levelId: this.level.id,
+      basicPassed: basic.passed,
+      basicTotal: basic.total,
+      actionPoints: this.report?.actionPoints ?? 0,
+      currentCodeHash: sha256Hex(this.editor.getCode()),
+      testedCodeHash: this.testedCodeHash,
+      battling: this.battleRunning,
+    });
+  }
+
+  /** 載入同學幽靈：自由練習沒有班級，絕不呼叫 listGhosts；自己的幽靈排除，程式碼只留在記憶體 */
+  private async loadGhosts(): Promise<GhostEntry[]> {
+    const classId = this.classId;
+    if (!classId) throw new Error('自由練習沒有班級，沒有幽靈可以載入');
+    const ghosts = await this.deps.storage.listGhosts(classId, this.level.id);
+    return filterOtherGhosts(ghosts, this.alias);
+  }
+
+  /** 挑戰同學幽靈：固定 hard 鏡像戰場、挑戰者先手、對手 AP 與自己相同；打幽靈的對戰摘要帶 opponentCodeHash */
+  private async challengeGhost(ghost: GhostEntry): Promise<void> {
+    const ap = this.report?.actionPoints ?? 0;
+    if (this.battleRunning || ap === 0) return;
+    const code = this.editor.getCode();
+    const tooLong = codeTooLongMessage(code);
+    if (tooLong) {
+      this.setStatus('error', tooLong);
+      return;
+    }
+    this.battleRunning = true;
+    setButtonLabel(this.btnBattle, '對戰中…');
+    this.renderBattleMsg();
+    try {
+      const trace = await this.deps.engine.runBattle({
+        level: this.rawLevel,
+        difficulty: 'hard',
+        code,
+        actionPointsPerTurn: ap,
+        seed: this.newSeed(),
+        opponentCode: ghost.code,
+        opponentActionPointsPerTurn: ap,
+      });
+      this.lastGhostBattle = trace;
+      const queued = this.gate(buildBattleSubmission(this.baseInfo('hard', code), trace, { opponentCodeHash: ghost.codeHash }));
+      this.showTrace('ghost', trace);
+      const errStep = trace.steps.find((s) => s.kind === 'error');
+      const tail = queued ? '' : '（這個班級已結束，這場對戰不會送出成績）';
+      if (errStep && errStep.kind === 'error') {
+        this.setStatus('error', translateError(errStep.raw, errStep.line, { code: trace.code, column: errStep.column }).text + tail);
+      } else {
+        const head = trace.result.outcome === 'win' ? '挑戰成功！' : trace.result.outcome === 'lose' ? '這次輸給幽靈了。' : '這場沒有分出勝負。';
+        this.setStatus(trace.result.outcome === 'win' ? 'ok' : 'info', `${head}（鏡像戰場・你先手，對手 AP ${ap}）${trace.result.reason}。${tail}`);
+      }
+    } catch (e) {
+      this.setStatus('error', `幽靈對戰執行失敗：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      this.battleRunning = false;
+      setButtonLabel(this.btnBattle, '開始對戰', '出陣');
+      this.renderBattleMsg();
+    }
+  }
+
+  /** 提交我的 AI 參戰：基本題全過、且目前程式就是測過的那份才行；走既有的提交佇列（kind: 'ai'） */
+  private submitAi(): void {
+    if (!this.ghost) return;
+    this.syncGhost();
+    const code = this.editor.getCode();
+    const tooLong = codeTooLongMessage(code);
+    if (tooLong) {
+      this.ghost.setSubmitResult(tooLong);
+      return;
+    }
+    const ctx = this.deps.context;
+    const basic = this.basicResult();
+    // 閘門與按鈕同一套規則（canSubmitAi），這裡再擋一次避免競態
+    const ok = canSubmitAi({
+      mode: ctx.mode,
+      archived: ctx.mode === 'class' && ctx.cls.archived,
+      levelId: this.level.id,
+      basicPassed: basic.passed,
+      basicTotal: basic.total,
+      currentCodeHash: sha256Hex(code),
+      testedCodeHash: this.testedCodeHash,
+    });
+    if (!ok) {
+      this.ghost.setSubmitResult('現在還不能提交：請先執行測資，基本題全過後，用這一份程式提交。');
+      return;
+    }
+    const queued = this.gate(buildAiSubmission(this.baseInfo('hard', code)));
+    this.ghost.setSubmitResult(queued ? '已送出你的 AI（排入提交佇列）。之後改了程式，要重新執行測資、再提交才會更新。' : '這個班級已結束，沒有送出。');
+    this.setStatus(queued ? 'ok' : 'info', queued ? '已提交我的 AI 參戰。' : '這個班級已結束，沒有送出。');
   }
 
   newSeed(): number {
@@ -795,8 +929,10 @@ export class WorkbenchApp {
     if (this.btnViewMine) {
       this.btnViewMine.hidden = this.lastBattle === null;
       this.btnViewSample.hidden = this.sampleTrace === null;
+      this.btnViewGhost.hidden = this.lastGhostBattle === null;
       this.btnViewMine.classList.toggle('active', this.viewing === 'battle');
       this.btnViewSample.classList.toggle('active', this.viewing === 'sample');
+      this.btnViewGhost.classList.toggle('active', this.viewing === 'ghost');
     }
     this.syncExitPanel();
   }
@@ -816,6 +952,10 @@ export class WorkbenchApp {
     const frame = model.frame(hit ?? this.replayer.index);
     const stepSeq = frame.step?.seq ?? trace.steps[0]?.seq ?? 0;
     this.replayCode.setMarks('selected', [line]);
+    if (this.viewing === 'ghost') {
+      this.setStatus('info', `已跳到幽靈對戰中執行第 ${line} 行的步驟（幽靈對戰不計入出場單）。`);
+      return;
+    }
     this.exit.setSelection({
       line,
       stepSeq,

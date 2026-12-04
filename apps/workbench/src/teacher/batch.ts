@@ -153,6 +153,8 @@ export async function runBatch(opts: RunBatchOptions): Promise<BatchRun> {
         actionPointsPerTurn: opts.actionPointsPerTurn,
         seed,
         opponentCode: opponent.code,
+        // 雙方 AP 一致（引擎預設對手沿用關卡的 enemyActionPointsPerTurn，批次結算要公平對決）
+        opponentActionPointsPerTurn: opts.actionPointsPerTurn,
       });
       rows.push({
         batchId,

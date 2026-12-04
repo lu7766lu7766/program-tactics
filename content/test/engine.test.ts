@@ -102,6 +102,24 @@ describe('正式引擎：程式可正常執行', () => {
     expect(t.steps.some((s) => s.kind === 'error')).toBe(false);
   });
 
+  it.each(levels)('%s：範例錯誤的重播行為必須與標準解不同（學生看重播才找得到症狀）', (_id, level) => {
+    const b = level.sampleBug;
+    const observable = (t: Trace) => ({
+      outcome: t.result.outcome,
+      turns: t.result.turns,
+      events: t.steps
+        .filter((s) => s.kind === 'action' || s.kind === 'log')
+        .map((s) =>
+          s.kind === 'action'
+            ? { kind: 'action', unitId: s.unitId, action: s.action, ok: s.result.ok, message: s.result.message }
+            : { kind: 'log', text: s.text },
+        ),
+    });
+    const bugTrace = runBattleSync({ level, difficulty: b.difficulty, code: b.code, actionPointsPerTurn: b.actionPointsPerTurn, seed: b.seed });
+    const solTrace = runBattleSync({ level, difficulty: b.difficulty, code: level.solution, actionPointsPerTurn: b.actionPointsPerTurn, seed: b.seed });
+    expect(observable(bugTrace)).not.toEqual(observable(solTrace));
+  });
+
   it.each(levels)('%s：起始碼（什麼都沒改）在戰場上也不會當機', (_id, level) => {
     const t = runBattleSync({ level, difficulty: 'normal', code: level.starterCode, actionPointsPerTurn: 1, seed: 1 });
     // 宣告型關卡（STARTER_WITHOUT_TASK_FUNCTION，例如 U9）的起始碼 onTurn 呼叫了還沒宣告的函式，

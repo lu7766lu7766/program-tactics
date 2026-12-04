@@ -320,12 +320,14 @@ export class MockStorage implements StorageApi, SignInApi {
     const { cls } = this.memberClass(classId, me.email);
     const latest = new Map<string, GhostEntry>();
     for (const { email, sub } of this.db.submissions) {
-      if (sub.classId !== classId || sub.levelId !== levelId || sub.kind !== 'battle' || email === me.email) continue;
+      // 與 GAS 一致：幽靈名單是「提交 AI（kind: 'ai'）」的最新一份，含自己的（前端用 alias 排除）
+      if (sub.classId !== classId || sub.levelId !== levelId || sub.kind !== 'ai') continue;
       const alias = cls.members.find((m) => m.email === email)?.alias;
       if (!alias) continue;
+      latest.delete(email);
       latest.set(email, { alias, levelId, codeHash: sub.codeHash, code: sub.code, submittedAt: sub.clientCreatedAt });
     }
-    return [...latest.values()].slice(0, Math.max(0, limit));
+    return [...latest.values()].reverse().slice(0, Math.max(0, limit));
   }
 
   async leaderboard(classId: string): Promise<LeaderboardRow[]> {
