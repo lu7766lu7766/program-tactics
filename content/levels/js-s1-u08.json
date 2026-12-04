@@ -10,8 +10,8 @@
     "本關是期中綜合演武（只使用 U1–U7 教過的工具，不教新語意鍵），並首次開啟同學「幽靈對戰」功能",
     "任務函式 duelForecast(me, enemy, firstStrike) 先算 myTurns = Math.ceil(enemy.hp / me.atk) 與 enemyTurns = Math.ceil(me.hp / enemy.atk)",
     "比較邏輯：myTurns < enemyTurns 回傳 myTurns；否則如果 myTurns === enemyTurns && firstStrike 為 true 回傳 myTurns；其他情況回傳 -1",
-    "示範常見錯誤：忘了用 Math.ceil（除不盡會變成小數），或把平手條件寫成 myTurns <= enemyTurns 而忘了檢查 && firstStrike",
-    "困難戰場是 1v1 點對稱鏡像競技場（雙方都是 21 HP、7 ATK 騎兵），也是幽靈對戰使用的戰場；預寫的 onTurn 會呼叫 duelForecast(me, enemy, false) 並記錄結果，進射程就攻擊、不在射程就前進搶先手",
+    "示範常見錯誤：忘了用 Math.ceil（除不盡會變成小數），例如一般戰場（我 18 HP / 4 ATK vs 黃巾兵 10 HP / 3 ATK）實跑範例錯誤會印出「預估回合 2.5 / 1.5 / 0.5」，或把平手條件寫成 myTurns <= enemyTurns 而忘了檢查 && firstStrike",
+    "困難戰場是 1v1 點對稱鏡像競技場（雙方都是 21 HP、7 ATK 騎兵），也是幽靈對戰使用的戰場；預寫的 onTurn 會呼叫 duelForecast(me, enemy, false) 並記錄結果，進射程就攻擊、不在射程就前進搶先手；鏡像對戰中挑戰者先手不等於必勝，勝負取決於 AP 與策略差異",
     "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
   ],
   "starterCode": "// 任務：試算我方與敵人單挑時，幾回合能打倒對方。\n// 規則：\n//   1. 算出我方打倒敵人需要的回合數（enemy.hp ÷ me.atk，除不盡要無條件進位）\n//   2. 算出敵人打倒我方需要的回合數（me.hp ÷ enemy.atk，除不盡要無條件進位）\n//   3. 我方需要的回合數比較少 → 回傳我方回合數\n//   4. 雙方回合數一樣時：如果先手（firstStrike 為 true）→ 回傳我方回合數；\n//      否則打不贏 → 回傳 -1\n//   5. 我方回合數比較多 → 回傳 -1\n// 範例（我 hp={{exMyHp}}, atk={{exMyAtk}}；敵 hp={{exEnHp}}, atk={{exEnAtk}}；先手=true）：\n//   我方需要 {{exMyTurns}} 回合，敵方需要 {{exEnTurns}} 回合 → 回傳 {{exAns}}\n// 工具指引（可查右邊「兵書」分頁）：\n//   無條件進位 → Math.ceil(算式)；除法 → /\n//   條件判斷 → if / else if；而且 → &&；小於 → <；完全一樣 → ===\nfunction duelForecast(me, enemy, firstStrike) {\n  // 在這裡試算雙方回合數，依規則回傳回合數或 -1\n  return 0;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const forecast = duelForecast(me, enemy, false);\n  if (forecast === -1) {\n    log(\"後手不利，必須搶先手！\");\n  } else {\n    log(\"後手可勝，預估回合\", forecast);\n  }\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
@@ -618,7 +618,7 @@
     ]
   },
   "hints": {
-    "concept": "先分別算出「我幾次能解決目標」與「目標幾次能解決我」——就像搬糧草一樣，有餘數就要多跑一趟，所以用 Math.ceil(總量 / 每次搬量) 無條件進位。\n接著比較兩邊的次數：\n- 語法示範（比天數，不是這題答案）：if (myDays < hisDays) { return myDays; } else if (myDays === hisDays && early) { return myDays; }\n注意：回合數相等時，只有先手（firstStrike 為 true）才算贏；後手或我方回合數更多都回傳 -1。\n範例：我 hp={{exMyHp}}, atk={{exMyAtk}}、敵 hp={{exEnHp}}, atk={{exEnAtk}}、先手為 true → 我方 {{exMyTurns}} 回合、敵方 {{exEnTurns}} 回合 → 回傳 {{exAns}}。",
+    "concept": "先分別算出「我幾回合能打倒敵人」與「敵人幾回合能打倒我」——就像搬糧草一樣，有餘數就要多跑一趟，所以除法後要用 Math.ceil(...) 無條件進位。\n接著依照兩邊需要的回合數判斷勝負：我方回合數比較少就回傳我方回合數；如果雙方回合數完全相同，就要看這回合是不是由我方先出手（只有先手能贏，後手或我方回合數較多時都回傳 -1）。\n語法示範（買糧草，不是這題結構）：if (hasOrder) { status = \"免費領取\"; } else if (hasGold && hasFlag) { status = \"準許買糧\"; }——前一個條件不成立時，可以用 else if 搭配 && 同時檢查兩個條件。\n範例：我 hp={{exMyHp}}, atk={{exMyAtk}}、敵 hp={{exEnHp}}, atk={{exEnAtk}}、先手為 true → 我方 {{exMyTurns}} 回合、敵方 {{exEnTurns}} 回合 → 回傳 {{exAns}}。",
     "pseudo": "1. 用 Math.ceil(enemy.hp / me.atk) 算出我方打倒敵人需要的回合數 myTurns\n2. 用 Math.ceil(me.hp / enemy.atk) 算出敵人打倒我方需要的回合數 enemyTurns\n3. 如果 myTurns < enemyTurns → 回傳 myTurns\n4. 否則如果 myTurns === enemyTurns 而且 firstStrike 為 true → 回傳 myTurns\n5. 以上都不成立 → 回傳 -1",
     "fillIn": "if (____ < ____) {\n  return myTurns;\n}\n// 挑戰題還要處理平手時先手：\n// else if (myTurns === enemyTurns && ____) {\n//   return myTurns;\n// }"
   },
@@ -648,7 +648,7 @@
           "name": "騎兵",
           "team": "player",
           "hp": 18,
-          "atk": 5,
+          "atk": 4,
           "range": 1,
           "move": 2,
           "x": 0,
