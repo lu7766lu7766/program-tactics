@@ -41,7 +41,7 @@ return -1;
 - **平手一定要檢查 `firstStrike`**：寫成 `if (myTurns <= enemyTurns)` 會害後手平手時也誤判成能贏，過不了挑戰題 `h1`。
 - `firstStrike` 已經是布林值（`true` 或 `false`），直接寫 `&& firstStrike` 就好（或寫 `&& firstStrike === true` 也可以）。
 - 這關嚴格不碰還沒教過的語法（不用 `||`、`null`、`Math.min`、`Math.max`）。
-- 一般戰場對 2 個距離錯開的黃巾兵：1 AP 險勝（6 回合、剩 6/18 = 33% 血）；3 AP 只要 3 回合、剩 15/18 = 83% 血。困難戰場為 1v1 點對稱鏡像騎兵對決（21 HP / 7 ATK、敵軍 2 AP），1 AP 搶不到先手必敗，2 AP 以上才能反搶先手獲勝。
+- 一般戰場對 2 個距離錯開的黃巾兵（騎兵 18 HP / 4 ATK vs 黃巾兵 10 HP / 3 ATK）：1 AP 險勝（7 回合、剩 3/18 = 17% 血）；3 AP 只要 3 回合、剩 12/18 = 67% 血；出場單範例錯誤（`10 / 4` 漏寫 `Math.ceil`）重播時 log 會直接印出 `2.5`、`1.5`、`0.5` 等小數回合。困難戰場為 1v1 點對稱鏡像騎兵對決（21 HP / 7 ATK、敵軍 2 AP），1 AP 搶不到先手必敗，2 AP 以上才能反搶先手獲勝；鏡像對戰中挑戰者先手不等於必勝，勝負取決於 AP 與策略差異。
 
 ## 預期學生常見錯誤
 
@@ -61,4 +61,4 @@ return -1;
 ## 第 18 分鐘之後
 
 - 骨架：`if (/*__*/) {`，填 `myTurns < enemyTurns`（骨架只換 1 AP；挑戰題需補上 `else if (myTurns === enemyTurns && firstStrike)`）。
-- 出場單診斷範例：`const myTurns = enemy.hp / me.atk;` 忘了 `Math.ceil`，錯因選「數值設定不佳」，點第 2 行。
+- 出場單診斷範例：`const myTurns = enemy.hp / me.atk;` 忘了 `Math.ceil`，在一般戰場（`10 / 4`）重播會印出 `2.5` 等小數回合，錯因選「數值設定不佳」，點第 2 行。

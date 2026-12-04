@@ -62,5 +62,5 @@ return bestX;
 
 ## 第 18 分鐘之後
 
-- 骨架：`if (bestX === null || /*__*/) {`，填 `o.x < bestX`（骨架只換 1 AP，且故意省略 `o.y === me.y && ` 留待挑戰題補上）。
+- 骨架：`if (bestX === null || /*__*/) {`，填 `o.x < bestX`（與第 18 分鐘的填空提示一致，已包含 `o.y === me.y && o.x > me.x` 篩選；骨架只換 1 AP）。
 - 出場單診斷範例：`if (bestX === null || o.x > bestX) {` 小於寫成大於，錯因選「條件寫錯」，點第 6 行。
