@@ -225,10 +225,10 @@ describe('MockStorage：幽靈名單 listGhosts', () => {
     const joinedB = await mock.joinClass(cls.joinCode as string);
     await mock.submit(sub(cls.classId, 'b1', { code: 'bee', codeHash: 'hbee' }));
     const ghosts = await mock.listGhosts(cls.classId, 'js-s1-u01');
-    expect(ghosts.map((g) => [g.codeHash, g.code])).toEqual([['ha2', 'newer'], ['hbee', 'bee']]);
+    expect(ghosts.map((g) => [g.codeHash, g.code])).toEqual([['hbee', 'bee'], ['ha2', 'newer']]);
     const aliasA = joinedA.ok ? joinedA.class.alias : '';
     const aliasB = joinedB.ok ? joinedB.class.alias : '';
-    expect(ghosts.map((g) => g.alias)).toEqual([aliasA, aliasB]);
+    expect(ghosts.map((g) => g.alias)).toEqual([aliasB, aliasA]);
     expect(await mock.listGhosts(cls.classId, 'js-s1-u02')).toEqual([]);
   });
 });

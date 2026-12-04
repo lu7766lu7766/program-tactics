@@ -13,7 +13,7 @@
     "基本題（3 題）：每題都用本版的加分數字，分別是「一擊必殺的敵人雖然較遠，總分仍最高」、「最近、在射程內的敵人總分最高，就算別人有一擊必殺」、「兩個敵人都在射程內，一擊必殺的那個勝出」，三題都要把兩種加分算對才會過，只看距離或只看血量都過不了。骨架只缺一格（foe.hp <= 空格），填 me.atk。",
     "挑戰題（8 題）：換兩組加分規則（寫死本版 rangeBonus／finishBonus 的人會選錯，這是天真解的卡關點）、最近的敵人已陣亡要跳過、血量剛好等於攻擊力（要用 <=）、距離剛好等於射程（要用 <=）、同分取前者（比分數用 >，不是 >=）、全陣亡回傳 null、空陣列回傳 null。",
     "onTurn 已經寫好，固定用 rangeBonus 50、finishBonus 40 呼叫 bestTarget，拿到 id 後從 getEnemies() 找出那個敵人，在射程內就 attack、否則 moveTo。學生只要寫 bestTarget。onTurn 裡的 50、40 是固定數字，不會跟著題組變動，所以不影響勝負公平。每個題組的加分數字、敵人與正解 id 都不同，學生舉手時請他們指給你看測資面板右上角的「題組 vN」。",
-    "全班對戰：這關是「幽靈關」。學生基本題全過之後，才能在「② 對戰」分頁下方載入同學幽靈、挑戰同學（固定用 1 對 1 鏡像戰場，挑戰者先手）；要正式參戰，必須用「目前通過測資的那一份」按「提交我的 AI 參戰」，提交後如果又改程式，要重新跑過測資才能再提交。老師在老師頁選這一關，按「載入全班 AI」再「開始批次結算」，難度預設是困難（1 對 1 鏡像），雙方每回合行動點一致，結果會寫回儲存層並可匯出。"
+    "全班對戰：這關是「幽靈關」。學生基本題全過之後，才能在「② 對戰」分頁下方載入同學幽靈、挑戰同學（固定用 1 對 1 鏡像戰場，挑戰者先手）；要正式參戰，必須用「目前通過測資的那一份」按「提交我的 AI 參戰」，提交後如果又改程式，要重新跑過測資才能再提交。老師在老師頁選這一關，按「載入全班 AI」再「開始批次結算」，難度預設是困難（1 對 1 鏡像），雙方每回合行動點一致，結果會寫回儲存層並可匯出。鏡像對戰中挑戰者先手不等於必勝：例如雙方都用預寫好的 AI 時，勝負取決於行動點（AP）與策略差異，先手只是多一次出手的機會。"
   ],
   "starterCode": "// 任務：從一群敵人裡，挑出「最該打」的那一個。\n//   bestTarget 要回傳那個敵人的 id（編號）。\n// me 是我的單位（有 x、y、range、atk），\n//   enemies 是敵人的陣列，每個敵人有 id、x、y、hp、alive，\n//   rule 是加分規則（有 rangeBonus 與 finishBonus 兩個數字），\n//   都由測資傳進來，不要自己寫死數字。\n// 每個「還活著」的敵人都算一個分數：\n//   1. 基礎分 = 100 - 距離 × 10（距離用 distance(me, 敵人)）\n//   2. 敵人在我的射程內（距離 ≤ me.range）：再加 rule.rangeBonus\n//   3. 我一擊就能打倒他（他的血量 ≤ me.atk）：再加 rule.finishBonus\n// 回傳分數最高的敵人的 id；同分選陣列裡比較前面的；\n//   沒有活著的敵人（空陣列也算）回傳 null。\n// 例如：我的射程 {{exRange}}、攻擊力 {{exAtk}}，\n//   rangeBonus 是 {{rangeBonus}}、finishBonus 是 {{finishBonus}}：\n//   甲：距離 {{exDa}}、血量 {{exHa}} → 共 {{exSa}} 分\n//   乙：距離 {{exDb}}、血量 {{exHb}} → 共 {{exSb}} 分\n//   分數高的是 {{exPick}}，所以選 {{exPick}}。\n// 做法：用兩個盒子記住「目前最高分的敵人」和「他的分數」，\n//   一個一個算分、比較，更高的就換掉，\n//   走完一遍，盒子裡的敵人就是答案。\n// 會用到的工具（都在右邊「兵書」）：\n//   for、陣列.length、陣列[編號]、distance、\n//   me.range、me.atk、foe.alive、foe.hp、foe.id、\n//   +、-、*、<=、>、null、===、||\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction bestTarget(me, enemies, rule) {\n  // 在這裡寫：盒子要自己宣告，算分、比較、更新，最後回傳 id\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const id = bestTarget(me, enemies, { rangeBonus: 50, finishBonus: 40 });\n  if (!id) {\n    return;\n  }\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    if (enemies[i].id === id) {\n      target = enemies[i];\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
   "params": {
@@ -117,23 +117,23 @@
           "id": "slime-01",
           "name": "黃巾兵",
           "team": "enemy",
-          "hp": 2,
+          "hp": 6,
           "atk": 3,
           "range": 1,
           "move": 1,
-          "x": 3,
-          "y": 1
+          "x": 1,
+          "y": 0
         },
         {
           "id": "slime-02",
           "name": "黃巾兵",
           "team": "enemy",
-          "hp": 4,
+          "hp": 2,
           "atk": 3,
           "range": 1,
           "move": 1,
-          "x": 5,
-          "y": 0
+          "x": 3,
+          "y": 2
         },
         {
           "id": "archer-01",
@@ -144,7 +144,7 @@
           "range": 2,
           "move": 1,
           "x": 7,
-          "y": 2
+          "y": 1
         }
       ],
       "enemyAI": {

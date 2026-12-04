@@ -327,7 +327,7 @@ export class MockStorage implements StorageApi, SignInApi {
       latest.delete(email);
       latest.set(email, { alias, levelId, codeHash: sub.codeHash, code: sub.code, submittedAt: sub.clientCreatedAt });
     }
-    return [...latest.values()].slice(0, Math.max(0, limit));
+    return [...latest.values()].reverse().slice(0, Math.max(0, limit));
   }
 
   async leaderboard(classId: string): Promise<LeaderboardRow[]> {
