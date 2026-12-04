@@ -213,6 +213,26 @@ describe('MockStorage：標準解開放', () => {
   });
 });
 
+describe('MockStorage：幽靈名單 listGhosts', () => {
+  it('只列「提交 AI（kind: ai）」的最新一份，每人一筆，含自己的（前端用 alias 排除）；不是 battle 提交', async () => {
+    const { cls, mock, signInAs } = await setup();
+    await signInAs(A, '學生甲');
+    const joinedA = await mock.joinClass(cls.joinCode as string);
+    await mock.submit(sub(cls.classId, 'a1', { code: 'old', codeHash: 'ha1' }));
+    await mock.submit(sub(cls.classId, 'a2', { code: 'newer', codeHash: 'ha2' }));
+    await mock.submit(sub(cls.classId, 'a3', { kind: 'battle', code: 'battle only', codeHash: 'hb', summary: { seed: 1, actionPointsPerTurn: 3, outcome: 'win', turns: 2 } } as Partial<Submission>));
+    await signInAs(B, '學生乙');
+    const joinedB = await mock.joinClass(cls.joinCode as string);
+    await mock.submit(sub(cls.classId, 'b1', { code: 'bee', codeHash: 'hbee' }));
+    const ghosts = await mock.listGhosts(cls.classId, 'js-s1-u01');
+    expect(ghosts.map((g) => [g.codeHash, g.code])).toEqual([['ha2', 'newer'], ['hbee', 'bee']]);
+    const aliasA = joinedA.ok ? joinedA.class.alias : '';
+    const aliasB = joinedB.ok ? joinedB.class.alias : '';
+    expect(ghosts.map((g) => g.alias)).toEqual([aliasA, aliasB]);
+    expect(await mock.listGhosts(cls.classId, 'js-s1-u02')).toEqual([]);
+  });
+});
+
 describe('MockStorage：老師功能與 CSV', () => {
   it('別的老師開的班不能管理', async () => {
     const { cls, mock, signInAs } = await setup();

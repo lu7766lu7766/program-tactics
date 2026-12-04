@@ -33,6 +33,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u14': 'best.hp',
   // ── U08 ──
   'js-s1-u08': 'myTurns < enemyTurns',
+  // ── U15 ──
+  'js-s1-u15': 'me.atk',
   // ── U16 ──
   'js-s1-u16': 'o.x < bestX',
 };
@@ -112,6 +114,15 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
     ],
     failsHard: ['h1'],
   },
+  // ── U15 ──
+  // 寫死本版的 rangeBonus／finishBonus（基本題用本版規則所以全過），挑戰題換規則（h1、h2）會失敗；陣亡、邊界、同分、空陣列等與加分數字無關的題目仍會過
+  'js-s1-u15': {
+    replace: [
+      'score = score + rule.rangeBonus;\n      }\n      if (foe.hp <= me.atk) {\n        score = score + rule.finishBonus;',
+      'score = score + {{rangeBonus}};\n      }\n      if (foe.hp <= me.atk) {\n        score = score + {{finishBonus}};',
+    ],
+    failsHard: ['h1', 'h2'],
+  },
   // ── U16：漏檢查 o.y === me.y（基本題同一列恰好有最近障礙，但別列更近的挑戰題會失敗）──
   'js-s1-u16': {
     replace: ['if (o.y === me.y && o.x > me.x)', 'if (o.x > me.x)'],
@@ -152,6 +163,6 @@ export const GENERIC_PROPS: ReadonlySet<string> = new Set(['hp', 'atk', 'range',
 export const ANSWER_POSITION_LEVELS: readonly string[] = [
   'js-s1-u12',
   'js-s1-u14',
+  'js-s1-u15',
   'js-s1-u16',
-  // 合併後補入 js-s1-u15
 ];

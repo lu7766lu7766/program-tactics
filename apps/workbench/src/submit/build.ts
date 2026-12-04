@@ -43,17 +43,29 @@ export function buildTestsSubmission(info: BaseInfo, report: TestReport): Submis
   return { ...base(info), kind: 'tests', report };
 }
 
-export function summarizeBattle(trace: Trace): BattleSummary {
-  return {
+export interface BattleSummaryOptions {
+  /** 幽靈／PvP 對戰時對手程式的 codeHash；打 PvE 不要傳（摘要就不會有這個欄位） */
+  opponentCodeHash?: string;
+}
+
+export function summarizeBattle(trace: Trace, opts?: BattleSummaryOptions): BattleSummary {
+  const summary: BattleSummary = {
     seed: trace.seed,
     actionPointsPerTurn: trace.actionPointsPerTurn,
     outcome: trace.result.outcome,
     turns: trace.result.turns,
   };
+  if (opts?.opponentCodeHash) summary.opponentCodeHash = opts.opponentCodeHash;
+  return summary;
 }
 
-export function buildBattleSubmission(info: BaseInfo, trace: Trace): Submission {
-  return { ...base({ ...info, difficulty: trace.difficulty, code: trace.code }), kind: 'battle', summary: summarizeBattle(trace) };
+export function buildBattleSubmission(info: BaseInfo, trace: Trace, opts?: BattleSummaryOptions): Submission {
+  return { ...base({ ...info, difficulty: trace.difficulty, code: trace.code }), kind: 'battle', summary: summarizeBattle(trace, opts) };
+}
+
+/** 進階課「提交 AI 參戰」：進入幽靈名單與老師批次結算 */
+export function buildAiSubmission(info: BaseInfo): Submission {
+  return { ...base(info), kind: 'ai' };
 }
 
 export function buildExitTicketSubmission(info: BaseInfo, ticket: ExitTicket): Submission {

@@ -11,7 +11,7 @@
     "任務函式 duelForecast(me, enemy, firstStrike) 先算 myTurns = Math.ceil(enemy.hp / me.atk) 與 enemyTurns = Math.ceil(me.hp / enemy.atk)",
     "比較邏輯：myTurns < enemyTurns 回傳 myTurns；否則如果 myTurns === enemyTurns && firstStrike 為 true 回傳 myTurns；其他情況回傳 -1",
     "示範常見錯誤：忘了用 Math.ceil（除不盡會變成小數），或把平手條件寫成 myTurns <= enemyTurns 而忘了檢查 && firstStrike",
-    "困難戰場是 1v1 點對稱鏡像競技場（雙方都是 20 HP、7 ATK 騎兵），也是幽靈對戰使用的戰場；預寫的 onTurn 會呼叫 duelForecast(me, enemy, false) 並記錄結果，進射程就攻擊、不在射程就前進搶先手",
+    "困難戰場是 1v1 點對稱鏡像競技場（雙方都是 21 HP、7 ATK 騎兵），也是幽靈對戰使用的戰場；預寫的 onTurn 會呼叫 duelForecast(me, enemy, false) 並記錄結果，進射程就攻擊、不在射程就前進搶先手",
     "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
   ],
   "starterCode": "// 任務：試算我方與敵人單挑時，幾回合能打倒對方。\n// 規則：\n//   1. 算出我方打倒敵人需要的回合數（enemy.hp ÷ me.atk，除不盡要無條件進位）\n//   2. 算出敵人打倒我方需要的回合數（me.hp ÷ enemy.atk，除不盡要無條件進位）\n//   3. 我方需要的回合數比較少 → 回傳我方回合數\n//   4. 雙方回合數一樣時：如果先手（firstStrike 為 true）→ 回傳我方回合數；\n//      否則打不贏 → 回傳 -1\n//   5. 我方回合數比較多 → 回傳 -1\n// 範例（我 hp={{exMyHp}}, atk={{exMyAtk}}；敵 hp={{exEnHp}}, atk={{exEnAtk}}；先手=true）：\n//   我方需要 {{exMyTurns}} 回合，敵方需要 {{exEnTurns}} 回合 → 回傳 {{exAns}}\n// 工具指引（可查右邊「兵書」分頁）：\n//   無條件進位 → Math.ceil(算式)；除法 → /\n//   條件判斷 → if / else if；而且 → &&；小於 → <；完全一樣 → ===\nfunction duelForecast(me, enemy, firstStrike) {\n  // 在這裡試算雙方回合數，依規則回傳回合數或 -1\n  return 0;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const forecast = duelForecast(me, enemy, false);\n  if (forecast === -1) {\n    log(\"後手不利，必須搶先手！\");\n  } else {\n    log(\"後手可勝，預估回合\", forecast);\n  }\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",

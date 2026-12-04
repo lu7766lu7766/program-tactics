@@ -7,6 +7,7 @@
  */
 
 import type { BatchResultRow, ClassAIEntry, ClassInfo, Difficulty, Engine, PublicLevel, StorageApi } from '@pt/contracts';
+import { batchDifficultyOnLevelChange, isGhostLevel } from '../ghost/ghost-levels';
 import { LeaderboardPanel } from '../panels/leaderboard-panel';
 import { describeError } from '../storage/rpc-error';
 import { accountBar } from '../ui/account-bar';
@@ -150,7 +151,7 @@ export class TeacherPage {
     const { root, levels } = this.deps;
     for (const l of levels) this.selLevel.appendChild(h('option', { value: l.id, text: `第 ${l.unit} 關・${l.title}` }));
     if (this.saved.levelId && levels.some((l) => l.id === this.saved.levelId)) this.selLevel.value = this.saved.levelId;
-    this.selDifficulty.value = this.saved.difficulty === 'hard' ? 'hard' : 'normal';
+    this.selDifficulty.value = this.saved.difficulty === 'hard' || (this.saved.difficulty === undefined && isGhostLevel(this.selLevel.value)) ? 'hard' : 'normal';
     this.inAp.value = String(this.saved.ap ?? 3);
 
     this.selClass.addEventListener('change', () => {
@@ -158,6 +159,8 @@ export class TeacherPage {
       this.onClassChanged();
     });
     this.selLevel.addEventListener('change', () => {
+      // 幽靈關卡（U8／U15／U16）的批次結算用 1v1 鏡像的 hard 戰場；切到這些關預設 hard，老師仍可手動改
+      this.selDifficulty.value = batchDifficultyOnLevelChange(this.selLevel.value, this.difficulty());
       this.remember();
       this.invalidateAIs();
     });
