@@ -31,6 +31,8 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u13': 'hp > 0',
   // ── U14 ──
   'js-s1-u14': 'best.hp',
+  // ── U15 ──
+  'js-s1-u15': 'me.atk',
 };
 
 /**
@@ -99,6 +101,15 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s1-u14': {
     replace: ['  if (best === null) {\n    for (let i = 0; i < enemies.length; i++) {\n      const foe = enemies[i];\n      if (foe.alive) {\n        if (best === null || distance(me, foe) < distance(me, best)) {\n          best = foe;\n        }\n      }\n    }\n  }\n', ''],
     failsHard: ['h1'],
+  },
+  // ── U15 ──
+  // 寫死本版的 rangeBonus／finishBonus（基本題用本版規則所以全過），挑戰題換規則（h1、h2）會失敗；陣亡、邊界、同分、空陣列等與加分數字無關的題目仍會過
+  'js-s1-u15': {
+    replace: [
+      'score = score + rule.rangeBonus;\n      }\n      if (foe.hp <= me.atk) {\n        score = score + rule.finishBonus;',
+      'score = score + {{rangeBonus}};\n      }\n      if (foe.hp <= me.atk) {\n        score = score + {{finishBonus}};',
+    ],
+    failsHard: ['h1', 'h2'],
   },
 };
 

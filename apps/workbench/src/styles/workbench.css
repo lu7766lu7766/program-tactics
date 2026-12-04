@@ -544,6 +544,98 @@
   color: var(--ink-soft);
 }
 
+/* ── 幽靈對戰／提交 AI（只在幽靈關卡）：軍令沙盤風格 ── */
+.ghost-panel {
+  margin-top: 16px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line-strong);
+  border-top: 4px solid var(--bronze);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.ghost-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.ghost-title {
+  margin: 0;
+  font-family: var(--font-kai);
+  font-size: var(--fs-20);
+  color: var(--ink);
+}
+.ghost-tag {
+  padding: 1px 10px;
+  border: 1px solid var(--cinnabar);
+  border-radius: 2px;
+  color: var(--cinnabar-ink);
+  font-size: var(--fs-12);
+  letter-spacing: 0.08em;
+}
+.ghost-notice {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--ochre);
+  border-radius: 4px;
+  background: var(--ochre-wash);
+  color: var(--ochre-ink);
+  font-size: var(--fs-14);
+}
+.ghost-block + .ghost-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line-strong);
+}
+.ghost-sub {
+  margin: 0 0 4px;
+  font-size: var(--fs-16);
+  color: var(--ink);
+}
+.ghost-panel p {
+  margin: 4px 0;
+  font-size: var(--fs-14);
+  line-height: 1.55;
+}
+.ghost-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.ghost-msg {
+  min-height: 1.4em;
+}
+.ghost-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ghost-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--azurite);
+  border-radius: 4px;
+  background: var(--xuan);
+}
+.ghost-alias {
+  flex: 1 1 140px;
+  font-weight: 700;
+  word-break: break-all;
+}
+.ghost-time {
+  font-size: var(--fs-12);
+}
+
 /* ── 對戰與重播：沙盤 ── */
 .battle-controls {
   display: flex;
@@ -1223,4 +1315,17 @@
 }
 .test-row.pending .test-icon {
   color: var(--ink-soft);
+}
+
+@media (max-width: 639.98px) {
+  .ghost-panel {
+    padding: 10px 10px 12px;
+  }
+  .ghost-actions .btn,
+  .ghost-item .btn {
+    min-height: var(--touch);
+  }
+  .ghost-actions .btn {
+    flex: 1 1 100%;
+  }
 }

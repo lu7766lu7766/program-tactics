@@ -1,0 +1,3720 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u15",
+  "course": "js",
+  "semester": 1,
+  "unit": 15,
+  "title": "赤壁會戰",
+  "concept": "期末總整合：替每個敵人打分數（基礎分＋射程內加分＋一擊必殺加分），用兩個盒子找出最高分，回傳他的 id；全班對戰時用得上",
+  "teacherNotes": [
+    "這是上學期的期末總整合關：把 U1–U14 全部合起來（for 走訪、if、加減乘、比較、null 與 ||、回傳敵人 id）。示範先不寫程式：選 4 位學生當敵人，每人一張卡（距離、血量），老師站中間當「我」，一起幫每個人「打分數」，最高分的就是這回合要打的目標。",
+    "規則（背在板書上）：基礎分 = 100 − 距離 × 10；在射程內加 rule.rangeBonus；一擊就倒（血量 ≤ 攻擊力）加 rule.finishBonus；選最高分，同分取陣列裡比較前面的，沒有活敵人回傳 null。兩個加分數字由 rule 傳進來，不能寫死。",
+    "核心套路是 U12／U14 的「找最好」多一個盒子：best 記住目前最高分的敵人，bestScore 記住他的分數；寫成 if (best === null || score > bestScore) { best = foe; bestScore = score; }。示範用另一個情境（挑最划算的糧草）寫過一次，再套到敵人上；注意 score 是用 let 先算出來、再依條件加分。",
+    "基本題（3 題）：每題都用本版的加分數字，分別是「一擊必殺的敵人雖然較遠，總分仍最高」、「最近、在射程內的敵人總分最高，就算別人有一擊必殺」、「兩個敵人都在射程內，一擊必殺的那個勝出」，三題都要把兩種加分算對才會過，只看距離或只看血量都過不了。骨架只缺一格（foe.hp <= 空格），填 me.atk。",
+    "挑戰題（8 題）：換兩組加分規則（寫死本版 rangeBonus／finishBonus 的人會選錯，這是天真解的卡關點）、最近的敵人已陣亡要跳過、血量剛好等於攻擊力（要用 <=）、距離剛好等於射程（要用 <=）、同分取前者（比分數用 >，不是 >=）、全陣亡回傳 null、空陣列回傳 null。",
+    "onTurn 已經寫好，固定用 rangeBonus 50、finishBonus 40 呼叫 bestTarget，拿到 id 後從 getEnemies() 找出那個敵人，在射程內就 attack、否則 moveTo。學生只要寫 bestTarget。onTurn 裡的 50、40 是固定數字，不會跟著題組變動，所以不影響勝負公平。每個題組的加分數字、敵人與正解 id 都不同，學生舉手時請他們指給你看測資面板右上角的「題組 vN」。",
+    "全班對戰：這關是「幽靈關」。學生基本題全過之後，才能在「② 對戰」分頁下方載入同學幽靈、挑戰同學（固定用 1 對 1 鏡像戰場，挑戰者先手）；要正式參戰，必須用「目前通過測資的那一份」按「提交我的 AI 參戰」，提交後如果又改程式，要重新跑過測資才能再提交。老師在老師頁選這一關，按「載入全班 AI」再「開始批次結算」，難度預設是困難（1 對 1 鏡像），雙方每回合行動點一致，結果會寫回儲存層並可匯出。"
+  ],
+  "starterCode": "// 任務：從一群敵人裡，挑出「最該打」的那一個。\n//   bestTarget 要回傳那個敵人的 id（編號）。\n// me 是我的單位（有 x、y、range、atk），\n//   enemies 是敵人的陣列，每個敵人有 id、x、y、hp、alive，\n//   rule 是加分規則（有 rangeBonus 與 finishBonus 兩個數字），\n//   都由測資傳進來，不要自己寫死數字。\n// 每個「還活著」的敵人都算一個分數：\n//   1. 基礎分 = 100 - 距離 × 10（距離用 distance(me, 敵人)）\n//   2. 敵人在我的射程內（距離 ≤ me.range）：再加 rule.rangeBonus\n//   3. 我一擊就能打倒他（他的血量 ≤ me.atk）：再加 rule.finishBonus\n// 回傳分數最高的敵人的 id；同分選陣列裡比較前面的；\n//   沒有活著的敵人（空陣列也算）回傳 null。\n// 例如：我的射程 {{exRange}}、攻擊力 {{exAtk}}，\n//   rangeBonus 是 {{rangeBonus}}、finishBonus 是 {{finishBonus}}：\n//   甲：距離 {{exDa}}、血量 {{exHa}} → 共 {{exSa}} 分\n//   乙：距離 {{exDb}}、血量 {{exHb}} → 共 {{exSb}} 分\n//   分數高的是 {{exPick}}，所以選 {{exPick}}。\n// 做法：用兩個盒子記住「目前最高分的敵人」和「他的分數」，\n//   一個一個算分、比較，更高的就換掉，\n//   走完一遍，盒子裡的敵人就是答案。\n// 會用到的工具（都在右邊「兵書」）：\n//   for、陣列.length、陣列[編號]、distance、\n//   me.range、me.atk、foe.alive、foe.hp、foe.id、\n//   +、-、*、<=、>、null、===、||\n// 看不懂的字可以查右邊的「兵書」分頁。\nfunction bestTarget(me, enemies, rule) {\n  // 在這裡寫：盒子要自己宣告，算分、比較、更新，最後回傳 id\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const id = bestTarget(me, enemies, { rangeBonus: 50, finishBonus: 40 });\n  if (!id) {\n    return;\n  }\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    if (enemies[i].id === id) {\n      target = enemies[i];\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+  "params": {
+    "rangeBonus": 30,
+    "finishBonus": 40,
+    "exRange": 2,
+    "exAtk": 6,
+    "exDa": 1,
+    "exHa": 7,
+    "exDb": 5,
+    "exHb": 3,
+    "exSa": 120,
+    "exSb": 90,
+    "exPick": "甲"
+  },
+  "toolbox": {
+    "new": [],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-parameter",
+      "syntax-return",
+      "syntax-return-early",
+      "syntax-const",
+      "syntax-let",
+      "syntax-comment",
+      "syntax-if",
+      "syntax-else",
+      "syntax-for",
+      "syntax-array-index",
+      "syntax-object-literal",
+      "syntax-dot",
+      "op-assign",
+      "op-add",
+      "op-sub",
+      "op-mul",
+      "op-lt",
+      "op-lte",
+      "op-gt",
+      "op-eq",
+      "op-neq",
+      "op-not",
+      "op-or",
+      "op-increment",
+      "value-number",
+      "value-null",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-moveTo",
+      "fn-attack",
+      "fn-distance",
+      "prop-length",
+      "prop-hp",
+      "prop-atk",
+      "prop-range",
+      "prop-alive",
+      "prop-id",
+      "prop-x",
+      "prop-y"
+    ]
+  },
+  "hints": {
+    "concept": "做法：替每個敵人打一個分數，分數最高的就是這回合最該打的。分數怎麼算，起始碼的註解已經寫了：先算基礎分，在射程內再加 rangeBonus，一擊打得倒再加 finishBonus。\n要用兩個盒子記住目前最好的：一個放「目前分數最高的敵人」（一開始是 null，還沒有），一個放「他的分數」。用 for 一個一個算分，比盒子裡的分數高就整個換掉，走完一遍，盒子裡的敵人就是答案。\n語法示範（挑最划算的糧草，不是答案）：先用 let 盒子一步一步算出分數，例如 let value = price * 2 - 5;，再用 if (pick === null || value > pickValue) { pick = item; pickValue = value; } 更新——盒子還是空的，或這個更划算，就把兩個盒子都換成它。\n要記得：陣亡的敵人（alive 是 false）不能算；射程內、一擊必殺是「加上去」，不是取代基礎分；加分的數字要用 rule 傳進來的，不要寫死。\n例如射程 {{exRange}}、攻擊力 {{exAtk}}：甲（距離 {{exDa}}、血量 {{exHa}}）共 {{exSa}} 分，乙（距離 {{exDb}}、血量 {{exHb}}）共 {{exSb}} 分，選 {{exPick}}。\n沒有活著的敵人，回傳 null；有答案就回傳盒子裡那個敵人的 id（他的 .id）。",
+    "pseudo": "1. 盒子 best 一開始是 null，盒子 bestScore 一開始是 0\n2. 用 for 走訪每個敵人 foe。如果他還活著：\n   a. 算基礎分：100 - 距離 × 10（距離是 distance(me, foe)）\n   b. 如果距離小於或等於我的射程（me.range）：分數加上 rule.rangeBonus\n   c. 如果他的血量小於或等於我的攻擊力（me.atk）：分數加上 rule.finishBonus\n   d. 如果 best 是空的，或這個分數比 bestScore 高：把 best 換成他，bestScore 換成這個分數\n3. 走完之後：best 是 null 就回傳 null，否則回傳 best.id\n（挑戰題）加分數字會換，要用 rule 傳進來的；陣亡的要跳過；血量剛好等於攻擊力也算一擊必殺（用「小於或等於」）；距離剛好等於射程也算在射程內；同分要留下陣列裡比較前面的（比分數時用「大於」，不要用「大於或等於」）；空陣列或全部陣亡回傳 null。",
+    "fillIn": "let score = 100 - distance(me, foe) * ____;\nif (distance(me, foe) <= ____) {\n  score = score + ____;\n}\nif (foe.hp <= ____) {\n  score = score + ____;\n}\nif (best === null || score > ____) {\n  best = foe;\n  bestScore = ____;\n}"
+  },
+  "skeleton": {
+    "code": "function bestTarget(me, enemies, rule) {\n  let best = null;\n  let bestScore = 0;\n  for (let i = 0; i < enemies.length; i++) {\n    const foe = enemies[i];\n    if (foe.alive) {\n      let score = 100 - distance(me, foe) * 10;\n      if (distance(me, foe) <= me.range) {\n        score = score + rule.rangeBonus;\n      }\n      if (foe.hp <= /*__*/) {\n        score = score + rule.finishBonus;\n      }\n      if (best === null || score > bestScore) {\n        best = foe;\n        bestScore = score;\n      }\n    }\n  }\n  if (best !== null) {\n    return best.id;\n  }\n  return null;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const id = bestTarget(me, enemies, { rangeBonus: 50, finishBonus: 40 });\n  if (!id) {\n    return;\n  }\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    if (enemies[i].id === id) {\n      target = enemies[i];\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "blankLine": 11,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function bestTarget(me, enemies, rule) {\n  let best = null;\n  let bestScore = 0;\n  for (let i = 0; i < enemies.length; i++) {\n    const foe = enemies[i];\n    if (foe.alive) {\n      let score = 100 - distance(me, foe) * 10;\n      if (distance(me, foe) <= me.range) {\n        score = score + rule.rangeBonus;\n      }\n      if (foe.hp > me.atk) {\n        score = score + rule.finishBonus;\n      }\n      if (best === null || score > bestScore) {\n        best = foe;\n        bestScore = score;\n      }\n    }\n  }\n  if (best !== null) {\n    return best.id;\n  }\n  return null;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const id = bestTarget(me, enemies, { rangeBonus: 50, finishBonus: 40 });\n  if (!id) {\n    return;\n  }\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    if (enemies[i].id === id) {\n      target = enemies[i];\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "seed": 115,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 11,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 14,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 2,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "archer-01",
+          "name": "弓兵",
+          "team": "enemy",
+          "hp": 3,
+          "atk": 3,
+          "range": 2,
+          "move": 1,
+          "x": 7,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 14
+    },
+    "hard": {
+      "board": {
+        "width": 7,
+        "height": 5,
+        "obstacles": [
+          {
+            "x": 3,
+            "y": 1
+          },
+          {
+            "x": 3,
+            "y": 3
+          }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 2,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "knight-02",
+          "name": "騎兵",
+          "team": "enemy",
+          "hp": 12,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 4,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 2,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 16
+    }
+  },
+  "solution": "function bestTarget(me, enemies, rule) {\n  let best = null;\n  let bestScore = 0;\n  for (let i = 0; i < enemies.length; i++) {\n    const foe = enemies[i];\n    if (foe.alive) {\n      let score = 100 - distance(me, foe) * 10;\n      if (distance(me, foe) <= me.range) {\n        score = score + rule.rangeBonus;\n      }\n      if (foe.hp <= me.atk) {\n        score = score + rule.finishBonus;\n      }\n      if (best === null || score > bestScore) {\n        best = foe;\n        bestScore = score;\n      }\n    }\n  }\n  if (best !== null) {\n    return best.id;\n  }\n  return null;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const id = bestTarget(me, enemies, { rangeBonus: 50, finishBonus: 40 });\n  if (!id) {\n    return;\n  }\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    if (enemies[i].id === id) {\n      target = enemies[i];\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+  "task": {
+    "functionName": "bestTarget",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "射程 1、攻擊 3，加分 rangeBonus 30、finishBonus 40：一擊必殺的敵人雖然比較遠，總分仍最高 → 選 \"slime-01\"",
+        "args": [
+          {
+            "x": 5,
+            "y": 6,
+            "range": 1,
+            "atk": 3
+          },
+          [
+            {
+              "id": "guard-03",
+              "x": 6,
+              "y": 8,
+              "hp": 5,
+              "alive": true
+            },
+            {
+              "id": "slime-01",
+              "x": 2,
+              "y": 7,
+              "hp": 2,
+              "alive": true
+            },
+            {
+              "id": "soldier-04",
+              "x": 4,
+              "y": 7,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "archer-04",
+              "x": 8,
+              "y": 10,
+              "hp": 10,
+              "alive": true
+            }
+          ],
+          {
+            "rangeBonus": 30,
+            "finishBonus": 40
+          }
+        ],
+        "expected": "slime-01",
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "射程 2、攻擊 4，加分 rangeBonus 30、finishBonus 40：最近的敵人在射程內，就算別人有一擊必殺加分，總分仍最高 → 選 \"guard-03\"",
+        "args": [
+          {
+            "x": 2,
+            "y": 7,
+            "range": 2,
+            "atk": 4
+          },
+          [
+            {
+              "id": "guard-01",
+              "x": 3,
+              "y": 4,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "guard-03",
+              "x": 3,
+              "y": 8,
+              "hp": 5,
+              "alive": true
+            },
+            {
+              "id": "archer-01",
+              "x": 3,
+              "y": 2,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "archer-04",
+              "x": 5,
+              "y": 4,
+              "hp": 11,
+              "alive": true
+            }
+          ],
+          {
+            "rangeBonus": 30,
+            "finishBonus": 40
+          }
+        ],
+        "expected": "guard-03",
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "射程 3、攻擊 3，加分 rangeBonus 30、finishBonus 40：兩個敵人都在射程內，其中一擊必殺的那個總分最高 → 選 \"guard-01\"",
+        "args": [
+          {
+            "x": 3,
+            "y": 2,
+            "range": 3,
+            "atk": 3
+          },
+          [
+            {
+              "id": "archer-03",
+              "x": 6,
+              "y": 1,
+              "hp": 1,
+              "alive": true
+            },
+            {
+              "id": "archer-04",
+              "x": 2,
+              "y": 1,
+              "hp": 11,
+              "alive": true
+            },
+            {
+              "id": "soldier-02",
+              "x": 2,
+              "y": 2,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "guard-01",
+              "x": 3,
+              "y": 4,
+              "hp": 1,
+              "alive": true
+            }
+          ],
+          {
+            "rangeBonus": 30,
+            "finishBonus": 40
+          }
+        ],
+        "expected": "guard-01",
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "換規則（rangeBonus 64、finishBonus 55），重新算分 → 選 \"guard-04\"",
+        "args": [
+          {
+            "x": 3,
+            "y": 2,
+            "range": 1,
+            "atk": 5
+          },
+          [
+            {
+              "id": "guard-04",
+              "x": 1,
+              "y": 7,
+              "hp": 4,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "x": 4,
+              "y": 1,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "archer-01",
+              "x": 6,
+              "y": 7,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "soldier-03",
+              "x": 8,
+              "y": 1,
+              "hp": 8,
+              "alive": true
+            }
+          ],
+          {
+            "rangeBonus": 64,
+            "finishBonus": 55
+          }
+        ],
+        "expected": "guard-04",
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "再換一組規則（rangeBonus 46、finishBonus 71），加分不能照抄本版 → 選 \"soldier-03\"",
+        "args": [
+          {
+            "x": 2,
+            "y": 2,
+            "range": 2,
+            "atk": 4
+          },
+          [
+            {
+              "id": "archer-03",
+              "x": 3,
+              "y": 5,
+              "hp": 10,
+              "alive": true
+            },
+            {
+              "id": "soldier-03",
+              "x": 4,
+              "y": 1,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "archer-01",
+              "x": 4,
+              "y": 3,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 1,
+              "y": 2,
+              "hp": 12,
+              "alive": true
+            }
+          ],
+          {
+            "rangeBonus": 46,
+            "finishBonus": 71
+          }
+        ],
+        "expected": "soldier-03",
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "最近的敵人已陣亡 → 跳過，選 \"guard-02\"",
+        "args": [
+          {
+            "x": 2,
+            "y": 5,
+            "range": 3,
+            "atk": 5
+          },
+          [
+            {
+              "id": "guard-04",
+              "x": 0,
+              "y": 5,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "guard-02",
+              "x": 3,
+              "y": 8,
+              "hp": 10,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 4,
+              "y": 9,
+              "hp": 11,
+              "alive": true
+            }
+          ],
+          {
+            "rangeBonus": 38,
+            "finishBonus": 26
+          }
+        ],
+        "expected": "guard-02",
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "敵人血量剛好等於我的攻擊力 6，算一擊必殺 → 選 \"guard-03\"",
+        "args": [
+          {
+            "x": 6,
+            "y": 7,
+            "range": 2,
+            "atk": 6
+          },
+          [
+            {
+              "id": "soldier-04",
+              "x": 5,
+              "y": 6,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "guard-03",
+              "x": 8,
+              "y": 7,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "archer-02",
+              "x": 10,
+              "y": 4,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "archer-04",
+              "x": 10,
+              "y": 9,
+              "hp": 12,
+              "alive": true
+            }
+          ],
+          {
+            "rangeBonus": 77,
+            "finishBonus": 77
+          }
+        ],
+        "expected": "guard-03",
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "有敵人的距離剛好等於射程 3，算在射程內 → 選 \"guard-03\"",
+        "args": [
+          {
+            "x": 6,
+            "y": 4,
+            "range": 3,
+            "atk": 5
+          },
+          [
+            {
+              "id": "soldier-04",
+              "x": 11,
+              "y": 4,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "guard-03",
+              "x": 7,
+              "y": 6,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "archer-02",
+              "x": 2,
+              "y": 8,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "slime-01",
+              "x": 11,
+              "y": 5,
+              "hp": 1,
+              "alive": true
+            }
+          ],
+          {
+            "rangeBonus": 31,
+            "finishBonus": 36
+          }
+        ],
+        "expected": "guard-03",
+        "tier": "hard"
+      },
+      {
+        "id": "h6",
+        "label": "兩個敵人同分 → 選陣列裡比較前面的 \"archer-01\"",
+        "args": [
+          {
+            "x": 6,
+            "y": 6,
+            "range": 3,
+            "atk": 5
+          },
+          [
+            {
+              "id": "soldier-03",
+              "x": 9,
+              "y": 4,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "guard-04",
+              "x": 10,
+              "y": 2,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "archer-01",
+              "x": 5,
+              "y": 8,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 9,
+              "y": 6,
+              "hp": 9,
+              "alive": true
+            }
+          ],
+          {
+            "rangeBonus": 70,
+            "finishBonus": 52
+          }
+        ],
+        "expected": "archer-01",
+        "tier": "hard"
+      },
+      {
+        "id": "h7",
+        "label": "敵人全部陣亡 → null",
+        "args": [
+          {
+            "x": 2,
+            "y": 6,
+            "range": 2,
+            "atk": 3
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 1,
+              "y": 3,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "guard-04",
+              "x": 4,
+              "y": 8,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "archer-04",
+              "x": 4,
+              "y": 2,
+              "hp": 0,
+              "alive": false
+            }
+          ],
+          {
+            "rangeBonus": 11,
+            "finishBonus": 78
+          }
+        ],
+        "expected": null,
+        "tier": "hard"
+      },
+      {
+        "id": "h8",
+        "label": "沒有敵人（空陣列）→ null",
+        "args": [
+          {
+            "x": 4,
+            "y": 3,
+            "range": 2,
+            "atk": 6
+          },
+          [],
+          {
+            "rangeBonus": 71,
+            "finishBonus": 54
+          }
+        ],
+        "expected": null,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "rangeBonus": 20,
+          "finishBonus": 60,
+          "exRange": 3,
+          "exAtk": 3,
+          "exDa": 3,
+          "exHa": 4,
+          "exDb": 5,
+          "exHb": 3,
+          "exSa": 90,
+          "exSb": 110,
+          "exPick": "乙"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 2、攻擊 5，加分 rangeBonus 20、finishBonus 60：一擊必殺的敵人雖然比較遠，總分仍最高 → 選 \"archer-02\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 4,
+                "range": 2,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 8,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 7,
+                  "y": 1,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 0,
+                  "y": 9,
+                  "hp": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 20,
+                "finishBonus": 60
+              }
+            ],
+            "expected": "archer-02",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 3、攻擊 4，加分 rangeBonus 20、finishBonus 60：最近的敵人在射程內，就算別人有一擊必殺加分，總分仍最高 → 選 \"slime-02\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "range": 3,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 11,
+                  "y": 9,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 2,
+                  "y": 7,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 20,
+                "finishBonus": 60
+              }
+            ],
+            "expected": "slime-02",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 3、攻擊 5，加分 rangeBonus 20、finishBonus 60：兩個敵人都在射程內，其中一擊必殺的那個總分最高 → 選 \"guard-04\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 4,
+                "range": 3,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 7,
+                  "y": 9,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 5,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 2,
+                  "y": 1,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 20,
+                "finishBonus": 60
+              }
+            ],
+            "expected": "guard-04",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則（rangeBonus 52、finishBonus 37），重新算分 → 選 \"guard-01\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "range": 1,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 52,
+                "finishBonus": 37
+              }
+            ],
+            "expected": "guard-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "再換一組規則（rangeBonus 84、finishBonus 27），加分不能照抄本版 → 選 \"archer-03\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 7,
+                "range": 2,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 4,
+                  "y": 11,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 84,
+                "finishBonus": 27
+              }
+            ],
+            "expected": "archer-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "最近的敵人已陣亡 → 跳過，選 \"guard-01\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 3,
+                "range": 1,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "archer-04",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 7,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 12,
+                "finishBonus": 75
+              }
+            ],
+            "expected": "guard-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人血量剛好等於我的攻擊力 6，算一擊必殺 → 選 \"slime-02\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "range": 2,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "guard-03",
+                  "x": 5,
+                  "y": 1,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 0,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 1,
+                  "y": 1,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 65,
+                "finishBonus": 72
+              }
+            ],
+            "expected": "slime-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "有敵人的距離剛好等於射程 3，算在射程內 → 選 \"soldier-02\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 6,
+                "range": 3,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "soldier-02",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 3,
+                  "y": 11,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 9,
+                  "y": 11,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 5,
+                  "y": 1,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 52,
+                "finishBonus": 75
+              }
+            ],
+            "expected": "soldier-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "兩個敵人同分 → 選陣列裡比較前面的 \"slime-03\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 5,
+                "range": 1,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 0,
+                  "y": 1,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 3,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 10,
+                "finishBonus": 60
+              }
+            ],
+            "expected": "slime-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 4,
+                "y": 2,
+                "range": 2,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-02",
+                  "x": 0,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-04",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 70,
+                "finishBonus": 44
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 6,
+                "y": 7,
+                "range": 3,
+                "atk": 4
+              },
+              [],
+              {
+                "rangeBonus": 59,
+                "finishBonus": 70
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "rangeBonus": 50,
+          "finishBonus": 30,
+          "exRange": 1,
+          "exAtk": 4,
+          "exDa": 1,
+          "exHa": 11,
+          "exDb": 3,
+          "exHb": 4,
+          "exSa": 140,
+          "exSb": 100,
+          "exPick": "甲"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 1、攻擊 3，加分 rangeBonus 50、finishBonus 30：一擊必殺的敵人雖然比較遠，總分仍最高 → 選 \"soldier-03\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "range": 1,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "soldier-03",
+                  "x": 1,
+                  "y": 8,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 1,
+                  "y": 2,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 2,
+                  "y": 1,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 11,
+                  "y": 4,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 50,
+                "finishBonus": 30
+              }
+            ],
+            "expected": "soldier-03",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 2、攻擊 3，加分 rangeBonus 50、finishBonus 30：最近的敵人在射程內，就算別人有一擊必殺加分，總分仍最高 → 選 \"slime-03\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 3,
+                "range": 2,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 0,
+                  "y": 2,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 12,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 50,
+                "finishBonus": 30
+              }
+            ],
+            "expected": "slime-03",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 3、攻擊 4，加分 rangeBonus 50、finishBonus 30：兩個敵人都在射程內，其中一擊必殺的那個總分最高 → 選 \"slime-01\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 2,
+                "range": 3,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 50,
+                "finishBonus": 30
+              }
+            ],
+            "expected": "slime-01",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則（rangeBonus 18、finishBonus 95），重新算分 → 選 \"guard-02\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 7,
+                "range": 2,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "soldier-02",
+                  "x": 9,
+                  "y": 3,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 9,
+                  "y": 12,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 5,
+                  "y": 7,
+                  "hp": 8,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 18,
+                "finishBonus": 95
+              }
+            ],
+            "expected": "guard-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "再換一組規則（rangeBonus 21、finishBonus 93），加分不能照抄本版 → 選 \"soldier-04\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 6,
+                "range": 3,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 10,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 7,
+                  "y": 10,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 10,
+                  "y": 10,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 8,
+                  "y": 8,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 21,
+                "finishBonus": 93
+              }
+            ],
+            "expected": "soldier-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "最近的敵人已陣亡 → 跳過，選 \"guard-04\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "range": 2,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "slime-04",
+                  "x": 9,
+                  "y": 1,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 64,
+                "finishBonus": 80
+              }
+            ],
+            "expected": "guard-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人血量剛好等於我的攻擊力 5，算一擊必殺 → 選 \"soldier-04\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 2,
+                "range": 1,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 8,
+                  "y": 1,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 10,
+                "finishBonus": 74
+              }
+            ],
+            "expected": "soldier-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "有敵人的距離剛好等於射程 3，算在射程內 → 選 \"guard-04\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 2,
+                "range": 3,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "soldier-04",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 10,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 52,
+                "finishBonus": 38
+              }
+            ],
+            "expected": "guard-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "兩個敵人同分 → 選陣列裡比較前面的 \"archer-03\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 7,
+                "range": 2,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 2,
+                  "y": 11,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 2,
+                  "y": 10,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 42,
+                "finishBonus": 79
+              }
+            ],
+            "expected": "archer-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 2,
+                "y": 5,
+                "range": 1,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "slime-04",
+                  "x": 2,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-01",
+                  "x": 2,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-04",
+                  "x": 1,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 67,
+                "finishBonus": 16
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 3,
+                "y": 7,
+                "range": 1,
+                "atk": 3
+              },
+              [],
+              {
+                "rangeBonus": 60,
+                "finishBonus": 48
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "rangeBonus": 40,
+          "finishBonus": 25,
+          "exRange": 2,
+          "exAtk": 4,
+          "exDa": 2,
+          "exHa": 12,
+          "exDb": 3,
+          "exHb": 3,
+          "exSa": 120,
+          "exSb": 95,
+          "exPick": "甲"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 3、攻擊 3，加分 rangeBonus 40、finishBonus 25：一擊必殺的敵人雖然比較遠，總分仍最高 → 選 \"soldier-01\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 3,
+                "range": 3,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "soldier-02",
+                  "x": 6,
+                  "y": 1,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 0,
+                  "y": 6,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 40,
+                "finishBonus": 25
+              }
+            ],
+            "expected": "soldier-01",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 3、攻擊 5，加分 rangeBonus 40、finishBonus 25：最近的敵人在射程內，就算別人有一擊必殺加分，總分仍最高 → 選 \"slime-01\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "range": 3,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "soldier-01",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 0,
+                  "y": 4,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 2,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 40,
+                "finishBonus": 25
+              }
+            ],
+            "expected": "slime-01",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 3、攻擊 5，加分 rangeBonus 40、finishBonus 25：兩個敵人都在射程內，其中一擊必殺的那個總分最高 → 選 \"archer-02\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 7,
+                "range": 3,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 0,
+                  "y": 8,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 3,
+                  "y": 4,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 40,
+                "finishBonus": 25
+              }
+            ],
+            "expected": "archer-02",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則（rangeBonus 5、finishBonus 80），重新算分 → 選 \"slime-04\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "range": 2,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "slime-04",
+                  "x": 10,
+                  "y": 8,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 10,
+                  "y": 3,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 9,
+                  "y": 4,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 5,
+                "finishBonus": 80
+              }
+            ],
+            "expected": "slime-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "再換一組規則（rangeBonus 19、finishBonus 84），加分不能照抄本版 → 選 \"guard-01\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 2,
+                "range": 1,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "archer-04",
+                  "x": 5,
+                  "y": 0,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 7,
+                  "y": 1,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 11,
+                  "y": 6,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 9,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 19,
+                "finishBonus": 84
+              }
+            ],
+            "expected": "guard-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "最近的敵人已陣亡 → 跳過，選 \"archer-03\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 3,
+                "range": 1,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 1,
+                  "y": 5,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 6,
+                  "y": 1,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 69,
+                "finishBonus": 27
+              }
+            ],
+            "expected": "archer-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人血量剛好等於我的攻擊力 5，算一擊必殺 → 選 \"guard-03\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 3,
+                "range": 1,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "soldier-02",
+                  "x": 10,
+                  "y": 2,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 8,
+                  "y": 0,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 3,
+                  "y": 4,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 28,
+                "finishBonus": 74
+              }
+            ],
+            "expected": "guard-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "有敵人的距離剛好等於射程 2，算在射程內 → 選 \"archer-01\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 7,
+                "range": 2,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "guard-04",
+                  "x": 4,
+                  "y": 9,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 3,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 3,
+                  "y": 10,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 58,
+                "finishBonus": 40
+              }
+            ],
+            "expected": "archer-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "兩個敵人同分 → 選陣列裡比較前面的 \"slime-03\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 4,
+                "range": 3,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "soldier-04",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 1,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 3,
+                  "y": 7,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 2,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 40,
+                "finishBonus": 29
+              }
+            ],
+            "expected": "slime-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 7,
+                "y": 6,
+                "range": 3,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "soldier-03",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-03",
+                  "x": 9,
+                  "y": 10,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 59,
+                "finishBonus": 65
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 2,
+                "y": 5,
+                "range": 1,
+                "atk": 3
+              },
+              [],
+              {
+                "rangeBonus": 16,
+                "finishBonus": 40
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "rangeBonus": 60,
+          "finishBonus": 45,
+          "exRange": 2,
+          "exAtk": 5,
+          "exDa": 2,
+          "exHa": 6,
+          "exDb": 5,
+          "exHb": 5,
+          "exSa": 140,
+          "exSb": 95,
+          "exPick": "甲"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 1、攻擊 3，加分 rangeBonus 60、finishBonus 45：一擊必殺的敵人雖然比較遠，總分仍最高 → 選 \"soldier-02\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 2,
+                "range": 1,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 60,
+                "finishBonus": 45
+              }
+            ],
+            "expected": "soldier-02",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 2、攻擊 5，加分 rangeBonus 60、finishBonus 45：最近的敵人在射程內，就算別人有一擊必殺加分，總分仍最高 → 選 \"slime-04\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 6,
+                "range": 2,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "archer-04",
+                  "x": 11,
+                  "y": 10,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 2,
+                  "y": 7,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 9,
+                  "y": 9,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 12,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 60,
+                "finishBonus": 45
+              }
+            ],
+            "expected": "slime-04",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 3、攻擊 3，加分 rangeBonus 60、finishBonus 45：兩個敵人都在射程內，其中一擊必殺的那個總分最高 → 選 \"soldier-03\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 4,
+                "range": 3,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "soldier-03",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 10,
+                  "y": 4,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 9,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 60,
+                "finishBonus": 45
+              }
+            ],
+            "expected": "soldier-03",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則（rangeBonus 35、finishBonus 86），重新算分 → 選 \"soldier-02\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "range": 2,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "soldier-04",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 1,
+                  "y": 2,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 0,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 0,
+                  "y": 2,
+                  "hp": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 35,
+                "finishBonus": 86
+              }
+            ],
+            "expected": "soldier-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "再換一組規則（rangeBonus 13、finishBonus 78），加分不能照抄本版 → 選 \"soldier-01\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 6,
+                "range": 3,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "soldier-01",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 0,
+                  "y": 3,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 0,
+                  "y": 6,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 13,
+                "finishBonus": 78
+              }
+            ],
+            "expected": "soldier-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "最近的敵人已陣亡 → 跳過，選 \"soldier-03\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "range": 1,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 1,
+                  "y": 2,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 22,
+                "finishBonus": 58
+              }
+            ],
+            "expected": "soldier-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人血量剛好等於我的攻擊力 6，算一擊必殺 → 選 \"slime-03\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 6,
+                "range": 1,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "slime-04",
+                  "x": 5,
+                  "y": 10,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 9,
+                  "y": 10,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 7,
+                  "y": 9,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 21,
+                "finishBonus": 55
+              }
+            ],
+            "expected": "slime-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "有敵人的距離剛好等於射程 3，算在射程內 → 選 \"soldier-02\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 3,
+                "range": 3,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "guard-04",
+                  "x": 11,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 2,
+                  "y": 0,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 9,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 31,
+                "finishBonus": 36
+              }
+            ],
+            "expected": "soldier-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "兩個敵人同分 → 選陣列裡比較前面的 \"soldier-01\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 7,
+                "range": 3,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "soldier-01",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 5,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 63,
+                "finishBonus": 15
+              }
+            ],
+            "expected": "soldier-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "range": 2,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "guard-04",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-01",
+                  "x": 2,
+                  "y": 9,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-03",
+                  "x": 9,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 22,
+                "finishBonus": 43
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 2,
+                "y": 5,
+                "range": 3,
+                "atk": 3
+              },
+              [],
+              {
+                "rangeBonus": 66,
+                "finishBonus": 66
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "rangeBonus": 25,
+          "finishBonus": 35,
+          "exRange": 3,
+          "exAtk": 6,
+          "exDa": 1,
+          "exHa": 7,
+          "exDb": 5,
+          "exHb": 2,
+          "exSa": 115,
+          "exSb": 85,
+          "exPick": "甲"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 3、攻擊 4，加分 rangeBonus 25、finishBonus 35：一擊必殺的敵人雖然比較遠，總分仍最高 → 選 \"soldier-02\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 7,
+                "range": 3,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 10,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 1,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 6,
+                  "y": 10,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 25,
+                "finishBonus": 35
+              }
+            ],
+            "expected": "soldier-02",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 2、攻擊 5，加分 rangeBonus 25、finishBonus 35：最近的敵人在射程內，就算別人有一擊必殺加分，總分仍最高 → 選 \"guard-01\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 2,
+                "range": 2,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 5,
+                  "y": 1,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 11,
+                  "y": 3,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 1,
+                  "y": 1,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 25,
+                "finishBonus": 35
+              }
+            ],
+            "expected": "guard-01",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 3、攻擊 6，加分 rangeBonus 25、finishBonus 35：兩個敵人都在射程內，其中一擊必殺的那個總分最高 → 選 \"archer-02\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "range": 3,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 4,
+                  "y": 1,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 8,
+                  "y": 0,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 25,
+                "finishBonus": 35
+              }
+            ],
+            "expected": "archer-02",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則（rangeBonus 91、finishBonus 58），重新算分 → 選 \"guard-02\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 7,
+                "range": 1,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 1,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 11,
+                  "y": 9,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 7,
+                  "y": 12,
+                  "hp": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 91,
+                "finishBonus": 58
+              }
+            ],
+            "expected": "guard-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "再換一組規則（rangeBonus 85、finishBonus 94），加分不能照抄本版 → 選 \"slime-01\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "range": 1,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "archer-04",
+                  "x": 1,
+                  "y": 4,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 1,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 1,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 85,
+                "finishBonus": 94
+              }
+            ],
+            "expected": "slime-01",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "最近的敵人已陣亡 → 跳過，選 \"soldier-04\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 7,
+                "range": 1,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "guard-04",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 2,
+                  "y": 11,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 43,
+                "finishBonus": 40
+              }
+            ],
+            "expected": "soldier-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人血量剛好等於我的攻擊力 4，算一擊必殺 → 選 \"soldier-04\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 3,
+                "range": 2,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "guard-02",
+                  "x": 9,
+                  "y": 1,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 10,
+                  "y": 0,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 10,
+                  "y": 2,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 52,
+                "finishBonus": 47
+              }
+            ],
+            "expected": "soldier-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "有敵人的距離剛好等於射程 3，算在射程內 → 選 \"archer-03\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 3,
+                "range": 3,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "soldier-04",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 0,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 2,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 78,
+                "finishBonus": 51
+              }
+            ],
+            "expected": "archer-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "兩個敵人同分 → 選陣列裡比較前面的 \"soldier-02\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 7,
+                "range": 2,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "guard-03",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 1,
+                  "y": 9,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 3,
+                  "y": 5,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 47,
+                "finishBonus": 21
+              }
+            ],
+            "expected": "soldier-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "range": 1,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "soldier-04",
+                  "x": 9,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-04",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 68,
+                "finishBonus": 35
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 4,
+                "y": 7,
+                "range": 2,
+                "atk": 4
+              },
+              [],
+              {
+                "rangeBonus": 49,
+                "finishBonus": 57
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "rangeBonus": 35,
+          "finishBonus": 70,
+          "exRange": 3,
+          "exAtk": 4,
+          "exDa": 3,
+          "exHa": 7,
+          "exDb": 4,
+          "exHb": 1,
+          "exSa": 105,
+          "exSb": 130,
+          "exPick": "乙"
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "射程 3、攻擊 3，加分 rangeBonus 35、finishBonus 70：一擊必殺的敵人雖然比較遠，總分仍最高 → 選 \"archer-02\"",
+            "args": [
+              {
+                "x": 6,
+                "y": 6,
+                "range": 3,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "guard-02",
+                  "x": 10,
+                  "y": 9,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 8,
+                  "y": 9,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 3,
+                  "y": 9,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 35,
+                "finishBonus": 70
+              }
+            ],
+            "expected": "archer-02",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "射程 2、攻擊 3，加分 rangeBonus 35、finishBonus 70：最近的敵人在射程內，就算別人有一擊必殺加分，總分仍最高 → 選 \"guard-02\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "range": 2,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "slime-04",
+                  "x": 0,
+                  "y": 5,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 0,
+                  "y": 7,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 2,
+                  "y": 1,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 35,
+                "finishBonus": 70
+              }
+            ],
+            "expected": "guard-02",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "射程 3、攻擊 5，加分 rangeBonus 35、finishBonus 70：兩個敵人都在射程內，其中一擊必殺的那個總分最高 → 選 \"soldier-02\"",
+            "args": [
+              {
+                "x": 2,
+                "y": 2,
+                "range": 3,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 0,
+                  "y": 5,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 35,
+                "finishBonus": 70
+              }
+            ],
+            "expected": "soldier-02",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "換規則（rangeBonus 63、finishBonus 11），重新算分 → 選 \"archer-04\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "range": 1,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 3,
+                  "y": 10,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 2,
+                  "y": 11,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 10,
+                  "y": 6,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 4,
+                  "y": 8,
+                  "hp": 8,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 63,
+                "finishBonus": 11
+              }
+            ],
+            "expected": "archer-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "再換一組規則（rangeBonus 17、finishBonus 14），加分不能照抄本版 → 選 \"soldier-04\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 7,
+                "range": 3,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "slime-02",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 8,
+                  "y": 3,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 0,
+                  "y": 8,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-03",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 17,
+                "finishBonus": 14
+              }
+            ],
+            "expected": "soldier-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "最近的敵人已陣亡 → 跳過，選 \"slime-03\"",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "range": 2,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "soldier-01",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 37,
+                "finishBonus": 17
+              }
+            ],
+            "expected": "slime-03",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人血量剛好等於我的攻擊力 3，算一擊必殺 → 選 \"guard-02\"",
+            "args": [
+              {
+                "x": 7,
+                "y": 4,
+                "range": 3,
+                "atk": 3
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 10,
+                  "y": 7,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 7,
+                  "y": 0,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 8,
+                  "y": 1,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 31,
+                "finishBonus": 64
+              }
+            ],
+            "expected": "guard-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "有敵人的距離剛好等於射程 2，算在射程內 → 選 \"soldier-04\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 7,
+                "range": 2,
+                "atk": 6
+              },
+              [
+                {
+                  "id": "soldier-04",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 0,
+                  "y": 10,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 2,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-01",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 5,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 33,
+                "finishBonus": 45
+              }
+            ],
+            "expected": "soldier-04",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "兩個敵人同分 → 選陣列裡比較前面的 \"guard-02\"",
+            "args": [
+              {
+                "x": 3,
+                "y": 6,
+                "range": 1,
+                "atk": 4
+              },
+              [
+                {
+                  "id": "guard-02",
+                  "x": 7,
+                  "y": 9,
+                  "hp": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 0,
+                  "y": 2,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 0,
+                  "y": 10,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 4,
+                  "y": 9,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "rangeBonus": 60,
+                "finishBonus": 40
+              }
+            ],
+            "expected": "guard-02",
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "敵人全部陣亡 → null",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "range": 3,
+                "atk": 5
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-04",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "soldier-02",
+                  "x": 2,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "rangeBonus": 41,
+                "finishBonus": 61
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "沒有敵人（空陣列）→ null",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "range": 1,
+                "atk": 3
+              },
+              [],
+              {
+                "rangeBonus": 73,
+                "finishBonus": 27
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  }
+}
