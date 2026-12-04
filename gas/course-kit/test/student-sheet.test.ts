@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import engineCode from '../student-sheet/Engine.js?raw';
 import studentCode from '../student-sheet/StudentCode.js?raw';
 import testsCode from '../student-sheet/Tests.js?raw';
+import u01Solution from '../units/u01/solution.js?raw';
+import u02Solution from '../units/u02/solution.js?raw';
+import u03Solution from '../units/u03/solution.js?raw';
+import u04Solution from '../units/u04/solution.js?raw';
+import u05Solution from '../units/u05/solution.js?raw';
+import u06Solution from '../units/u06/solution.js?raw';
+import u07Solution from '../units/u07/solution.js?raw';
+import u08Solution from '../units/u08/solution.js?raw';
+import u09Solution from '../units/u09/solution.js?raw';
+import u10Solution from '../units/u10/solution.js?raw';
 import { loadGasScripts } from './gas-runner';
 
 interface TestSummary {
@@ -93,6 +103,29 @@ describe('個人練習表範本（student-sheet）', () => {
     const summary = gas.call<TestSummary>('runTests', 'all');
     expect(summary.allPassed).toBe(false);
     expect(summary.passedCount).toBe(0);
-    expect(summary.totalCount).toBe(10);
+    expect(summary.totalCount).toBe(28);
+  });
+
+  it('全部 10 個單元標準解一起載入時 runTests("all") 通過全部 28 題測資', () => {
+    const gas = loadGasScripts([
+      { name: 'Engine.js', code: engineCode },
+      { name: 'Tests.js', code: testsCode },
+      { name: 'u01/solution.js', code: u01Solution },
+      { name: 'u02/solution.js', code: u02Solution },
+      { name: 'u03/solution.js', code: u03Solution },
+      { name: 'u04/solution.js', code: u04Solution },
+      { name: 'u05/solution.js', code: u05Solution },
+      { name: 'u06/solution.js', code: u06Solution },
+      { name: 'u07/solution.js', code: u07Solution },
+      { name: 'u08/solution.js', code: u08Solution },
+      { name: 'u09/solution.js', code: u09Solution },
+      { name: 'u10/solution.js', code: u10Solution },
+    ]);
+    gas.call('initCourseSheets');
+
+    const summary = gas.call<TestSummary>('runTests', 'all');
+    expect(summary.allPassed).toBe(true);
+    expect(summary.passedCount).toBe(28);
+    expect(summary.totalCount).toBe(28);
   });
 });

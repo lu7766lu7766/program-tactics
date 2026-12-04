@@ -572,6 +572,30 @@ function runTestsU04() {
   return runTests('u04');
 }
 
+function runTestsU05() {
+  return runTests('u05');
+}
+
+function runTestsU06() {
+  return runTests('u06');
+}
+
+function runTestsU07() {
+  return runTests('u07');
+}
+
+function runTestsU08() {
+  return runTests('u08');
+}
+
+function runTestsU09() {
+  return runTests('u09');
+}
+
+function runTestsU10() {
+  return runTests('u10');
+}
+
 function runAllTests() {
   return runTests('all');
 }
