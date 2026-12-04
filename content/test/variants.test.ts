@@ -11,7 +11,7 @@ import {
 } from '@pt/contracts';
 import { runTestsSync } from '@pt/engine';
 import { BLANK, rawLevelFiles } from './load';
-import { MIN_VARIANTS, NAIVE_ANSWERS, applyNaive, blankAnswer } from './fixtures';
+import { ANSWER_POSITION_LEVELS, MIN_VARIANTS, NAIVE_ANSWERS, applyNaive, blankAnswer } from './fixtures';
 
 /**
  * 題目變體驗證（設計第 3.4 節）：
@@ -217,5 +217,58 @@ describe.each(levels.map((l) => [l.id, l] as const))('%s 題目變體', (levelId
     it('引擎找不到的 variantId 會丟錯，而不是默默跑 v0', () => {
       expect(() => runTestsSync({ level, code: level.starterCode, usedSkeleton: false, variantId: 'v999' })).toThrow(/Unknown variant/);
     });
+  });
+});
+
+function findAnswerIndex(t: TestCase): number {
+  const list = t.args[1];
+  if (!Array.isArray(list)) throw new Error(`${t.id} args[1] 不是陣列`);
+  const exp = t.expected;
+  if (typeof exp === 'object' && exp !== null && 'id' in exp) {
+    const targetId = (exp as { id: string }).id;
+    return list.findIndex((item) => typeof item === 'object' && item !== null && (item as { id?: unknown }).id === targetId);
+  }
+  if (typeof exp === 'string') {
+    return list.findIndex((item) => typeof item === 'object' && item !== null && (item as { id?: unknown }).id === exp);
+  }
+  if (typeof exp === 'number') {
+    const me = t.args[0] as { y?: unknown } | undefined;
+    return list.findIndex(
+      (item) => typeof item === 'object' && item !== null && (item as { y?: unknown }).y === me?.y && (item as { x?: unknown }).x === exp,
+    );
+  }
+  throw new Error(`${t.id} 不支援的預期值型別：${typeof exp}`);
+}
+
+describe('答案位置類關卡（ANSWER_POSITION_LEVELS）：各版正解與陣列索引組合皆兩兩互異', () => {
+  it.each(ANSWER_POSITION_LEVELS)('%s：所有版本（v0..vN）basic 的預期答案組合與陣列索引組合互不重複', (levelId) => {
+    const level = levels.find((l) => l.id === levelId);
+    expect(level, `找不到關卡 ${levelId}`).toBeDefined();
+    if (!level) return;
+
+    const vids = variantIdsOf(level);
+    const basicOf = (vid: string) => testsOf(level, vid).filter((t) => t.tier === 'basic');
+
+    const expectedTuples = vids.map((vid) =>
+      JSON.stringify(
+        basicOf(vid).map((t) =>
+          typeof t.expected === 'object' && t.expected !== null && 'id' in t.expected
+            ? (t.expected as { id: string }).id
+            : t.expected,
+        ),
+      ),
+    );
+    expect(new Set(expectedTuples).size, `${levelId} 有兩個版本的 basic 預期答案組合完全相同`).toBe(vids.length);
+
+    const indexTuples = vids.map((vid) =>
+      JSON.stringify(
+        basicOf(vid).map((t) => {
+          const idx = findAnswerIndex(t);
+          expect(idx, `${levelId}/${vid}/${t.id} 找不到正解在 args[1] 中的位置`).toBeGreaterThanOrEqual(0);
+          return idx;
+        }),
+      ),
+    );
+    expect(new Set(indexTuples).size, `${levelId} 有兩個版本的 basic 正解陣列索引組合完全相同`).toBe(vids.length);
   });
 });

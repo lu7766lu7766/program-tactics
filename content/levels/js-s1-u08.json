@@ -1,0 +1,735 @@
+{
+  "schemaVersion": 1,
+  "id": "js-s1-u08",
+  "course": "js",
+  "semester": 1,
+  "unit": 8,
+  "title": "虎牢演武",
+  "concept": "期中綜合演武：條件判斷＋回合試算＋先後手策略",
+  "teacherNotes": [
+    "本關是期中綜合演武（只使用 U1–U7 教過的工具，不教新語意鍵），並首次開啟同學「幽靈對戰」功能",
+    "任務函式 duelForecast(me, enemy, firstStrike) 先算 myTurns = Math.ceil(enemy.hp / me.atk) 與 enemyTurns = Math.ceil(me.hp / enemy.atk)",
+    "比較邏輯：myTurns < enemyTurns 回傳 myTurns；否則如果 myTurns === enemyTurns && firstStrike 為 true 回傳 myTurns；其他情況回傳 -1",
+    "示範常見錯誤：忘了用 Math.ceil（除不盡會變成小數），或把平手條件寫成 myTurns <= enemyTurns 而忘了檢查 && firstStrike",
+    "困難戰場是 1v1 點對稱鏡像競技場（雙方都是 20 HP、7 ATK 騎兵），也是幽靈對戰使用的戰場；預寫的 onTurn 會呼叫 duelForecast(me, enemy, false) 並記錄結果，進射程就攻擊、不在射程就前進搶先手",
+    "學生舉手時，請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：試算我方與敵人單挑時，幾回合能打倒對方。\n// 規則：\n//   1. 算出我方打倒敵人需要的回合數（enemy.hp ÷ me.atk，除不盡要無條件進位）\n//   2. 算出敵人打倒我方需要的回合數（me.hp ÷ enemy.atk，除不盡要無條件進位）\n//   3. 我方需要的回合數比較少 → 回傳我方回合數\n//   4. 雙方回合數一樣時：如果先手（firstStrike 為 true）→ 回傳我方回合數；\n//      否則打不贏 → 回傳 -1\n//   5. 我方回合數比較多 → 回傳 -1\n// 範例（我 hp={{exMyHp}}, atk={{exMyAtk}}；敵 hp={{exEnHp}}, atk={{exEnAtk}}；先手=true）：\n//   我方需要 {{exMyTurns}} 回合，敵方需要 {{exEnTurns}} 回合 → 回傳 {{exAns}}\n// 工具指引（可查右邊「兵書」分頁）：\n//   無條件進位 → Math.ceil(算式)；除法 → /\n//   條件判斷 → if / else if；而且 → &&；小於 → <；完全一樣 → ===\nfunction duelForecast(me, enemy, firstStrike) {\n  // 在這裡試算雙方回合數，依規則回傳回合數或 -1\n  return 0;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const forecast = duelForecast(me, enemy, false);\n  if (forecast === -1) {\n    log(\"後手不利，必須搶先手！\");\n  } else {\n    log(\"後手可勝，預估回合\", forecast);\n  }\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+  "params": {
+    "exMyHp": 15,
+    "exMyAtk": 4,
+    "exEnHp": 10,
+    "exEnAtk": 4,
+    "exMyTurns": 3,
+    "exEnTurns": 4,
+    "exAns": 3
+  },
+  "toolbox": {
+    "new": [],
+    "review": [
+      "syntax-onturn",
+      "syntax-function",
+      "syntax-return",
+      "syntax-const",
+      "syntax-let",
+      "op-assign",
+      "syntax-comment",
+      "syntax-parameter",
+      "syntax-dot",
+      "syntax-if",
+      "syntax-else",
+      "syntax-else-if",
+      "syntax-return-early",
+      "op-lt",
+      "op-lte",
+      "op-eq",
+      "op-and",
+      "op-div",
+      "op-sub",
+      "fn-math-ceil",
+      "fn-log",
+      "fn-getSelf",
+      "fn-getEnemies",
+      "fn-distance",
+      "fn-moveTo",
+      "fn-attack",
+      "syntax-array-index",
+      "prop-hp",
+      "prop-atk",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "value-number",
+      "value-string",
+      "value-boolean"
+    ]
+  },
+  "task": {
+    "functionName": "duelForecast",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "我 hp 16 atk 4、敵 hp 10 atk 4、先手 true（3 < 4）→ 3 回合",
+        "args": [
+          { "hp": 16, "atk": 4 },
+          { "hp": 10, "atk": 4 },
+          true
+        ],
+        "expected": 3,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "我 hp 10 atk 3、敵 hp 12 atk 4、先手 true（4 > 3 打不贏）→ -1",
+        "args": [
+          { "hp": 10, "atk": 3 },
+          { "hp": 12, "atk": 4 },
+          true
+        ],
+        "expected": -1,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "我 hp 18 atk 5、敵 hp 9 atk 6、先手 true（2 < 3）→ 2 回合",
+        "args": [
+          { "hp": 18, "atk": 5 },
+          { "hp": 9, "atk": 6 },
+          true
+        ],
+        "expected": 2,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "回合數相等（都是 3）但後手（firstStrike 為 false）→ -1",
+        "args": [
+          { "hp": 12, "atk": 5 },
+          { "hp": 15, "atk": 4 },
+          false
+        ],
+        "expected": -1,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "回合數相等（剛好整除都是 4）且先手（firstStrike 為 true）→ 4",
+        "args": [
+          { "hp": 12, "atk": 4 },
+          { "hp": 16, "atk": 3 },
+          true
+        ],
+        "expected": 4,
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "一擊就倒（雙方都是 1 回合）且先手（firstStrike 為 true）→ 1",
+        "args": [
+          { "hp": 4, "atk": 6 },
+          { "hp": 5, "atk": 5 },
+          true
+        ],
+        "expected": 1,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "exMyHp": 17,
+          "exMyAtk": 5,
+          "exEnHp": 9,
+          "exEnAtk": 4,
+          "exMyTurns": 2,
+          "exEnTurns": 5,
+          "exAns": 2
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 hp 20 atk 4、敵 hp 14 atk 4、先手 true（4 < 5）→ 4 回合",
+            "args": [
+              { "hp": 20, "atk": 4 },
+              { "hp": 14, "atk": 4 },
+              true
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 hp 11 atk 3、敵 hp 14 atk 4、先手 true（5 > 3 打不贏）→ -1",
+            "args": [
+              { "hp": 11, "atk": 3 },
+              { "hp": 14, "atk": 4 },
+              true
+            ],
+            "expected": -1,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 hp 15 atk 6、敵 hp 11 atk 5、先手 true（2 < 3）→ 2 回合",
+            "args": [
+              { "hp": 15, "atk": 6 },
+              { "hp": 11, "atk": 5 },
+              true
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "回合數相等（都是 4）但後手（firstStrike 為 false）→ -1",
+            "args": [
+              { "hp": 16, "atk": 5 },
+              { "hp": 20, "atk": 4 },
+              false
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "回合數相等（剛好整除都是 3）且先手（firstStrike 為 true）→ 3",
+            "args": [
+              { "hp": 15, "atk": 4 },
+              { "hp": 12, "atk": 5 },
+              true
+            ],
+            "expected": 3,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "一擊就倒（雙方都是 1 回合）且先手（firstStrike 為 true）→ 1",
+            "args": [
+              { "hp": 3, "atk": 7 },
+              { "hp": 6, "atk": 4 },
+              true
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exMyHp": 16,
+          "exMyAtk": 6,
+          "exEnHp": 11,
+          "exEnAtk": 5,
+          "exMyTurns": 2,
+          "exEnTurns": 4,
+          "exAns": 2
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 hp 15 atk 6、敵 hp 11 atk 5、先手 true（2 < 3）→ 2 回合",
+            "args": [
+              { "hp": 15, "atk": 6 },
+              { "hp": 11, "atk": 5 },
+              true
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 hp 9 atk 4、敵 hp 15 atk 3、先手 true（4 > 3 打不贏）→ -1",
+            "args": [
+              { "hp": 9, "atk": 4 },
+              { "hp": 15, "atk": 3 },
+              true
+            ],
+            "expected": -1,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 hp 20 atk 5、敵 hp 13 atk 5、先手 true（3 < 4）→ 3 回合",
+            "args": [
+              { "hp": 20, "atk": 5 },
+              { "hp": 13, "atk": 5 },
+              true
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "回合數相等（都是 3）但後手（firstStrike 為 false）→ -1",
+            "args": [
+              { "hp": 18, "atk": 5 },
+              { "hp": 15, "atk": 6 },
+              false
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "回合數相等（剛好整除都是 2）且先手（firstStrike 為 true）→ 2",
+            "args": [
+              { "hp": 10, "atk": 4 },
+              { "hp": 8, "atk": 5 },
+              true
+            ],
+            "expected": 2,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "一擊就倒（雙方都是 1 回合）且先手（firstStrike 為 true）→ 1",
+            "args": [
+              { "hp": 5, "atk": 8 },
+              { "hp": 7, "atk": 6 },
+              true
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exMyHp": 19,
+          "exMyAtk": 5,
+          "exEnHp": 13,
+          "exEnAtk": 4,
+          "exMyTurns": 3,
+          "exEnTurns": 5,
+          "exAns": 3
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 hp 25 atk 6、敵 hp 21 atk 5、先手 true（4 < 5）→ 4 回合",
+            "args": [
+              { "hp": 25, "atk": 6 },
+              { "hp": 21, "atk": 5 },
+              true
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 hp 12 atk 4、敵 hp 19 atk 4、先手 true（5 > 3 打不贏）→ -1",
+            "args": [
+              { "hp": 12, "atk": 4 },
+              { "hp": 19, "atk": 4 },
+              true
+            ],
+            "expected": -1,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 hp 19 atk 6、敵 hp 16 atk 5、先手 true（3 < 4）→ 3 回合",
+            "args": [
+              { "hp": 19, "atk": 6 },
+              { "hp": 16, "atk": 5 },
+              true
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "回合數相等（都是 2）但後手（firstStrike 為 false）→ -1",
+            "args": [
+              { "hp": 14, "atk": 4 },
+              { "hp": 8, "atk": 7 },
+              false
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "回合數相等（剛好整除都是 5）且先手（firstStrike 為 true）→ 5",
+            "args": [
+              { "hp": 20, "atk": 5 },
+              { "hp": 25, "atk": 4 },
+              true
+            ],
+            "expected": 5,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "一擊就倒（雙方都是 1 回合）且先手（firstStrike 為 true）→ 1",
+            "args": [
+              { "hp": 4, "atk": 9 },
+              { "hp": 8, "atk": 5 },
+              true
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exMyHp": 21,
+          "exMyAtk": 7,
+          "exEnHp": 15,
+          "exEnAtk": 5,
+          "exMyTurns": 3,
+          "exEnTurns": 5,
+          "exAns": 3
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 hp 24 atk 7、敵 hp 19 atk 6、先手 true（3 < 4）→ 3 回合",
+            "args": [
+              { "hp": 24, "atk": 7 },
+              { "hp": 19, "atk": 6 },
+              true
+            ],
+            "expected": 3,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 hp 14 atk 8、敵 hp 13 atk 5、先手 true（2 < 3）→ 2 回合",
+            "args": [
+              { "hp": 14, "atk": 8 },
+              { "hp": 13, "atk": 5 },
+              true
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 hp 10 atk 5、敵 hp 18 atk 4、先手 true（4 > 3 打不贏）→ -1",
+            "args": [
+              { "hp": 10, "atk": 5 },
+              { "hp": 18, "atk": 4 },
+              true
+            ],
+            "expected": -1,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "回合數相等（都是 3）但後手（firstStrike 為 false）→ -1",
+            "args": [
+              { "hp": 21, "atk": 6 },
+              { "hp": 18, "atk": 7 },
+              false
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "回合數相等（剛好整除都是 3）且先手（firstStrike 為 true）→ 3",
+            "args": [
+              { "hp": 18, "atk": 7 },
+              { "hp": 21, "atk": 6 },
+              true
+            ],
+            "expected": 3,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "一擊就倒（雙方都是 1 回合）且先手（firstStrike 為 true）→ 1",
+            "args": [
+              { "hp": 6, "atk": 9 },
+              { "hp": 7, "atk": 7 },
+              true
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exMyHp": 22,
+          "exMyAtk": 5,
+          "exEnHp": 16,
+          "exEnAtk": 4,
+          "exMyTurns": 4,
+          "exEnTurns": 6,
+          "exAns": 4
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 hp 24 atk 5、敵 hp 21 atk 4、先手 true（5 < 6）→ 5 回合",
+            "args": [
+              { "hp": 24, "atk": 5 },
+              { "hp": 21, "atk": 4 },
+              true
+            ],
+            "expected": 5,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 hp 13 atk 4、敵 hp 20 atk 5、先手 true（5 > 3 打不贏）→ -1",
+            "args": [
+              { "hp": 13, "atk": 4 },
+              { "hp": 20, "atk": 5 },
+              true
+            ],
+            "expected": -1,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 hp 17 atk 9、敵 hp 14 atk 6、先手 true（2 < 3）→ 2 回合",
+            "args": [
+              { "hp": 17, "atk": 9 },
+              { "hp": 14, "atk": 6 },
+              true
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "回合數相等（都是 4）但後手（firstStrike 為 false）→ -1",
+            "args": [
+              { "hp": 20, "atk": 4 },
+              { "hp": 16, "atk": 5 },
+              false
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "回合數相等（剛好整除都是 4）且先手（firstStrike 為 true）→ 4",
+            "args": [
+              { "hp": 16, "atk": 5 },
+              { "hp": 20, "atk": 4 },
+              true
+            ],
+            "expected": 4,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "一擊就倒（雙方都是 1 回合）且先手（firstStrike 為 true）→ 1",
+            "args": [
+              { "hp": 5, "atk": 10 },
+              { "hp": 8, "atk": 5 },
+              true
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exMyHp": 23,
+          "exMyAtk": 6,
+          "exEnHp": 17,
+          "exEnAtk": 5,
+          "exMyTurns": 3,
+          "exEnTurns": 5,
+          "exAns": 3
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 hp 21 atk 9、敵 hp 15 atk 7、先手 true（2 < 3）→ 2 回合",
+            "args": [
+              { "hp": 21, "atk": 9 },
+              { "hp": 15, "atk": 7 },
+              true
+            ],
+            "expected": 2,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 hp 25 atk 6、敵 hp 22 atk 5、先手 true（4 < 5）→ 4 回合",
+            "args": [
+              { "hp": 25, "atk": 6 },
+              { "hp": 22, "atk": 5 },
+              true
+            ],
+            "expected": 4,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 hp 12 atk 5、敵 hp 21 atk 4、先手 true（5 > 3 打不贏）→ -1",
+            "args": [
+              { "hp": 12, "atk": 5 },
+              { "hp": 21, "atk": 4 },
+              true
+            ],
+            "expected": -1,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "回合數相等（都是 4）但後手（firstStrike 為 false）→ -1",
+            "args": [
+              { "hp": 24, "atk": 6 },
+              { "hp": 24, "atk": 6 },
+              false
+            ],
+            "expected": -1,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "回合數相等（剛好整除都是 3）且先手（firstStrike 為 true）→ 3",
+            "args": [
+              { "hp": 15, "atk": 6 },
+              { "hp": 18, "atk": 5 },
+              true
+            ],
+            "expected": 3,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "一擊就倒（雙方都是 1 回合）且先手（firstStrike 為 true）→ 1",
+            "args": [
+              { "hp": 7, "atk": 10 },
+              { "hp": 9, "atk": 8 },
+              true
+            ],
+            "expected": 1,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "先分別算出「我幾次能解決目標」與「目標幾次能解決我」——就像搬糧草一樣，有餘數就要多跑一趟，所以用 Math.ceil(總量 / 每次搬量) 無條件進位。\n接著比較兩邊的次數：\n- 語法示範（比天數，不是這題答案）：if (myDays < hisDays) { return myDays; } else if (myDays === hisDays && early) { return myDays; }\n注意：回合數相等時，只有先手（firstStrike 為 true）才算贏；後手或我方回合數更多都回傳 -1。\n範例：我 hp={{exMyHp}}, atk={{exMyAtk}}、敵 hp={{exEnHp}}, atk={{exEnAtk}}、先手為 true → 我方 {{exMyTurns}} 回合、敵方 {{exEnTurns}} 回合 → 回傳 {{exAns}}。",
+    "pseudo": "1. 用 Math.ceil(enemy.hp / me.atk) 算出我方打倒敵人需要的回合數 myTurns\n2. 用 Math.ceil(me.hp / enemy.atk) 算出敵人打倒我方需要的回合數 enemyTurns\n3. 如果 myTurns < enemyTurns → 回傳 myTurns\n4. 否則如果 myTurns === enemyTurns 而且 firstStrike 為 true → 回傳 myTurns\n5. 以上都不成立 → 回傳 -1",
+    "fillIn": "if (____ < ____) {\n  return myTurns;\n}\n// 挑戰題還要處理平手時先手：\n// else if (myTurns === enemyTurns && ____) {\n//   return myTurns;\n// }"
+  },
+  "skeleton": {
+    "code": "function duelForecast(me, enemy, firstStrike) {\n  const myTurns = Math.ceil(enemy.hp / me.atk);\n  const enemyTurns = Math.ceil(me.hp / enemy.atk);\n  if (/*__*/) {\n    return myTurns;\n  }\n  return -1;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const forecast = duelForecast(me, enemy, false);\n  if (forecast === -1) {\n    log(\"後手不利，必須搶先手！\");\n  } else {\n    log(\"後手可勝，預估回合\", forecast);\n  }\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "blankLine": 4,
+    "actionPoints": 1
+  },
+  "sampleBug": {
+    "code": "function duelForecast(me, enemy, firstStrike) {\n  const myTurns = enemy.hp / me.atk;\n  const enemyTurns = Math.ceil(me.hp / enemy.atk);\n  if (myTurns < enemyTurns) {\n    return myTurns;\n  } else if (myTurns === enemyTurns && firstStrike) {\n    return myTurns;\n  }\n  return -1;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const forecast = duelForecast(me, enemy, false);\n  if (forecast === -1) {\n    log(\"後手不利，必須搶先手！\");\n  } else {\n    log(\"後手可勝，預估回合\", forecast);\n  }\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n",
+    "seed": 801,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 2,
+    "expectedReason": "bad-number"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 18,
+          "atk": 5,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾先鋒",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾守將",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 3,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15
+    },
+    "hard": {
+      "board": {
+        "width": 7,
+        "height": 5,
+        "obstacles": [
+          { "x": 2, "y": 1 },
+          { "x": 4, "y": 3 }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 21,
+          "atk": 7,
+          "range": 1,
+          "move": 1,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "knight-02",
+          "name": "敵軍騎兵",
+          "team": "enemy",
+          "hp": 21,
+          "atk": 7,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 2,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 15
+    }
+  },
+  "solution": "function duelForecast(me, enemy, firstStrike) {\n  const myTurns = Math.ceil(enemy.hp / me.atk);\n  const enemyTurns = Math.ceil(me.hp / enemy.atk);\n  if (myTurns < enemyTurns) {\n    return myTurns;\n  } else if (myTurns === enemyTurns && firstStrike) {\n    return myTurns;\n  }\n  return -1;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemy = getEnemies()[0];\n  const forecast = duelForecast(me, enemy, false);\n  if (forecast === -1) {\n    log(\"後手不利，必須搶先手！\");\n  } else {\n    log(\"後手可勝，預估回合\", forecast);\n  }\n  if (distance(me, enemy) <= me.range) {\n    attack(enemy);\n  } else {\n    moveTo(enemy.x, enemy.y);\n  }\n}\n"
+}

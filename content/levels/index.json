@@ -65,6 +65,15 @@
       "published": true
     },
     {
+      "id": "js-s1-u08",
+      "course": "js",
+      "semester": 1,
+      "unit": 8,
+      "title": "虎牢演武",
+      "file": "js-s1-u08.json",
+      "published": true
+    },
+    {
       "id": "js-s1-u09",
       "course": "js",
       "semester": 1,
@@ -116,6 +125,15 @@
       "unit": 14,
       "title": "運籌帷幄",
       "file": "js-s1-u14.json",
+      "published": true
+    },
+    {
+      "id": "js-s1-u16",
+      "course": "js",
+      "semester": 1,
+      "unit": 16,
+      "title": "八陣圖",
+      "file": "js-s1-u16.json",
       "published": true
     }
   ]
