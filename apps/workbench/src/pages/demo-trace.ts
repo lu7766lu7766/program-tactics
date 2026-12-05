@@ -4,7 +4,7 @@
  * 示範程式碼刻意和每一關的標準解寫得不一樣（變數名稱、判斷方式都不同），避免被洩漏檢查擋下來。
  */
 
-import { TRACE_SCHEMA_VERSION, type Trace, type TraceStep, type UnitState } from '@pt/contracts';
+import type { Trace, TraceStep, UnitState } from '@pt/contracts';
 
 export const DEMO_CODE = [
   'function onTurn() {',
@@ -60,7 +60,7 @@ export function buildDemoTrace(): Trace {
   push({ turn: 4, kind: 'action', line: 5, unitId: HERO, action: { type: 'attack', args: [FOE] }, result: ok('騎兵攻擊黃巾兵，造成 4 點傷害'), damage: 4, units: [hero(6, 4), foe(0, 5)] });
 
   return {
-    schemaVersion: TRACE_SCHEMA_VERSION,
+    schemaVersion: 1, // 這份示範是 v1 形式（沒有 event 步驟），不跟著契約的最新版本走
     levelId: 'login-demo',
     difficulty: 'normal',
     seed: 1,

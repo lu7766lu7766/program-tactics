@@ -13,6 +13,7 @@ import { describeError } from '../storage/rpc-error';
 import { accountBar } from '../ui/account-bar';
 import { copyText } from '../ui/clipboard';
 import { h, setChildren } from '../ui/dom';
+import { levelOptionNodes } from '../ui/level-options';
 import { sortClasses } from '../ui/join-messages';
 import { readJson, writeJson, type KeyValueStore } from '../util/kv';
 import {
@@ -149,7 +150,7 @@ export class TeacherPage {
 
   start(): void {
     const { root, levels } = this.deps;
-    for (const l of levels) this.selLevel.appendChild(h('option', { value: l.id, text: `第 ${l.unit} 關・${l.title}` }));
+    for (const node of levelOptionNodes(levels, (l) => `第 ${l.unit} 關・${l.title}`)) this.selLevel.appendChild(node);
     if (this.saved.levelId && levels.some((l) => l.id === this.saved.levelId)) this.selLevel.value = this.saved.levelId;
     this.selDifficulty.value = this.saved.difficulty === 'hard' || (this.saved.difficulty === undefined && isGhostLevel(this.selLevel.value)) ? 'hard' : 'normal';
     this.inAp.value = String(this.saved.ap ?? 3);

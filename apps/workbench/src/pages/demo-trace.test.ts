@@ -18,6 +18,10 @@ describe('登入頁主視覺的示範重播', () => {
     expect(foe?.name).toBe('黃巾兵');
     expect(trace.result.outcome).toBe('win');
   });
+  it('示範是 v1 形式：schemaVersion 為 1，且沒有 event 步驟', () => {
+    expect(trace.schemaVersion).toBe(1);
+    expect(trace.steps.some((s) => s.kind === 'event')).toBe(false);
+  });
   it('騎兵確實走過去（x 變大）才攻擊', () => {
     const xs = model.frames.map((f) => f.units.find((u) => u.id === 'knight-01')?.x ?? -1);
     expect(xs[0]).toBe(0);

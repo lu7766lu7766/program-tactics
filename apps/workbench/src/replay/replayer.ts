@@ -401,7 +401,9 @@ export class Replayer {
         ...logs.map((l) =>
           l.kind === 'log'
             ? h('div', { class: 'log-item' }, h('span', { class: 'log-meta', text: `回合 ${l.turn}・第 ${l.line} 行` }), l.text)
-            : h(
+            : l.kind === 'event'
+              ? h('div', { class: 'log-item log-event' }, h('span', { class: 'log-meta', text: `回合 ${l.turn}` }), `事件：${l.detail}`)
+              : h(
                 'div',
                 { class: 'log-item log-error' },
                 h('span', { class: 'log-meta', text: `回合 ${l.turn}` }),

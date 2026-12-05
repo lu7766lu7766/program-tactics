@@ -14,7 +14,7 @@ import { AuthController, homeLoadErrorOnSignedIn, type AuthState } from './auth/
 import type { AppConfig } from './config';
 import type { EngineStatus } from './engine/workbench-engine';
 import type { DevParams } from './hints/hint-state';
-import { listLevelEntries, listLevels, pickLevel, type LevelEntry } from './level-source';
+import { listLevelEntries, listLevels, pickLevel, previousEntry, type LevelEntry } from './level-source';
 import { renderHome } from './pages/home-page';
 import { buildLoginPanel, disposeLoginHero, renderLoginPage } from './pages/login-page';
 import { describeError } from './storage/rpc-error';
@@ -248,8 +248,7 @@ export class Shell {
       return;
     }
     kv.set(LAST_LEVEL_KEY, level.id);
-    const idx = this.entries.findIndex((e) => e.id === level.id);
-    const prev = idx > 0 ? this.entries[idx - 1] : undefined;
+    const prev = previousEntry(this.entries, level.id);
     // 題目變體：學生依帳號雜湊固定一版；老師預設 v0，可用下拉或 ?variant= 切換（學生忽略）
     const isTeacher = me.role === 'teacher';
     const variantId = chooseVariantId({ level, email: me.email, role: me.role, requested: variant ?? this.deps.query.get('variant') });

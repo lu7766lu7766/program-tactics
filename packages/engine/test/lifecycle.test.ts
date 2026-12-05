@@ -317,6 +317,27 @@ describe('R5：步數計數與錯誤隔離', () => {
     expect(e?.line).toBe(2);
   });
 
+  it('回歸（Opus S1）：onTurn 一句 attack(e).x.y 擊倒敵人觸發多行 onEnemyDefeated 後，外層同一句的 TypeError 行號仍是外層那一行', () => {
+    const code = [
+      'function onEnemyDefeated(e) {', // 1
+      '  const a = 1;', // 2
+      '  const b = a + 1;', // 3
+      "  log('defeated ' + e.id + ' ' + b);", // 4
+      '}', // 5
+      'function onTurn() {', // 6
+      "  const e = getEnemies().find(function (x) { return x.id === 'slime-01'; });", // 7
+      '  attack(e).x.y;', // 8
+      '}', // 9
+    ].join('\n');
+    const t = battle2(code, near({ hp: 4, atk: 2 }), { actionPointsPerTurn: 1 });
+    expect(logs(t)).toEqual(['defeated slime-01 2']); // 多行回呼確實跑完了
+    expect(t.result.outcome).toBe('error');
+    const errs = stepsOf(t, 'error');
+    expect(errs).toHaveLength(1);
+    expect(errs[0]?.raw).toBe("TypeError: Cannot read properties of undefined (reading 'y')");
+    expect(errs[0]?.line).toBe(8); // 外層 onTurn 的行，而不是回呼內的第 2～4 行
+  });
+
   it('敵方回呼出錯：不影響學生與戰鬥，該敵方 broken（之後不再行動）並留下 [enemy …] 錯誤', () => {
     const enemyCode = `
 function onDamaged() { throw new Error('oops'); }
