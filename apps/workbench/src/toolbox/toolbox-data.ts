@@ -13,7 +13,7 @@ export interface ToolboxView {
   newEntries: ToolboxEntry[];
   /** 本關會用、以前教過的條目 */
   reviewEntries: ToolboxEntry[];
-  /** 全部已學：同課程同學期、unit 比本關小的所有關卡的 new 去重累加（不受 published 篩選影響） */
+  /** 全部已學：同課程、更早（學期較小，或同學期且 unit 較小）的所有關卡的 new 依學期→單元去重累加；下學期會累加上學期（不受 published 篩選影響） */
   learned: ToolboxEntry[];
 }
 
@@ -31,8 +31,8 @@ export function buildToolboxView(dict: Toolbox, level: LevelLike, allLevels: rea
   const seen = new Set<string>();
   const learned: ToolboxEntry[] = [];
   const earlier = allLevels
-    .filter((l) => l.course === level.course && l.semester === level.semester && l.unit < level.unit)
-    .sort((a, b) => a.unit - b.unit);
+    .filter((l) => l.course === level.course && (l.semester < level.semester || (l.semester === level.semester && l.unit < level.unit)))
+    .sort((a, b) => a.semester - b.semester || a.unit - b.unit);
   for (const l of earlier) {
     for (const e of pick(l.toolbox?.new)) {
       if (seen.has(e.id)) continue;

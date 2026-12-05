@@ -188,6 +188,37 @@ describe('translateError：執行期錯誤', () => {
   });
 });
 
+describe('translateError：JSON.parse 格式錯誤', () => {
+  const RAWS = [
+    `SyntaxError: Unexpected token 'b', "{bad" is not valid JSON`,
+    `SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)`,
+    'SyntaxError: Unexpected end of JSON input',
+    'SyntaxError: JSON.parse: unexpected character at line 1 column 2 of the JSON data',
+    'SyntaxError: JSON Parse error: Unexpected identifier "bad"',
+  ];
+
+  it.each(RAWS)('%s → 中文 JSON 提示，不當成一般程式語法錯誤', (raw) => {
+    const t = translateError(raw, 4);
+    expect(t.kind).toBe('json-parse');
+    expect(t.text).toBe('第 4 行：JSON 字串格式不正確，請檢查引號與逗號（JSON 的名稱與字串都要用半形雙引號 "…"，最後一項後面不能多逗號），或用 try/catch 防呆。');
+  });
+
+  it('優先於全形字元規則：程式別處有全形字元也不搶走 JSON 錯誤', () => {
+    const code = 'const s = "（中文）";\nJSON.parse("{bad");';
+    const t = translateError(RAWS[0] as string, 2, { code });
+    expect(t.kind).toBe('json-parse');
+  });
+
+  it('不是 SyntaxError 的 JSON 字樣不誤判（JSON 未定義、JSON.parse 不是函式）', () => {
+    expect(translateError('ReferenceError: JSON is not defined', 1).kind).toBe('not-defined');
+    expect(translateError('TypeError: JSON.parse is not a function', 1).kind).toBe('not-a-function');
+  });
+
+  it('一般的 Unexpected token 語法錯誤仍走原本規則', () => {
+    expect(translateError("SyntaxError: Unexpected token ')'", 2).kind).toBe('unexpected-token');
+  });
+});
+
 describe('translateError：其他', () => {
   it('行號為 null 時不顯示「第 N 行」', () => {
     const r = translateError('Unexpected end of input', null);

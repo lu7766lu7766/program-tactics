@@ -45,6 +45,7 @@ import { accountBar } from './ui/account-bar';
 import { setButtonLabel } from './ui/button-label';
 import { buildToolboxView, toolbox as toolboxDict } from './toolbox/toolbox-data';
 import { h, setChildren } from './ui/dom';
+import { levelOptionNodes } from './ui/level-options';
 import { TallyBar } from './ui/tally-bar';
 import { sha256Hex } from './util/sha256';
 import { writeJson, type KeyValueStore } from './util/kv';
@@ -477,7 +478,7 @@ export class WorkbenchApp {
         attrs: { 'aria-label': '選擇關卡' },
         on: { change: () => select.value !== this.level.id && this.deps.onSelectLevel?.(select.value) },
       },
-      ...entries.map((e) => h('option', { value: e.id, text: `第 ${e.unit} 關・${e.title}${e.published ? '' : '（未公開）'}` })),
+      ...levelOptionNodes(entries, (e) => `第 ${e.unit} 關・${e.title}${e.published ? '' : '（未公開）'}`),
     );
     select.value = this.level.id;
     return select;

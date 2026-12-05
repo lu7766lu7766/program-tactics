@@ -7,7 +7,7 @@
  * 標準解只能由後端 `getSolution` 在老師開放後提供。
  *
  * 顯示規則：
- *  - 只列出 JS 上學期的關卡（依 index.json，不寫死數量）；
+ *  - 列出 JS 上、下學期的關卡（依 index.json，不寫死數量），排序為學期升序 → 單元升序；
  *  - 正式模式只列 published=true 的關卡；
  *  - 網址加 `?all=1`（或本機 `npm run dev`）時列出全部，方便試教前自己走一遍。
  */
@@ -32,6 +32,7 @@ const indexJson: LevelIndex | undefined = Object.values(rawIndex)[0];
 
 export interface LevelEntry {
   id: string;
+  semester: 1 | 2;
   unit: number;
   title: string;
   published: boolean;
@@ -40,14 +41,25 @@ export interface LevelEntry {
 /** 純函式：由 index 篩出清單（測試用）。 */
 export function selectEntries(index: LevelIndex | undefined, opts: { all: boolean }): LevelEntry[] {
   return (index?.levels ?? [])
-    .filter((e: IndexEntry) => e.course === 'js' && e.semester === 1 && e.unit >= 1)
+    .filter((e: IndexEntry) => e.course === 'js' && (e.semester === 1 || e.semester === 2) && e.unit >= 1)
     .filter((e) => opts.all || e.published)
-    .sort((a, b) => a.unit - b.unit)
-    .map((e) => ({ id: e.id, unit: e.unit, title: e.title, published: e.published }));
+    .sort((a, b) => a.semester - b.semester || a.unit - b.unit)
+    .map((e) => ({ id: e.id, semester: e.semester as 1 | 2, unit: e.unit, title: e.title, published: e.published }));
 }
 
 export function listLevelEntries(opts: { all: boolean }): LevelEntry[] {
   return selectEntries(indexJson, opts);
+}
+
+/**
+ * 缺課學生查看的「上一關」：只在同學期內找前一單元（`js-s2-u01` 不會回到 `js-s1-u16`）。
+ * entries 須已依學期→單元排序（selectEntries 的輸出）；找不到回 undefined。
+ */
+export function previousEntry(entries: readonly LevelEntry[], levelId: string): LevelEntry | undefined {
+  const idx = entries.findIndex((e) => e.id === levelId);
+  const prev = idx > 0 ? entries[idx - 1] : undefined;
+  const cur = entries[idx];
+  return prev && cur && prev.semester === cur.semester ? prev : undefined;
 }
 
 /** 依 index 的檔名取得關卡內容；找不到回 undefined。 */

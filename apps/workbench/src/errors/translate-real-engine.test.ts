@@ -170,6 +170,31 @@ describe('真引擎的執行期錯誤（V8 原文）', () => {
   });
 });
 
+describe('真引擎的 JSON.parse 錯誤', () => {
+  const JSON_FIX = 'JSON 字串格式不正確，請檢查引號與逗號';
+
+  it("runTests：JSON.parse('{bad') → 中文 JSON 提示（不是程式語法錯誤），行號對", () => {
+    const { raw, t } = runtime(fn("  JSON.parse('{bad');\n  return true;"));
+    expect(raw.startsWith('SyntaxError:')).toBe(true);
+    expect(raw).toContain('JSON');
+    expect(t.kind).toBe('json-parse');
+    expect(t.text).toContain(JSON_FIX);
+    expect(t.text).toContain('try/catch');
+    expect(t.text).toContain('第 2 行');
+  });
+
+  it("runBattle：onTurn 裡 JSON.parse('{bad') → trace 的 error 步驟同樣轉成 JSON 提示", () => {
+    const code = `${fn('  return true;')}\nfunction onTurn() {\n  JSON.parse('{bad');\n}`;
+    const trace = runBattleSync({ level, difficulty: 'normal', code, actionPointsPerTurn: 2, seed: 1 });
+    const err = trace.steps.find((s) => s.kind === 'error');
+    if (err?.kind !== 'error') throw new Error('預期有 error 步驟');
+    const t = translateError(err.raw, err.line, { code: trace.code, column: err.column });
+    expect(t.kind).toBe('json-parse');
+    expect(t.text).toContain(JSON_FIX);
+    expect(t.text).toContain('第 5 行');
+  });
+});
+
 describe('ENGINE_ERROR_PREFIX：步數超限、超時、敵方錯誤', () => {
   it('StepLimitError（真引擎的 while(true)）→ 太多步，附行號', () => {
     const { raw, t } = runtime(fn('  while (true) {}'));

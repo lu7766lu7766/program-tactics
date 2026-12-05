@@ -21,6 +21,7 @@ export type ErrorKind =
   | 'enemy-error'
   | 'unsupported-syntax'
   | 'misc-syntax'
+  | 'json-parse'
   | 'stack-overflow'
   | 'not-a-function'
   | 'const-assign'
@@ -323,6 +324,12 @@ function stepLimit(line: number | null): TranslatedError {
   );
 }
 
+/** JSON.parse 丟出的 SyntaxError（V8／SpiderMonkey／JavaScriptCore 的原文都含 JSON）；ReferenceError／TypeError 不算。 */
+function isJsonParseError(msg: string): boolean {
+  if (!/\bJSON\b/.test(msg)) return false;
+  return /^SyntaxError:/.test(msg) || /is not valid JSON|in JSON at position|end of JSON input|JSON\.parse:|JSON Parse error/i.test(msg);
+}
+
 export function translateError(
   raw: string,
   line: number | null,
@@ -353,6 +360,18 @@ export function translateError(
     );
   }
   if (msg.startsWith(ENGINE_ERROR_PREFIX.stepLimit)) return stepLimit(line);
+
+  // 0b. JSON.parse 的格式錯誤：原文是 SyntaxError（V8：`Unexpected token 'b', "{bad" is not valid JSON`、
+  //     `Expected property name or '}' in JSON at position 1`、`Unexpected end of JSON input`），
+  //     但這不是學生「程式碼」的語法錯誤，必須在一般語法規則（全形字元、Unexpected token…）之前攔下。
+  if (isJsonParseError(msg)) {
+    return make(
+      'json-parse',
+      'JSON 字串格式不正確，',
+      '請檢查引號與逗號（JSON 的名稱與字串都要用半形雙引號 "…"，最後一項後面不能多逗號），或用 try/catch 防呆。',
+      line,
+    );
+  }
 
   // 1. 全形標點／引號：優先處理（它們會造成各式各樣令人困惑的語法錯誤）
   const syntaxLike =

@@ -107,12 +107,12 @@ export class ReplayModel {
     return fwd - from <= from - back ? fwd : back;
   }
 
-  /** 到第 index 格為止的紀錄（log 與 error 步驟） */
-  logsUpTo(index: number): Array<Extract<TraceStep, { kind: 'log' | 'error' }>> {
-    const out: Array<Extract<TraceStep, { kind: 'log' | 'error' }>> = [];
+  /** 到第 index 格為止的紀錄（log、error 與生命週期 event 步驟，依時間順序） */
+  logsUpTo(index: number): Array<Extract<TraceStep, { kind: 'log' | 'error' | 'event' }>> {
+    const out: Array<Extract<TraceStep, { kind: 'log' | 'error' | 'event' }>> = [];
     for (let i = 1; i <= index && i < this.frames.length; i += 1) {
       const s = (this.frames[i] as ReplayFrame).step;
-      if (s && (s.kind === 'log' || s.kind === 'error')) out.push(s);
+      if (s && (s.kind === 'log' || s.kind === 'error' || s.kind === 'event')) out.push(s);
     }
     return out;
   }

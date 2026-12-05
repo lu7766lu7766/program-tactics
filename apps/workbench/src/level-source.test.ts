@@ -1,6 +1,6 @@
 import type { LevelIndex } from '@pt/contracts';
 import { describe, expect, it } from 'vitest';
-import { getLevel, level, listAllPublicLevels, listLevelEntries, listLevels, pickLevel, selectEntries, showAllLevels } from './level-source';
+import { getLevel, level, listAllPublicLevels, listLevelEntries, listLevels, pickLevel, previousEntry, selectEntries, showAllLevels } from './level-source';
 import { indexedLevels } from './test-support/raw-levels';
 
 const idx = (rows: Array<Partial<LevelIndex['levels'][number]> & { id: string; unit: number }>): LevelIndex =>
@@ -10,13 +10,14 @@ const idx = (rows: Array<Partial<LevelIndex['levels'][number]> & { id: string; u
   }) as unknown as LevelIndex;
 
 describe('level-source：content/levels 的 index 與各關 JSON', () => {
-  const jsS1 = indexedLevels.filter((e) => e.course === 'js' && e.semester === 1);
+  const jsLevels = indexedLevels.filter((e) => e.course === 'js' && (e.semester === 1 || e.semester === 2) && e.unit >= 1);
 
-  it('?all=1 列出 index.json 裡 JS 上學期的所有關卡（不寫死數量），依單元排序', () => {
+  it('?all=1 列出 index.json 裡 JS 上、下學期的所有關卡（不寫死數量），依學期→單元排序', () => {
     const all = listLevelEntries({ all: true });
     expect(all.length).toBeGreaterThan(0);
-    expect(all.map((e) => e.id)).toEqual([...jsS1].sort((a, b) => a.unit - b.unit).map((e) => e.id));
-    expect(all.map((e) => e.unit)).toEqual([...all.map((e) => e.unit)].sort((a, b) => a - b));
+    expect(all.map((e) => e.id)).toEqual([...jsLevels].sort((a, b) => a.semester - b.semester || a.unit - b.unit).map((e) => e.id));
+    const keys = all.map((e) => e.semester * 1000 + e.unit);
+    expect(keys).toEqual([...keys].sort((a, b) => a - b));
   });
 
   it('每一關都能載入完整內容（id 與 index 一致）', () => {
@@ -49,16 +50,68 @@ describe('selectEntries：篩選規則', () => {
     { id: 's2u1', unit: 1, semester: 2, published: true },
   ]);
 
-  it('只留 JS 上學期（不再以單元編號截斷；python、下學期都不列）', () => {
-    expect(selectEntries(index, { all: true }).map((e) => e.id)).toEqual(['a1', 'a2', 'a5']);
+  it('只留 JS 關卡（不再以單元編號截斷；python 不列），上學期在前、下學期在後，各學期內依單元排序', () => {
+    const rows = selectEntries(index, { all: true });
+    expect(rows.map((e) => e.id)).toEqual(['a1', 'a2', 'a5', 's2u1']);
+    expect(rows.map((e) => e.semester)).toEqual([1, 1, 1, 2]);
+  });
+
+  it('原始順序打亂也排得對：semester 升序 → unit 升序；unit < 1 的不列', () => {
+    const shuffled = idx([
+      { id: 's2u2', unit: 2, semester: 2, published: true },
+      { id: 's1u9', unit: 9, published: true },
+      { id: 's2u1', unit: 1, semester: 2, published: true },
+      { id: 's1u1', unit: 1, published: true },
+      { id: 's2u0', unit: 0, semester: 2, published: true },
+      { id: 's3u1', unit: 1, semester: 3 as never, published: true },
+    ]);
+    expect(selectEntries(shuffled, { all: true }).map((e) => e.id)).toEqual(['s1u1', 's1u9', 's2u1', 's2u2']);
   });
 
   it('正式模式再過濾 published', () => {
-    expect(selectEntries(index, { all: false }).map((e) => e.id)).toEqual(['a1', 'a5']);
+    expect(selectEntries(index, { all: false }).map((e) => e.id)).toEqual(['a1', 'a5', 's2u1']);
   });
 
   it('沒有 index 回空清單', () => {
     expect(selectEntries(undefined, { all: true })).toEqual([]);
+  });
+});
+
+describe('previousEntry：缺課「上一關」只在同學期內找', () => {
+  const entries = selectEntries(
+    idx([
+      { id: 's1u1', unit: 1, published: true },
+      { id: 's1u2', unit: 2, published: true },
+      { id: 's2u1', unit: 1, semester: 2, published: true },
+      { id: 's2u2', unit: 2, semester: 2, published: true },
+    ]),
+    { all: true },
+  );
+
+  it('同學期內回前一單元', () => {
+    expect(previousEntry(entries, 's1u2')?.id).toBe('s1u1');
+    expect(previousEntry(entries, 's2u2')?.id).toBe('s2u1');
+  });
+
+  it('每學期第一單元沒有上一關：s2-u01 不會回到 s1 的最後一關', () => {
+    expect(previousEntry(entries, 's1u1')).toBeUndefined();
+    expect(previousEntry(entries, 's2u1')).toBeUndefined();
+  });
+
+  it('找不到的關卡、空清單回 undefined', () => {
+    expect(previousEntry(entries, 'nope')).toBeUndefined();
+    expect(previousEntry([], 's1u1')).toBeUndefined();
+  });
+
+  it('清單被「只顯示已公開」篩過時，仍只看清單內同學期的前一筆', () => {
+    const published = selectEntries(
+      idx([
+        { id: 's1u16', unit: 16, published: true },
+        { id: 's2u1', unit: 1, semester: 2, published: true },
+      ]),
+      { all: false },
+    );
+    expect(previousEntry(published, 's2u1')).toBeUndefined();
   });
 });
 
