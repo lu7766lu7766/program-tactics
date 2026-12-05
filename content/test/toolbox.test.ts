@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveLevelVariant, variantIdsOf, type Level, type ToolboxEntry } from '@pt/contracts';
+import { STUDENT_LIFECYCLE_HOOKS, resolveLevelVariant, variantIdsOf, type Level, type ToolboxEntry } from '@pt/contracts';
 import { rawLevelFiles, toolbox } from './load';
 import { GENERIC_PROPS } from './fixtures';
 import { extractSemanticKeys } from './semantic-keys';
@@ -58,6 +58,28 @@ describe('兵書字典 content/toolbox.json', () => {
         owner.set(k, e.id);
       }
     }
+  });
+
+  it('下學期 13 個新條目齊備，且各自負責規格書指定的語意鍵（Phase C 規格書 3.1）', () => {
+    const expected: Record<string, string[]> = {
+      'syntax-arrow': ['syntax:arrow'],
+      'syntax-try-catch': ['syntax:try'],
+      'fn-json-parse': ['fn:JSON.parse'],
+      'fn-getBoard': ['fn:getBoard'],
+      'method-filter': ['method:filter'],
+      'method-map': ['method:map'],
+      'method-reduce': ['method:reduce'],
+      'method-find': ['method:find'],
+      'method-sort': ['method:sort'],
+      'fn-object-keys': ['fn:Object.keys'],
+      'syntax-onBattleStart': ['syntax:onBattleStart'],
+      'syntax-onDamaged': ['syntax:onDamaged'],
+      'syntax-onEnemyDefeated': ['syntax:onEnemyDefeated'],
+    };
+    for (const [id, covers] of Object.entries(expected)) expect(byId.get(id)?.covers, id).toEqual(covers);
+    // 每個生命週期回呼都有對應的兵書條目
+    const covered = new Set(toolbox.entries.flatMap((e) => e.covers));
+    for (const hook of STUDENT_LIFECYCLE_HOOKS) expect(covered.has(`syntax:${hook}`), hook).toBe(true);
   });
 
   it('id 唯一、格式正確', () => {
@@ -129,16 +151,17 @@ describe('各關的兵書引用', () => {
     });
   });
 
-  it('跨關：review 的條目必須在更早單元的 new 教過；同一條目不會在兩關重複 new', () => {
-    const sameTerm = (a: Level, b: Level) => a.course === b.course && a.semester === b.semester;
+  it('跨關（跨學期）：review 的條目必須在更早的單元（含上學期）new 教過；同一課程的同一條目不會在兩關重複 new', () => {
+    const sameCourse = (a: Level, b: Level) => a.course === b.course;
+    const isEarlier = (o: Level, level: Level) => o.semester < level.semester || (o.semester === level.semester && o.unit < level.unit);
     for (const level of levels) {
-      const earlier = levels.filter((o) => sameTerm(o, level) && o.unit < level.unit);
+      const earlier = levels.filter((o) => sameCourse(o, level) && isEarlier(o, level));
       const taught = new Set(earlier.flatMap((o) => o.toolbox.new));
       for (const id of level.toolbox.review) expect(taught.has(id), `${level.id} 複習 ${id}，但更早的單元沒有教過`).toBe(true);
     }
     for (const level of levels) {
       for (const other of levels) {
-        if (other === level || !sameTerm(other, level)) continue;
+        if (other === level || !sameCourse(other, level)) continue;
         for (const id of level.toolbox.new) expect(other.toolbox.new.includes(id), `${id} 同時在 ${level.id} 與 ${other.id} 的 new`).toBe(false);
       }
     }

@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import example from '../examples/js-s1-u04.json';
 import index from '../examples/index.json';
-import { EXIT_TICKET_REASONS, GRADE_CSV_COLUMNS, LEVEL_SCHEMA_VERSION, STUDENT_ENTRY_POINT, type Level, type LevelIndex } from '../src';
+import { EXIT_TICKET_REASONS, GRADE_CSV_COLUMNS, LEVEL_SCHEMA_VERSIONS, STUDENT_ENTRY_POINT, type Level, type LevelIndex } from '../src';
 
 const level = example as unknown as Level;
 const levelIndex = index as unknown as LevelIndex;
 
 describe('範例關卡 js-s1-u04 符合契約', () => {
   it('schemaVersion 與 id 慣例', () => {
-    expect(level.schemaVersion).toBe(LEVEL_SCHEMA_VERSION);
+    expect(LEVEL_SCHEMA_VERSIONS).toContain(level.schemaVersion);
+    expect(level.schemaVersion).toBe(1);
+    expect(levelIndex.schemaVersion).toBe(1);
     expect(level.id).toBe(`${level.course}-s${level.semester}-u${String(level.unit).padStart(2, '0')}`);
   });
 

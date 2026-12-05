@@ -83,6 +83,16 @@ describe('inline 的 Worker 原始碼', () => {
     expect(JSON.stringify(viaWorker)).toBe(JSON.stringify(roundTrip(runBattleSync(battleInput))));
   });
 
+  it('schemaVersion 2 關卡經 Worker 跑生命週期回呼：event 步驟與 getBoard 與直接呼叫結果完全相同', async () => {
+    const engine = createWorkerEngine({ createWorker: () => new VmWorker() });
+    const code = 'function onBattleStart() { log(JSON.stringify(getBoard())); }\nfunction onTurn() { attack(getEnemies()[0]); }';
+    const input: RunBattleInput = { ...battleInput, level: { ...level, schemaVersion: 2 }, code };
+    const viaWorker = await engine.runBattle(input);
+    expect(viaWorker.schemaVersion).toBe(2);
+    expect(viaWorker.steps.some((s) => s.kind === 'event' && s.event === 'onBattleStart')).toBe(true);
+    expect(JSON.stringify(viaWorker)).toBe(JSON.stringify(roundTrip(runBattleSync(input))));
+  });
+
   it('runTests／check 也一樣', async () => {
     const engine = createWorkerEngine({ createWorker: () => new VmWorker() });
     const input = { level, code: level.solution, usedSkeleton: false };

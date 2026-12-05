@@ -832,6 +832,145 @@
       "covers": [
         "prop:reason"
       ]
+    },
+    {
+      "id": "syntax-arrow",
+      "name": "箭頭函式 (參數) => 結果",
+      "kind": "syntax",
+      "desc": "把一小段函式寫得更短：參數放在左邊，箭頭右邊就是要回傳的結果。常搭配 filter、map 這類陣列方法使用。",
+      "example": "const twice = (n) => n * 2;\ntwice(4)",
+      "result": "→ 8",
+      "covers": [
+        "syntax:arrow"
+      ]
+    },
+    {
+      "id": "syntax-try-catch",
+      "name": "try { … } catch (err) { … }",
+      "kind": "syntax",
+      "desc": "先在 try 裡試著執行可能出錯的程式；真的出錯時不會當掉，而是跳到 catch 裡，讓你改用備案處理。",
+      "example": "try {\n  riskyWork();\n} catch (err) {\n  log(\"出錯了，改用備案\");\n}",
+      "covers": [
+        "syntax:try"
+      ]
+    },
+    {
+      "id": "fn-json-parse",
+      "name": "JSON.parse(文字)",
+      "kind": "function",
+      "desc": "把 JSON 格式的文字轉成真正的物件或陣列。文字格式不對會丟出錯誤，所以常搭配 try / catch 防呆。",
+      "example": "const cfg = JSON.parse('{\"hp\": 5}');\ncfg.hp",
+      "result": "→ 5",
+      "covers": [
+        "fn:JSON.parse"
+      ]
+    },
+    {
+      "id": "fn-getBoard",
+      "name": "getBoard()",
+      "kind": "function",
+      "desc": "取得戰場資訊：寬 width、高 height，以及障礙物清單 obstacles。不同關卡或變體的地圖障礙不同，執行時才透過 getBoard() 讀取。",
+      "example": "const board = getBoard();\nboard.width",
+      "result": "→ 戰場的寬度",
+      "covers": [
+        "fn:getBoard"
+      ]
+    },
+    {
+      "id": "method-filter",
+      "name": "陣列.filter(條件函式)",
+      "kind": "function",
+      "desc": "從陣列中挑出符合條件的元素，回傳一個新陣列；原本的陣列不會改變。",
+      "example": "[1, 2, 3, 4].filter((n) => n > 2)",
+      "result": "→ [3, 4]",
+      "covers": [
+        "method:filter"
+      ]
+    },
+    {
+      "id": "method-map",
+      "name": "陣列.map(轉換函式)",
+      "kind": "function",
+      "desc": "把陣列的每個元素都轉換一次，回傳一個長度相同的新陣列。",
+      "example": "[1, 2, 3].map((n) => n * 10)",
+      "result": "→ [10, 20, 30]",
+      "covers": [
+        "method:map"
+      ]
+    },
+    {
+      "id": "method-reduce",
+      "name": "陣列.reduce(累計函式, 起始值)",
+      "kind": "function",
+      "desc": "把陣列的元素一個一個累計成單一結果，例如加總。第二個參數是累計的起始值。",
+      "example": "[1, 2, 3].reduce((sum, n) => sum + n, 0)",
+      "result": "→ 6",
+      "covers": [
+        "method:reduce"
+      ]
+    },
+    {
+      "id": "method-find",
+      "name": "陣列.find(條件函式)",
+      "kind": "function",
+      "desc": "找出陣列中第一個符合條件的元素；找不到就得到 undefined。",
+      "example": "[5, 8, 12].find((n) => n > 6)",
+      "result": "→ 8",
+      "covers": [
+        "method:find"
+      ]
+    },
+    {
+      "id": "method-sort",
+      "name": "陣列.sort(比較函式)",
+      "kind": "function",
+      "desc": "把陣列重新排序，而且會直接改動原本的陣列。比較函式回傳負數代表甲排前面，回傳正數代表乙排前面；排數字時一定要傳比較函式。",
+      "example": "[3, 1, 2].sort((a, b) => a - b)",
+      "result": "→ [1, 2, 3]",
+      "covers": [
+        "method:sort"
+      ]
+    },
+    {
+      "id": "fn-object-keys",
+      "name": "Object.keys(物件)",
+      "kind": "function",
+      "desc": "取得物件所有鍵名（屬性名稱）組成的陣列，常用來走訪物件裡的每一項。",
+      "example": "Object.keys({ hp: 5, atk: 2 })",
+      "result": "→ [\"hp\", \"atk\"]",
+      "covers": [
+        "fn:Object.keys"
+      ]
+    },
+    {
+      "id": "syntax-onBattleStart",
+      "name": "onBattleStart() 開戰前自動執行",
+      "kind": "syntax",
+      "desc": "選用的函式：第 1 回合開始前，電腦會自動呼叫一次，適合在這裡讀取設定、準備戰術。這裡不能移動或攻擊，行動請寫在 onTurn()。",
+      "example": "function onBattleStart() {\n  log(\"準備開戰\");\n}",
+      "covers": [
+        "syntax:onBattleStart"
+      ]
+    },
+    {
+      "id": "syntax-onDamaged",
+      "name": "onDamaged(info) 受到攻擊時自動執行",
+      "kind": "syntax",
+      "desc": "選用的函式：你的單位被打到、但還沒倒下時，電腦會自動呼叫，並傳入 info：attacker 是攻擊者、damage 是傷害、crit 是否暴擊、hpAfter 是剩餘血量。這裡不能行動，只能先記下資訊給 onTurn() 使用。",
+      "example": "function onDamaged(info) {\n  log(info.damage);\n}",
+      "covers": [
+        "syntax:onDamaged"
+      ]
+    },
+    {
+      "id": "syntax-onEnemyDefeated",
+      "name": "onEnemyDefeated(enemy) 擊倒敵人時自動執行",
+      "kind": "syntax",
+      "desc": "選用的函式：你這一方擊倒敵人時，電腦會自動呼叫，並傳入被擊倒的敵人。這裡不能行動，只能先記下戰況給 onTurn() 使用。",
+      "example": "function onEnemyDefeated(enemy) {\n  log(enemy.name);\n}",
+      "covers": [
+        "syntax:onEnemyDefeated"
+      ]
     }
   ]
 }

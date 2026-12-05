@@ -28,7 +28,7 @@ import type {
   UnitState,
   VarValue,
 } from '@pt/contracts';
-import { BASE_VARIANT_ID, DEFAULT_LIMITS, STUDENT_ENTRY_POINT, TRACE_SCHEMA_VERSION, selectTests } from '@pt/contracts';
+import { BASE_VARIANT_ID, DEFAULT_LIMITS, STUDENT_ENTRY_POINT, selectTests } from '@pt/contracts';
 import { findAnchors, pickReturnLine } from './anchors';
 import { checkSyntax, hasInfiniteLoop, hasLoop, maskCode } from './fake-syntax';
 import { MiniBattle, initialState, manhattan } from './mini-battle';
@@ -267,7 +267,7 @@ export class FakeEngine implements Engine {
       steps.push({ ...step, seq: steps.length } as TraceStep);
     };
     const finish = (outcome: Outcome, turns: number, reason: string): Trace => ({
-      schemaVersion: TRACE_SCHEMA_VERSION,
+      schemaVersion: level.schemaVersion,
       levelId: level.id,
       difficulty,
       seed,

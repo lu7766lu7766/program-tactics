@@ -8,7 +8,14 @@
 import type { BoardSpec, UnitSpec } from './board';
 import type { ExitTicketReason } from './storage';
 
-export const LEVEL_SCHEMA_VERSION = 1;
+/**
+ * 關卡 schema 版本：1 = 上學期（無生命週期回呼）；2 = 下學期（啟用 onBattleStart／onDamaged／onEnemyDefeated 與 getBoard）。
+ * 引擎依 Level.schemaVersion 決定行為，v1 關卡的行為與 Trace 必須與升版前位元組級一致。
+ */
+export const LEVEL_SCHEMA_VERSIONS = [1, 2] as const;
+export type LevelSchemaVersion = (typeof LEVEL_SCHEMA_VERSIONS)[number];
+/** 最新版本（新關卡的預設值；既有上學期關卡維持 1） */
+export const LEVEL_SCHEMA_VERSION = 2;
 
 export type Course = 'js' | 'gas';
 export type Difficulty = 'normal' | 'hard';
@@ -169,7 +176,7 @@ export interface BattleSpec {
 }
 
 export interface Level {
-  schemaVersion: typeof LEVEL_SCHEMA_VERSION;
+  schemaVersion: LevelSchemaVersion;
   id: string;                // 例如 "js-s1-u04"
   course: Course;
   semester: 1 | 2;
@@ -200,7 +207,8 @@ export type PublicLevel = Omit<Level, 'solution' | 'teacherNotes'>;
 
 /** content/levels/index.json */
 export interface LevelIndex {
-  schemaVersion: typeof LEVEL_SCHEMA_VERSION;
+  /** 索引格式未變，維持 1，與 Level.schemaVersion 脫鉤 */
+  schemaVersion: 1;
   levels: Array<{
     id: string;
     course: Course;

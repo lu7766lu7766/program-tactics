@@ -76,6 +76,37 @@ describe('extractSemanticKeys：語意鍵抽取（兵書覆蓋測試的基礎）
     expect(k).not.toContain('fn:healAmount');
   });
 
+  it('try/catch：TryStatement 抽成 syntax:try，catch 參數不算全域變數', () => {
+    has('try { run(); } catch (err) { log(err); }', 'syntax:try', 'fn:log', 'fn:run');
+    expect(keys('try { f(); } catch (err) { err(); }')).not.toContain('fn:err');
+  });
+
+  it('JSON.xxx、Object.xxx 比照 Math.xxx 記成 fn:，不記成 method:', () => {
+    has('x = JSON.parse(text);', 'fn:JSON.parse');
+    has('x = Object.keys(obj);', 'fn:Object.keys');
+    expect(keys('x = JSON.parse(text);')).not.toContain('method:parse');
+    expect(keys('x = Object.keys(obj);')).not.toContain('method:keys');
+    expect(keys('x = JSON.parse(text);')).not.toContain('prop:parse');
+    // 一般物件的同名方法仍是 method:
+    has('x = list.filter(f); y = cfg.parse(s);', 'method:filter', 'method:parse');
+    has('x = getBoard();', 'fn:getBoard');
+  });
+
+  it('陣列高階方法：filter／map／reduce／find／sort 記成 method:，箭頭函式記成 syntax:arrow', () => {
+    has('a.filter((e) => e.alive).map((e) => e.hp).reduce((s, n) => s + n, 0);', 'method:filter', 'method:map', 'method:reduce', 'syntax:arrow');
+    has('a.find((e) => e.alive); a.sort((p, q) => p.hp - q.hp);', 'method:find', 'method:sort');
+  });
+
+  it('生命週期回呼：宣告 onBattleStart／onDamaged／onEnemyDefeated 抽成 syntax:，且不記成 fn:', () => {
+    const code = 'function onBattleStart() {}\nfunction onDamaged(info) { log(info.damage); }\nfunction onEnemyDefeated(e) {}\nfunction onTurn() { onDamaged({}); }';
+    has(code, 'syntax:onBattleStart', 'syntax:onDamaged', 'syntax:onEnemyDefeated', 'syntax:function');
+    expect(keys(code).filter((k) => k.startsWith('fn:'))).toEqual(['fn:log']);
+    // 只是呼叫、沒有宣告 → 不算 syntax:onDamaged（也因為 local 排除而不記成 fn:）
+    expect(keys('function onTurn() { onDamaged({}); }')).not.toContain('syntax:onDamaged');
+    // 其他名稱的函式宣告不會誤抽
+    expect(keys('function onSomething() {}').filter((k) => k.startsWith('syntax:on'))).toEqual([]);
+  });
+
   it('註解不產生鍵；樣板字串與三元運算式有鍵', () => {
     expect(keys('// 只有註解\n')).toEqual([]);
     has('x = `a${b}`; y = a ? 1 : 2;', 'syntax:template', 'syntax:ternary');

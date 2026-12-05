@@ -5,11 +5,12 @@
 import {
   DEFAULT_LIMITS,
   ENGINE_ERROR_PREFIX,
-  TRACE_SCHEMA_VERSION,
   STUDENT_ENTRY_POINT,
+  STUDENT_LIFECYCLE_HOOKS,
   type ActionFailReason,
   type ActionResult,
   type BattleSpec,
+  type LifecycleHookName,
   type Outcome,
   type RunBattleInput,
   type SandboxLimits,
@@ -19,7 +20,7 @@ import {
   type VarValue,
 } from '@pt/contracts';
 import { runBuiltinAi, manhattan, type AiHost, type BuiltinAi } from './ai';
-import { compileProgram, type CompiledProgram } from './compile';
+import { compileProgram, type CompiledProgram, type EntryBundle } from './compile';
 import { BATTLE_OVER, StepLimitError, describeError } from './errors';
 import { mulberry32 } from './rng';
 import {
@@ -34,11 +35,15 @@ import { formatValue, toVarValue } from './serialize';
 /** 每回合 onTurn 最多被呼叫的次數 */
 export const MAX_ONTURN_CALLS = 4;
 const MAX_LOG_TEXT = 500;
+/** 生命週期回呼內嘗試行動時回傳給學生的說明 */
+const HOOK_NO_ACTION_MESSAGE = '生命週期回呼裡不能行動，請在 onTurn() 行動';
 
 interface ActOutcome {
   result: ActionResult;
   damage?: number;
   crit?: boolean;
+  /** 成功攻擊的目標（戰場上的即時單位；只供引擎內部觸發生命週期回呼，不進 Trace） */
+  target?: UnitState;
 }
 interface TurnState {
   ap: number;
@@ -48,6 +53,10 @@ interface Slot {
   entry: (() => unknown) | null;
   ts: TurnState;
   broken: boolean;
+  /** 生命週期回呼（僅 schemaVersion 2 關卡才會有內容） */
+  hooks: Partial<Record<LifecycleHookName, (...args: unknown[]) => unknown>>;
+  /** 回呼執行期間為 true：getAP() 回傳 0、moveTo／attack 一律被拒（R4） */
+  inHook: boolean;
 }
 type Mode = 'student' | 'enemy';
 
@@ -69,6 +78,8 @@ class BattleSim implements AiHost {
   private readonly apPerTurn: number;
   private readonly enemyAp: number;
   private readonly killedBy = new Map<string, UnitState>();
+  /** schemaVersion >= 2 才啟用生命週期回呼、開戰前建立全部敵方 slot（R1）；v1 維持原流程 */
+  private readonly hooksEnabled: boolean;
 
   private steps: TraceStep[] = [];
   private truncated = false;
@@ -97,6 +108,7 @@ class BattleSim implements AiHost {
     this.apPerTurn = input.actionPointsPerTurn;
     this.enemyAp = input.opponentActionPointsPerTurn ?? this.spec.enemyActionPointsPerTurn;
     this.initialUnits = this.snapshotUnits();
+    this.hooksEnabled = input.level.schemaVersion >= 2;
   }
 
   // ───────────── 對外 ─────────────
@@ -134,6 +146,7 @@ class BattleSim implements AiHost {
       captureVars: true,
       entryName: STUDENT_ENTRY_POINT,
       apiNames: BATTLE_API_NAMES,
+      ...this.extraEntries(),
     });
     if (!compiled.ok) {
       const e = compiled.error;
@@ -153,11 +166,13 @@ class BattleSim implements AiHost {
       entry: null,
       ts: { ap: 0 },
       broken: false,
+      hooks: {},
+      inHook: false,
     };
     this.studentSlot = slot;
     this.loading = true;
     try {
-      const entry = compiled.program.instantiate(slot.rt.hooks, this.buildEnv(student, slot, 'student'));
+      const entry = this.bindProgram(slot, compiled.program.instantiate(slot.rt.hooks, this.buildEnv(student, slot, 'student')));
       if (typeof entry !== 'function') {
         this.pushError(`ReferenceError: ${STUDENT_ENTRY_POINT} is not defined`, null, null);
         this.finish('error', `找不到 ${STUDENT_ENTRY_POINT}() 函式，無法開始戰鬥`, 0);
@@ -169,6 +184,12 @@ class BattleSim implements AiHost {
       return;
     }
     this.loading = false;
+
+    if (this.hooksEnabled) {
+      this.turn = 1;
+      this.runBattleStartHooks();
+      if (this.over) return;
+    }
 
     for (this.turn = 1; this.turn <= this.spec.maxTurns; this.turn++) {
       this.studentPhase();
@@ -229,7 +250,12 @@ class BattleSim implements AiHost {
     const ai = this.spec.enemyAI;
     const code = this.input.opponentCode ?? ('code' in ai ? ai.code : undefined);
     if (code === undefined) return;
-    const r = compileProgram(code, { captureVars: false, entryName: STUDENT_ENTRY_POINT, apiNames: BATTLE_API_NAMES });
+    const r = compileProgram(code, {
+      captureVars: false,
+      entryName: STUDENT_ENTRY_POINT,
+      apiNames: BATTLE_API_NAMES,
+      ...this.extraEntries(),
+    });
     if (r.ok) this.enemyProgram = r.program;
     else {
       this.enemyProgramBroken = true;
@@ -237,27 +263,36 @@ class BattleSim implements AiHost {
     }
   }
 
-  private runEnemyCode(unit: UnitState): void {
-    let slot = this.enemySlots.get(unit.id);
-    if (!slot) {
-      const s: Slot = {
-        rt: new ProgramRuntime(this.limits.maxSteps, { isOver: () => this.over !== null }),
-        entry: null,
-        ts: { ap: 0 },
-        broken: false,
-      };
-      this.enemySlots.set(unit.id, s);
-      slot = s;
-      try {
-        const entry = (this.enemyProgram as CompiledProgram).instantiate(s.rt.hooks, this.buildEnv(unit, s, 'enemy'));
-        if (typeof entry !== 'function') {
-          s.broken = true;
-          this.pushError(`[enemy ${unit.id}] ReferenceError: ${STUDENT_ENTRY_POINT} is not defined`, null, null);
-        } else s.entry = entry as () => unknown;
-      } catch (e) {
-        this.onProgramError(e, s, 'enemy', unit);
-      }
+  /** 取得（必要時建立並載入）某敵方單位的程式實例；v1 延遲到首次輪到該單位，v2 於開戰前一次建立 */
+  private ensureEnemySlot(unit: UnitState): Slot {
+    const existing = this.enemySlots.get(unit.id);
+    if (existing) return existing;
+    const s: Slot = {
+      rt: new ProgramRuntime(this.limits.maxSteps, { isOver: () => this.over !== null }),
+      entry: null,
+      ts: { ap: 0 },
+      broken: false,
+      hooks: {},
+      inHook: false,
+    };
+    this.enemySlots.set(unit.id, s);
+    try {
+      const entry = this.bindProgram(
+        s,
+        (this.enemyProgram as CompiledProgram).instantiate(s.rt.hooks, this.buildEnv(unit, s, 'enemy')),
+      );
+      if (typeof entry !== 'function') {
+        s.broken = true;
+        this.pushError(`[enemy ${unit.id}] ReferenceError: ${STUDENT_ENTRY_POINT} is not defined`, null, null);
+      } else s.entry = entry as () => unknown;
+    } catch (e) {
+      this.onProgramError(e, s, 'enemy', unit);
     }
+    return s;
+  }
+
+  private runEnemyCode(unit: UnitState): void {
+    const slot = this.ensureEnemySlot(unit);
     if (slot.broken || !slot.entry) return;
     slot.ts.ap = this.enemyAp;
     this.runCalls(slot, 'enemy', unit);
@@ -300,6 +335,115 @@ class BattleSim implements AiHost {
 
   private anyEnemyAlive(): boolean {
     return this.units.some((u) => u.team === 'enemy' && u.alive);
+  }
+
+  // ───────────── 生命週期回呼（schemaVersion 2）─────────────
+
+  /** v2 才要求編譯器一併擷取生命週期回呼；v1 回傳空物件 → compileProgram 維持原形 */
+  private extraEntries(): { extraEntries?: readonly string[] } {
+    return this.hooksEnabled ? { extraEntries: STUDENT_LIFECYCLE_HOOKS } : {};
+  }
+
+  /** 把 instantiate 的結果拆成入口函式；v2 同時把回呼存進 slot.hooks */
+  private bindProgram(slot: Slot, result: unknown): unknown {
+    if (!this.hooksEnabled) return result;
+    const bundle = result as EntryBundle;
+    for (const name of STUDENT_LIFECYCLE_HOOKS) {
+      const fn = bundle.hooks[name];
+      if (fn) slot.hooks[name] = fn;
+    }
+    return bundle.entry;
+  }
+
+  /** 開戰前：學生先，再依 id 字典序一次建立全部敵方 slot，最後依序執行敵方 onBattleStart */
+  private runBattleStartHooks(): void {
+    const student = this.student as UnitState;
+    this.fireHook(this.studentSlot as Slot, 'student', student, 'onBattleStart', '開戰準備（onBattleStart）', []);
+    if (this.over || !this.enemyProgram) return;
+    const enemies = this.units.filter((u) => u.team === 'enemy').sort(byId);
+    for (const unit of enemies) this.ensureEnemySlot(unit);
+    for (const unit of enemies) {
+      const slot = this.enemySlots.get(unit.id) as Slot;
+      this.fireHook(slot, 'enemy', unit, 'onBattleStart', '', []);
+    }
+  }
+
+  /**
+   * 執行單一生命週期回呼。學生有定義時先推 event 步驟再執行（讓回呼內的 exec 跟在後面）；敵方不寫任何步驟。
+   * R5：回呼前保存外層步數／行號並重設步數，結束一律還原；例外各自交 onProgramError，不外洩到呼叫者。
+   */
+  private fireHook(
+    slot: Slot,
+    mode: Mode,
+    unit: UnitState,
+    name: LifecycleHookName,
+    detail: string,
+    args: unknown[],
+  ): void {
+    const fn = slot.hooks[name];
+    if (!fn || slot.broken || this.over) return;
+    if (mode === 'student') this.pushEvent(name, unit.id, detail);
+    const savedSteps = slot.rt.steps;
+    const savedLastLine = slot.rt.lastLine;
+    const savedCallLine = slot.rt.callLine;
+    slot.rt.resetSteps();
+    slot.inHook = true;
+    try {
+      fn(...args);
+    } catch (e) {
+      this.onProgramError(e, slot, mode, unit);
+    } finally {
+      slot.inHook = false;
+      slot.rt.steps = savedSteps;
+      slot.rt.lastLine = savedLastLine;
+      slot.rt.callLine = savedCallLine;
+    }
+  }
+
+  private slotOf(unit: UnitState): Slot | null {
+    if (unit === this.student) return this.studentSlot;
+    return this.enemySlots.get(unit.id) ?? null;
+  }
+
+  /**
+   * 成功攻擊後觸發回呼（commit 內，已扣 AP、記錄行動、evaluate 且戰鬥未結束）：
+   * 目標仍存活 → 目標的 onDamaged；目標陣亡 → 兩事件互斥，改對攻擊方陣營存活單位（依 id）觸發 onEnemyDefeated。
+   */
+  private fireAttackHooks(actor: UnitState, out: ActOutcome): void {
+    const target = out.target as UnitState;
+    if (target.alive) {
+      const slot = this.slotOf(target);
+      if (!slot) return;
+      const damage = out.damage ?? 0;
+      this.fireHook(
+        slot,
+        target === this.student ? 'student' : 'enemy',
+        target,
+        'onDamaged',
+        `受到${actor.name}攻擊，扣 ${damage} 點傷害（剩餘 ${target.hp} HP）`,
+        [{ attacker: { ...actor }, damage, crit: out.crit === true, hpAfter: target.hp }],
+      );
+      return;
+    }
+    const allies = this.units.filter((u) => u.alive && u.team === actor.team).sort(byId);
+    for (const unit of allies) {
+      if (this.over) return;
+      const slot = this.slotOf(unit);
+      if (!slot) continue;
+      this.fireHook(
+        slot,
+        unit === this.student ? 'student' : 'enemy',
+        unit,
+        'onEnemyDefeated',
+        `擊倒${target.name}（onEnemyDefeated）`,
+        [{ ...target }],
+      );
+    }
+  }
+
+  private pushEvent(event: LifecycleHookName, unitId: string, detail: string): void {
+    // event 與 action 同級，不受 truncated（maxTraceSteps）影響
+    this.steps.push({ seq: this.steps.length, turn: this.turn, kind: 'event', event, unitId, detail });
   }
 
   // ───────────── 錯誤 ─────────────
@@ -384,7 +528,7 @@ class BattleSim implements AiHost {
   private buildTrace(): Trace {
     const over = this.over ?? { outcome: 'draw' as Outcome, reason: '戰鬥結束', turns: this.turn };
     return {
-      schemaVersion: TRACE_SCHEMA_VERSION,
+      schemaVersion: this.input.level.schemaVersion,
       levelId: this.input.level.id,
       difficulty: this.input.difficulty,
       seed: this.input.seed,
@@ -413,14 +557,21 @@ class BattleSim implements AiHost {
       distance: distanceBetween,
       inRange: (t: unknown) => (t === undefined || t === null ? false : distanceBetween(actor, t) <= actor.range),
       getTurn: () => this.turn,
-      getAP: () => slot.ts.ap,
+      getAP: () => (slot.inHook ? 0 : slot.ts.ap),
+      getBoard: () => ({
+        width: this.board.width,
+        height: this.board.height,
+        obstacles: this.board.obstacles.map((o) => ({ ...o })),
+      }),
       moveTo: (x: unknown, y: unknown): ActionResult => {
+        if (slot.inHook) return this.rejectInHook(mode, actor, line(), 'moveTo', [toVarValue(x), toVarValue(y)]);
         const out = this.performMove(actor, x, y, slot.ts.ap);
         return this.commit(mode, actor, slot.ts, line(), 'moveTo', [toVarValue(x), toVarValue(y)], out);
       },
       attack: (target: unknown): ActionResult => {
-        const out = this.performAttack(actor, target, slot.ts.ap);
         const id = targetId(target);
+        if (slot.inHook) return this.rejectInHook(mode, actor, line(), 'attack', [id !== undefined ? id : toVarValue(target)]);
+        const out = this.performAttack(actor, target, slot.ts.ap);
         return this.commit(mode, actor, slot.ts, line(), 'attack', [id !== undefined ? id : toVarValue(target)], out);
       },
       log: (...values: unknown[]): void => {
@@ -430,7 +581,14 @@ class BattleSim implements AiHost {
     };
   }
 
-  /** 扣 AP、記錄步驟、行動成功時立刻判定勝負 */
+  /** 回呼內嘗試行動：一律 NO_AP、不花 AP、不動戰場；只有學生會留下一筆失敗的 action 步驟 */
+  private rejectInHook(mode: Mode, actor: UnitState, line: number | null, type: 'moveTo' | 'attack', args: VarValue[]): ActionResult {
+    const out = fail('NO_AP', HOOK_NO_ACTION_MESSAGE);
+    if (mode === 'student' && !this.over) this.recordAction(mode, actor, line, type, args, out);
+    return { ...out.result };
+  }
+
+  /** 扣 AP、記錄步驟、行動成功時立刻判定勝負；v2 再觸發生命週期回呼 */
   private commit(
     mode: Mode,
     actor: UnitState,
@@ -444,6 +602,7 @@ class BattleSim implements AiHost {
     ts.ap -= out.result.apSpent;
     this.recordAction(mode, actor, line, type, args, out);
     if (out.result.apSpent > 0) this.evaluate();
+    if (this.hooksEnabled && !this.over && type === 'attack' && out.result.ok && out.target) this.fireAttackHooks(actor, out);
     return { ...out.result };
   }
 
@@ -566,7 +725,7 @@ class BattleSim implements AiHost {
     } else {
       message += `，${target.name}剩下 ${target.hp} HP`;
     }
-    return { result: { ok: true, message, apSpent: 1 }, damage, crit };
+    return { result: { ok: true, message, apSpent: 1 }, damage, crit, target };
   }
 }
 
