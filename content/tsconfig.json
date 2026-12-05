@@ -4,6 +4,6 @@
     "rootDir": ".",
     "outDir": "dist"
   },
-  "include": ["levels/*.json", "toolbox.json", "test"],
+  "include": ["levels/*.json", "toolbox.json", "test", "test/*.json"],
   "references": [{ "path": "../packages/contracts" }, { "path": "../packages/engine" }]
 }
