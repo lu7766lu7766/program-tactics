@@ -2,16 +2,19 @@
  * 從學生程式（標準解、起始碼）用 acorn AST 抽出「語意鍵」，供兵書覆蓋測試比對。
  * 鍵的詞彙（兵書條目的 covers 也用同一套）：
  *   syntax:function|return|let|const|var|if|else|else-if|for|for-of|for-in|while|do-while|break|continue
- *          |array-index|array-literal|object-literal|property-assign|template|arrow|ternary
+ *          |array-index|array-literal|object-literal|property-assign|template|arrow|ternary|try
+ *          |onBattleStart|onDamaged|onEnemyDefeated（宣告名稱屬於 STUDENT_LIFECYCLE_HOOKS 的函式宣告）
  *   （註解 // 不抽鍵：它是沒有 covers 的概念條目）
  *   op:<運算子>（BinaryExpression、LogicalExpression、AssignmentExpression、UpdateExpression、一元 ! 與 -）
- *   fn:<名稱>        呼叫全域函式（自動排除：同檔宣告的函式、變數、參數、onTurn、本關 functionName）；Math.xxx 記成 fn:Math.xxx
+ *   fn:<名稱>        呼叫全域函式（自動排除：同檔宣告的函式、變數、參數、onTurn、生命週期回呼、本關 functionName）；
+ *                    Math.xxx、JSON.xxx、Object.xxx 記成 fn:Math.xxx、fn:JSON.parse、fn:Object.keys
  *   method:<名稱>    呼叫物件的方法（例如 list.push(x) → method:push）
  *   prop:<名稱>      讀寫屬性（obj.hp → prop:hp）以及物件字面值的鍵
  *   value:number|string|boolean|null|undefined
  * 只看語意，不比對兵書的顯示文字。
  */
 import { parse, type Node } from 'acorn';
+import { STUDENT_LIFECYCLE_HOOKS } from '@pt/contracts';
 
 type AnyNode = Node & Record<string, unknown>;
 
@@ -65,6 +68,9 @@ function walk(node: unknown, visit: (n: AnyNode, parent: AnyNode | null) => void
   }
 }
 
+/** 靜態函式命名空間：Math.ceil、JSON.parse、Object.keys 記成 fn:，不記成 method: */
+const NAMESPACE_OBJECTS = new Set(['Math', 'JSON', 'Object']);
+
 export interface SemanticKeyOptions {
   /** 本關任務函式名稱（呼叫它不算兵書的 fn:） */
   functionName?: string;
@@ -78,6 +84,7 @@ export function extractSemanticKeys(code: string, opts: SemanticKeyOptions = {})
   const local = declaredNames(ast);
   if (opts.functionName) local.add(opts.functionName);
   local.add('onTurn');
+  for (const hook of STUDENT_LIFECYCLE_HOOKS) local.add(hook);
   const calleeNodes = new Set<AnyNode>();
 
   walk(ast, (n) => {
@@ -85,6 +92,13 @@ export function extractSemanticKeys(code: string, opts: SemanticKeyOptions = {})
       case 'FunctionDeclaration':
       case 'FunctionExpression':
         keys.add('syntax:function');
+        if (n.type === 'FunctionDeclaration' && n.id) {
+          const name = (n.id as AnyNode).name as string;
+          if ((STUDENT_LIFECYCLE_HOOKS as readonly string[]).includes(name)) keys.add(`syntax:${name}`);
+        }
+        break;
+      case 'TryStatement':
+        keys.add('syntax:try');
         break;
       case 'ArrowFunctionExpression':
         keys.add('syntax:arrow');
@@ -177,7 +191,7 @@ export function extractSemanticKeys(code: string, opts: SemanticKeyOptions = {})
         } else if (callee.type === 'MemberExpression' && !callee.computed) {
           const obj = callee.object as AnyNode;
           const prop = (callee.property as AnyNode).name as string;
-          if (obj.type === 'Identifier' && obj.name === 'Math') keys.add(`fn:Math.${prop}`);
+          if (obj.type === 'Identifier' && NAMESPACE_OBJECTS.has(obj.name as string)) keys.add(`fn:${obj.name as string}.${prop}`);
           else keys.add(`method:${prop}`);
         }
         break;

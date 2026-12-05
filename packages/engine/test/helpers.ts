@@ -1,4 +1,4 @@
-import type { BattleSpec, Level, Point, RunBattleInput, SandboxLimits, Trace, TraceStep, UnitSpec } from '@pt/contracts';
+import type { BattleSpec, Level, LevelSchemaVersion, Point, RunBattleInput, SandboxLimits, Trace, TraceStep, UnitSpec } from '@pt/contracts';
 import example from '../../contracts/examples/js-s1-u04.json';
 import { runBattleSync } from '../src';
 
@@ -24,6 +24,8 @@ export interface CustomBattle {
   win?: BattleSpec['winCondition'];
   maxTurns?: number;
   crit?: { chance: number; multiplier: number };
+  /** 關卡 schemaVersion（預設沿用範例關卡的 1）；2 才啟用生命週期回呼 */
+  schemaVersion?: LevelSchemaVersion;
 }
 
 /** 以範例關卡為底，換掉 normal 戰場 */
@@ -37,7 +39,7 @@ export function makeLevel(c: CustomBattle = {}): Level {
     maxTurns: c.maxTurns ?? 5,
     ...(c.crit ? { rules: { crit: c.crit } } : {}),
   };
-  return { ...exampleLevel, battles: { normal: battle, hard: battle } };
+  return { ...exampleLevel, schemaVersion: c.schemaVersion ?? exampleLevel.schemaVersion, battles: { normal: battle, hard: battle } };
 }
 
 export function battle(
@@ -60,3 +62,10 @@ export function stepsOf<K extends TraceStep['kind']>(t: Trace, kind: K): Step<K>
   return t.steps.filter((s): s is Step<K> => s.kind === kind);
 }
 export const actions = (t: Trace): Step<'action'>[] => stepsOf(t, 'action');
+
+/** schemaVersion 2 關卡的對戰（啟用生命週期回呼與開戰前建立敵方 slot） */
+export const battle2 = (code: string, c: CustomBattle = {}, extra: Parameters<typeof battle>[2] = {}): Trace =>
+  battle(code, { ...c, schemaVersion: 2 }, extra);
+export const events = (t: Trace): Step<'event'>[] => stepsOf(t, 'event');
+export const logs = (t: Trace): string[] => stepsOf(t, 'log').map((l) => l.text);
+export const errors = (t: Trace): string[] => stepsOf(t, 'error').map((e) => e.raw);

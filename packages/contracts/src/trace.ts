@@ -5,9 +5,13 @@
  */
 
 import type { BattleState, UnitState } from './board';
-import type { ActionResult } from './student-api';
+import type { ActionResult, LifecycleHookName } from './student-api';
 
-export const TRACE_SCHEMA_VERSION = 1;
+/** Trace schema 版本：引擎沿用關卡的 Level.schemaVersion（v1 關卡輸出 1 且不含 event 步驟；v2 關卡輸出 2） */
+export const TRACE_SCHEMA_VERSIONS = [1, 2] as const;
+export type TraceSchemaVersion = (typeof TRACE_SCHEMA_VERSIONS)[number];
+/** 最新版本 */
+export const TRACE_SCHEMA_VERSION = 2;
 
 /**
  * JSON 無法表示的值，用標記物件表示，讓前端能和真正的字串區分
@@ -75,12 +79,25 @@ export type TraceStep =
       column: number | null;
       /** 原始錯誤（英文）；中文轉譯一律由 WP2 負責 */
       raw: string;
+    }
+  /**
+   * 學生單位的生命週期事件（僅 schemaVersion 2 關卡）：學生有定義該回呼且被觸發時，先記這一步再執行回呼，
+   * 回呼內的 exec 步驟緊跟其後。不帶 line、不受 truncated 影響；敵方單位不寫 event（避免洩漏對手程式結構）。
+   */
+  | {
+      seq: number;
+      turn: number;
+      kind: 'event';
+      event: LifecycleHookName;
+      unitId: string;
+      /** 中文摘要，例如「受到黃巾兵攻擊，扣 4 點傷害（剩餘 14 HP）」 */
+      detail: string;
     };
 
 export type Outcome = 'win' | 'lose' | 'draw' | 'error' | 'timeout';
 
 export interface Trace {
-  schemaVersion: typeof TRACE_SCHEMA_VERSION;
+  schemaVersion: TraceSchemaVersion;
   levelId: string;
   difficulty: 'normal' | 'hard';
   seed: number;
@@ -89,7 +106,7 @@ export interface Trace {
   code: string;
   initial: BattleState;
   steps: TraceStep[];
-  /** 步數超過 SandboxLimits.maxTraceSteps 時為 true，之後只記 action／enemy／error，不記 exec */
+  /** 步數超過 SandboxLimits.maxTraceSteps 時為 true，之後只記 action／enemy／event／error，不記 exec */
   truncated: boolean;
   result: {
     outcome: Outcome;

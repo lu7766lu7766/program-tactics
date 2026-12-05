@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXIT_TICKET_REASONS, LEVEL_SCHEMA_VERSION, STUDENT_ENTRY_POINT } from '@pt/contracts';
+import { EXIT_TICKET_REASONS, LEVEL_SCHEMA_VERSIONS, STUDENT_ENTRY_POINT } from '@pt/contracts';
 import { BLANK, levelFiles, levelIndex, slides } from './load';
 import { STARTER_WITHOUT_TASK_FUNCTION } from './fixtures';
 
@@ -7,8 +7,8 @@ const CJK = /[一-鿿]/;
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 describe('關卡索引 index.json', () => {
-  it('schemaVersion 正確', () => {
-    expect(levelIndex.schemaVersion).toBe(LEVEL_SCHEMA_VERSION);
+  it('索引格式 schemaVersion 維持 1（與 Level.schemaVersion 脫鉤）', () => {
+    expect(levelIndex.schemaVersion).toBe(1);
   });
 
   it('收錄 levels/ 底下所有關卡檔，且不多不少', () => {
@@ -53,7 +53,10 @@ describe('第一批單位 1–4 都有關卡與講稿', () => {
 
 describe.each(levelFiles.map((f) => [f.file, f.level] as const))('%s 結構驗證', (file, level) => {
   it('schemaVersion、id 與檔名一致、id 補零', () => {
-    expect(level.schemaVersion).toBe(LEVEL_SCHEMA_VERSION);
+    expect(LEVEL_SCHEMA_VERSIONS).toContain(level.schemaVersion);
+    // 上學期維持 1（行為與 Trace 位元組級不變）；下學期一律 2（啟用生命週期回呼與 getBoard）
+    if (level.semester === 2) expect(level.schemaVersion).toBe(2);
+    if (level.semester === 1) expect(level.schemaVersion).toBe(1);
     expect(file).toBe(`${level.id}.json`);
     expect(level.id).toBe(`${level.course}-s${level.semester}-u${pad2(level.unit)}`);
   });

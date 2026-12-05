@@ -62,7 +62,8 @@ export class ReplayModel {
         units = step.units;
       }
       // 敵方步驟的行號指的是「敵方原始碼」（opponentCode），不能拿來標學生的程式
-      const line = step.kind === 'enemy' ? null : step.line;
+      // 生命週期事件（event）沒有行號
+      const line = step.kind === 'enemy' || step.kind === 'event' ? null : step.line;
       frames.push({ index: i + 1, step, units, vars, changedVars: changed, line, actingUnitId: acting, damage, turn: step.turn });
     });
     this.frames = frames;
@@ -131,6 +132,8 @@ export function describeStep(trace: Trace, step: TraceStep | null): string {
       return step.result.ok ? step.result.message : `行動失敗：${step.result.message}`;
     case 'enemy':
       return step.result.ok ? step.result.message : `${unitName(trace, step.unitId)}行動失敗：${step.result.message}`;
+    case 'event':
+      return `事件：${step.detail}`;
     case 'log':
       return `紀錄：${step.text}`;
     case 'error':

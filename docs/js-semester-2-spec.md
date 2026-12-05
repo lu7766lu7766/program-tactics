@@ -83,11 +83,11 @@
      - 呼叫 `moveTo` / `attack` 直接回傳 `{ ok: false, reason: 'NO_AP', apSpent: 0, message: '生命週期回呼裡不能行動，請在 onTurn() 行動' }`，不進入 `performMove` / `performAttack` / `commit`。
      - 學生在回呼內嘗試行動時記錄一筆失敗的 `action` 步驟（時間軸可顯示中文原因）；敵方回呼內嘗試行動一律不記步驟，避免洩漏對手程式有寫回呼。
 2. **步數與錯誤隔離（R5）**：
-   - 每次呼叫回呼前保存外層步數並重設：`const saved = slot.rt.steps; slot.rt.resetSteps(); try { ... } finally { slot.rt.steps = saved; }`。
+   - 每次呼叫回呼前保存外層步數與行號狀態並重設步數：`const savedSteps = slot.rt.steps; const savedLastLine = slot.rt.lastLine; const savedCallLine = slot.rt.callLine; slot.rt.resetSteps(); try { ... } finally { slot.rt.steps = savedSteps; slot.rt.lastLine = savedLastLine; slot.rt.callLine = savedCallLine; }`（避免外層同一句在回呼結束後才報錯時行號被回呼覆寫）。
    - 每個 slot 的回呼各自 `try / catch`，錯誤交給 `onProgramError(e, slot, mode, unit)`，絕不讓敵方回呼的例外冒泡到學生 `attack()` 造成誤判。
 3. **`onBattleStart()`**：
    - 僅 v2 關卡：載入學生程式後、於第 1 回合（`this.turn = 1`）`studentPhase()` 之前執行。
-   - 順序：先學生單位（有定義 `onBattleStart` 則先推 `event` 步驟再執行），再依 `id` 字典序一次建立所有敵方單位的 slot（若有敵方程式）並依序執行其 `onBattleStart`。
+   - 順序：先學生單位（有定義 `onBattleStart` 則先推 `event` 步驟再執行）；接著敵方頂層程式碼全部依 `id` 字典序建立 slot 完畢後，才依 `id` 字典序執行各自的 `onBattleStart`。
    - 學生 `onBattleStart` 出錯 → `outcome: 'error'`、`turns: 1`；敵方出錯 → 該敵方 `slot.broken = true` 並記錄 `[enemy ...]` 錯誤，戰鬥繼續。
 4. **`onDamaged(info)` 與 `onEnemyDefeated(enemy)`（拍板 A、B）**：
    - 統一在 `commit()` 中處理（確保內建 AI 與程式敵人攻擊皆會觸發學生 `onDamaged`），嚴格順序：
@@ -151,7 +151,7 @@
 
 ## 4. JS 下學期 8 單元課綱（`js-s2-u01`～`js-s2-u08`）
 
-共通品質規則：三國「軍令沙盤」世界觀、7 版防照抄變體（`v0..v6`，測資內所有數字必為**整數**）、三層提示（`hints.concept` 第 0 分鐘絕不劇透解答結構）、保底骨架、`sampleBug` 重播可觀察行為必異於 `solution`、對戰平衡符合 `engine.test.ts`（normal AP1 險勝 ≤40%／AP3 至少快 2 回合且剩血 ≥60%；hard AP1 0/5 勝、AP2+ ≥4/5 勝）、`content/slides/js-s2-uXX.md` 7 分鐘講稿、`published: false`（雙簽通過後由使用者決定何時公開）。
+共通品質規則：三國「軍令沙盤」世界觀、7 版防照抄變體（`v0..v6`，測資內所有數字必為**整數**）、三層提示（`hints.concept` 第 0 分鐘絕不劇透解答結構）、保底骨架、`sampleBug` 重播可觀察行為必異於 `solution`、對戰平衡符合 `engine.test.ts`（normal AP1 險勝 ≤40%／AP3 至少快 2 回合且剩血 ≥60%；hard AP1 0/5 勝、AP2+ ≥4/5 勝）、`content/slides/js-s2-uXX.md` 7 分鐘講稿、`published: false`（雙簽通過後由使用者決定何時公開）；所有關卡標準解／起始碼的生命週期回呼一律以 `function` 宣告（以利語意鍵正確抽出）。
 
 | 單元 | 關卡名 | 核心新語法（`toolbox.new`） | 任務函式與回傳規格 | 戰場與特色 |
 |---|---|---|---|---|

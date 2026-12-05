@@ -33,7 +33,7 @@
  * - 傷害 = self.atk；若關卡有 crit 規則則以 seed 決定是否暴擊（見 level.ts LevelRules）。
  */
 
-import type { Point, UnitState } from './board';
+import type { BoardSpec, Point, UnitState } from './board';
 
 export type ActionFailReason =
   | 'NO_AP'            // 行動點用完
@@ -67,7 +67,12 @@ export interface StudentApi {
   distance(a: Point, b: Point): number;
   inRange(target: Point): boolean;  // distance(self, target) <= self.range
   getTurn(): number;
-  getAP(): number;                  // 本回合剩餘 AP
+  getAP(): number;                  // 本回合剩餘 AP（生命週期回呼內固定回傳 0）
+  /**
+   * 棋盤資訊的深拷貝 { width, height, obstacles }（戰鬥中障礙物不變）。
+   * 不同關卡或變體的地圖障礙不同，執行時才透過 getBoard() 讀取。僅 battle 模式可用。
+   */
+  getBoard(): BoardSpec;
 
   // ── 行動（成功各花 1 AP）──
   moveTo(x: number, y: number): ActionResult;
@@ -94,5 +99,26 @@ export const TASK_MODE_GLOBALS = ['distance', 'log'] as const;
  * - 視角反轉：getSelf() 是正在行動的那個敵方單位，getEnemies() 是 player 隊伍。
  * - 每個敵方單位各自執行一次回合（依 id 字典序），共用同一份程式碼但各自的 AP。
  *
- * 下學期的生命週期回呼（onDamaged 等）與 JSON 戰術設定留待 schemaVersion 2，v1 不實作。
+ * 生命週期回呼只在 schemaVersion 2 關卡啟用，見下方 STUDENT_LIFECYCLE_HOOKS。
  */
+
+/**
+ * 生命週期回呼（僅 Level.schemaVersion >= 2 的關卡才會被引擎呼叫；v1 關卡即使宣告了也絕不觸發）：
+ * - onBattleStart()：第 1 回合開始前執行一次，學生先、敵方依 id 字典序。
+ * - onDamaged(info: DamagedEvent)：該單位「受擊後仍存活」時觸發（內建 AI 與程式敵人的攻擊都會觸發）。
+ * - onEnemyDefeated(enemy: UnitView)：己方陣營擊倒敵人時，對攻擊方陣營所有存活且有定義的單位（依 id 字典序）觸發；
+ *   受擊致死不觸發被擊倒者的 onDamaged；最後一擊讓戰鬥結束時不觸發任何回呼。
+ * 回呼內不能行動：getAP() 回傳 0，moveTo／attack 回傳 { ok:false, reason:'NO_AP', apSpent:0 }，請在 onTurn() 行動。
+ */
+export type LifecycleHookName = 'onBattleStart' | 'onDamaged' | 'onEnemyDefeated';
+export const STUDENT_LIFECYCLE_HOOKS = ['onBattleStart', 'onDamaged', 'onEnemyDefeated'] as const;
+
+/** onDamaged 的參數 */
+export interface DamagedEvent {
+  /** 攻擊者（深拷貝） */
+  attacker: UnitView;
+  damage: number;
+  crit: boolean;
+  /** 受擊後剩餘血量（> 0） */
+  hpAfter: number;
+}

@@ -94,6 +94,6 @@ export function snapshotEntries(obj: Record<string, unknown>): Array<[string, un
 
 export const BATTLE_API_NAMES = [
   'getSelf', 'getEnemies', 'getAllies', 'distance', 'inRange', 'getTurn', 'getAP',
-  'moveTo', 'attack', 'log', 'Math',
+  'moveTo', 'attack', 'log', 'Math', 'getBoard',
 ];
 export const TASK_API_NAMES = ['distance', 'log', 'Math'];

@@ -23,8 +23,17 @@ export interface Hooks {
 }
 
 export interface CompiledProgram {
-  /** 執行頂層程式碼並回傳入口函式（找不到則 undefined）。頂層程式碼丟出的錯誤會直接丟出。 */
+  /**
+   * 執行頂層程式碼並回傳入口函式（找不到則 undefined）。頂層程式碼丟出的錯誤會直接丟出。
+   * 編譯時有給 extraEntries 則改回傳 { entry, hooks }（見 EntryBundle）。
+   */
   instantiate(hooks: Hooks, env: Record<string, unknown>): unknown;
+}
+
+/** 有給 extraEntries 時 instantiate 的回傳值：入口函式與各額外進入點（未定義者為 undefined） */
+export interface EntryBundle {
+  entry: ((...args: unknown[]) => unknown) | undefined;
+  hooks: Record<string, ((...args: unknown[]) => unknown) | undefined>;
 }
 
 export type CompileResult = { ok: true; program: CompiledProgram } | { ok: false; error: RawError };
@@ -36,6 +45,12 @@ export interface CompileOptions {
   entryName: string;
   /** 以參數注入的全域名稱（API）；其餘全域會被遮蔽成 undefined */
   apiNames: string[];
+  /**
+   * 額外進入點名稱（例如生命週期回呼 onBattleStart／onDamaged／onEnemyDefeated）。
+   * 未提供時 instantiate 回傳值與原版完全一致（只有入口函式）；
+   * 有提供時改回傳 { entry, hooks: { <name>: 函式或 undefined } }。
+   */
+  extraEntries?: readonly string[];
 }
 
 /** 被遮蔽成 undefined 的瀏覽器／Node 全域（盡力而為；真正的隔離靠 Web Worker） */
@@ -540,10 +555,21 @@ export function compileProgram(code: string, opts: CompileOptions): CompileResul
   if (!parsed.ok) return parsed;
 
   new Instrumenter(opts.captureVars).program(parsed.ast);
+  const extra = opts.extraEntries;
+  if (extra) {
+    for (const name of extra) {
+      if (!IDENT_RE.test(name)) {
+        return { ok: false, error: { raw: `SyntaxError: Invalid function name "${name}"`, line: null, column: null } };
+      }
+    }
+  }
   const body = generate(parsed.ast as unknown as Parameters<typeof generate>[0]);
-  const source =
-    `"use strict";\nreturn (function () {\n${body}\n` +
-    `return typeof ${opts.entryName} === "function" ? ${opts.entryName} : undefined;\n})();`;
+  const ret = extra
+    ? `return { entry: typeof ${opts.entryName} === "function" ? ${opts.entryName} : undefined, hooks: { ` +
+      extra.map((n) => `${n}: typeof ${n} === "function" ? ${n} : undefined`).join(', ') +
+      ` } };`
+    : `return typeof ${opts.entryName} === "function" ? ${opts.entryName} : undefined;`;
+  const source = `"use strict";\nreturn (function () {\n${body}\n${ret}\n})();`;
 
   const apiNames = [...opts.apiNames];
   const shadows = SHADOWED_GLOBALS.filter((n) => !apiNames.includes(n));
