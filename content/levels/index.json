@@ -152,7 +152,7 @@
       "unit": 1,
       "title": "陣列整軍",
       "file": "js-s2-u01.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s2-u02",
@@ -161,7 +161,7 @@
       "unit": 2,
       "title": "戰力盤點",
       "file": "js-s2-u02.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s2-u03",
@@ -170,7 +170,7 @@
       "unit": 3,
       "title": "軍書密令",
       "file": "js-s2-u03.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s2-u04",
@@ -179,7 +179,7 @@
       "unit": 4,
       "title": "負傷反擊",
       "file": "js-s2-u04.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s2-u05",
@@ -188,7 +188,7 @@
       "unit": 5,
       "title": "乘勝追擊",
       "file": "js-s2-u05.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s2-u06",
@@ -197,7 +197,7 @@
       "unit": 6,
       "title": "奇門遁甲",
       "file": "js-s2-u06.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s2-u07",
@@ -206,7 +206,7 @@
       "unit": 7,
       "title": "兵分輕重",
       "file": "js-s2-u07.json",
-      "published": false
+      "published": true
     },
     {
       "id": "js-s2-u08",
@@ -215,7 +215,7 @@
       "unit": 8,
       "title": "官渡聯賽",
       "file": "js-s2-u08.json",
-      "published": false
+      "published": true
     }
   ]
 }
