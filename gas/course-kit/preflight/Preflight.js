@@ -26,10 +26,10 @@ const PREFLIGHT_HEADERS = [
 
 const FALLBACK_PLANS = {
   auth: '若學生無法授權未驗證指令碼：請學校 IT 將本專案 OAuth 用戶端 ID 加入 Google Workspace 管理員後台「受信任應用程式」白名單，或連結至校內 GCP 專案設為「內部（Internal）」應用程式；若仍全面封鎖 Apps Script，前 9 週改以課程網頁工作台（無需 GAS 授權）進行教學。',
-  trigger: '若學生帳號被禁止建立可安裝觸發器：單位 10–11（表單與自動觸發）改由教師主控台統一接收表單並執行批次結算，或改由學生在自訂選單手動點選「結算最新表單回覆」，不依賴 ScriptApp.newTrigger。',
-  mail: '若校方停用 Gmail / MailApp 或隱藏學生 Email：單位 12 改為將個人戰報寫入試算表「測資／戰報」分頁並以 SpreadsheetApp.getUi().alert() 顯示摘要，或改用 Google 試算表內建「通知規則」代替程式寄信。',
-  webapp: '若學生帳號被禁止部署 Web App：單位 13–14（排行榜 Web App）改由教師部署單一共享 Web App，讀取學生設定為「同網域唯讀」的試算表資料，或改用試算表內建圖表與樞紐分析製作排行榜。',
-  worker: '若 HtmlService iframe 的 CSP 封鎖 blob: URL Web Worker：網頁工作台（WP2）改用主執行緒時間切片（async stepper）搭配步數上限執行學生程式；課程單位 13–14 排行榜僅使用 google.script.run 與一般前端 DOM，不使用 Web Worker。',
+  trigger: '若學生帳號被禁止建立可安裝觸發器：單位 8（表單與自動觸發）改由教師主控台統一接收表單並執行批次結算，或改由學生在自訂選單手動點選「結算最新表單回覆」，不依賴 ScriptApp.newTrigger。',
+  mail: '若校方停用 Gmail / MailApp 或隱藏學生 Email：單位 9（寄信通知）改為將個人戰報寫入試算表「測資／戰報」分頁並以 SpreadsheetApp.getUi().alert() 顯示摘要，或改用 Google 試算表內建「通知規則」代替程式寄信。',
+  webapp: '若學生帳號被禁止部署 Web App：單位 10（排行榜 Web App）改由教師部署單一共享 Web App，讀取學生設定為「同網域唯讀」的試算表資料，或改用試算表內建圖表與樞紐分析製作排行榜。',
+  worker: '若 HtmlService iframe 的 CSP 封鎖 blob: URL Web Worker：網頁工作台（WP2）改用主執行緒時間切片（async stepper）搭配步數上限執行學生程式；課程單位 10（排行榜 Web App）僅使用 google.script.run 與一般前端 DOM，不使用 Web Worker。',
 };
 
 function onOpen() {

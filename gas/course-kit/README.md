@@ -1,6 +1,6 @@
 # GAS 課套件（gas/course-kit）
 
-本套件提供高中零基礎 Google Apps Script（GAS）戰棋課程的教學環境、IT 預檢專案、個人練習表範本、單位 1–4 教材與本機 Vitest 驗證。
+本套件提供高中零基礎 Google Apps Script（GAS）戰棋課程的教學環境、IT 預檢專案、個人練習表範本、單位 1–10 教材與本機 Vitest 驗證。
 
 ## 目錄結構
 
@@ -8,8 +8,8 @@
 |---|---|
 | `preflight/` | 獨立的 IT 預檢 GAS 專案（含 `Preflight.js`、`WorkerCheck.html`、`appsscript.json`） |
 | `student-sheet/` | 個人練習表範本的 GAS 專案（`Engine.js`、`StudentCode.js`、`Tests.js`） |
-| `units/u01` ～ `units/u04` | 單位 1–4 教材（起始碼、保底骨架、標準解、測資捷徑、三層提示、7 分鐘講稿） |
-| `test/` | 本機 Vitest 測試與記憶體模擬版 `SpreadsheetApp` |
+| `units/u01` ～ `units/u10` | 單位 1–10 教材（起始碼、保底骨架、標準解、測資捷徑、三層提示、7 分鐘講稿） |
+| `test/` | 本機 Vitest 測試與記憶體模擬版 `SpreadsheetApp` / `MailApp` / `HtmlService` |
 
 ---
 
@@ -106,11 +106,27 @@
 
 ### 步驟 4：課堂實作提醒
 - 單位 1 請預留約 15 分鐘帶領學生完成首次「審查權限 → 進階 → 前往 → 允許」授權流程。
-- 學生只需修改 `StudentCode`；每次修改後存檔並執行 `runTestsU01` ～ `runTestsU04`（或 `runTests('u01')`），即可在 `測資／戰報` 分頁看到中文過關回饋。
+- `Tests.js` 引用 `MailApp`，首次授權時 Google 會要求寄信權限；若學校封鎖寄信，依 IT 預檢降級方案處理。
+- 學生只需修改 `StudentCode`；每次修改後存檔並執行 `runTestsU01` ～ `runTestsU10`（或 `runTests('u01')` ～ `runTests('u10')`），即可在 `測資／戰報` 分頁看到中文過關回饋（全部 10 單元共 28 題測資）。
+
+## 四、單位 1–10 課程與測資一覽
+
+| 單位 | 函式名稱 | 主題 | 測資數 |
+|---|---|---|---|
+| `u01` | `helloHero()` | 環境健檢與 `Logger.log` | 2 |
+| `u02` | `onOpen()` / `endTurn()` | 自訂選單與回合結算 | 2 |
+| `u03` | `moveHeroRight(ss)` | `getRange` / `getValue` / `setValue` 向右移動 | 3 |
+| `u04` | `moveHeroBy(dx, dy, ss)` | 依位移移動並先讀取目標格 | 3 |
+| `u05` | `safeMoveHero(dx, dy, ss)` | 邊界、障礙 `#` 與佔據檢查 | 3 |
+| `u06` | `attackAdjacent(ss)` | 曼哈頓距離與近戰攻擊結算 | 3 |
+| `u07` | `resolveAreaAttack(ss)` | `getValues` / `setValues` 與迴圈範圍攻擊 | 3 |
+| `u08` | `onFormSubmit(e, ss)` | 表單事件驅動與戰報寫入（獨立結算） | 3 |
+| `u09` | `notifyBattleResult(recipient, ss)` | `MailApp` 戰報寄信與配額防呆 | 3 |
+| `u10` | `doGet(e, ss)` | Web App 排行榜與 HTML XSS 跳脫 | 3 |
 
 ---
 
-## 四、本機開發與驗證
+## 五、本機開發與驗證
 
 本套件包含一個記憶體中的二維陣列版 `SpreadsheetApp`（[test/fake-gas.ts](./test/fake-gas.ts)），於專案根目錄執行以下指令即可驗證所有 GAS 腳本與教材：
 
