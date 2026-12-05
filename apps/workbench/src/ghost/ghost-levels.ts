@@ -1,10 +1,10 @@
 /**
  * 幽靈對戰關卡清單（凍結規格 docs/levels-u08-u15-u16-spec.md 第 1、4 節）。
  * 不新增 Level 欄位，由前端以常數定義；這三關的 hard 戰場一律是 1v1 點對稱鏡像競技場
- * （由 ghost-levels.test.ts 讀取關卡檔自動驗證）。
+ * （由 ghost-levels.test.ts 讀取關卡檔自動驗證）；下學期的 js-s2-u04 也是幽靈關。
  */
 
-export const GHOST_LEVEL_IDS = ['js-s1-u08', 'js-s1-u15', 'js-s1-u16'] as const;
+export const GHOST_LEVEL_IDS = ['js-s1-u08', 'js-s1-u15', 'js-s1-u16', 'js-s2-u04'] as const;
 
 export type GhostLevelId = (typeof GHOST_LEVEL_IDS)[number];
 

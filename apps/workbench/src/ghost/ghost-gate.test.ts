@@ -6,8 +6,8 @@ import { GHOST_LEVEL_IDS, batchDifficultyOnLevelChange, isGhostLevel } from './g
 const ghost = (alias: string): GhostEntry => ({ alias, levelId: 'js-s1-u15', codeHash: `h-${alias}`, code: 'x', submittedAt: '2026-12-01T00:00:00.000Z' });
 
 describe('isGhostLevel', () => {
-  it('只有 U8、U15、U16 是幽靈關卡', () => {
-    expect([...GHOST_LEVEL_IDS]).toEqual(['js-s1-u08', 'js-s1-u15', 'js-s1-u16']);
+  it('只有上學期 U8、U15、U16 與下學期 S2-U4 是幽靈關卡', () => {
+    expect([...GHOST_LEVEL_IDS]).toEqual(['js-s1-u08', 'js-s1-u15', 'js-s1-u16', 'js-s2-u04']);
     for (const id of GHOST_LEVEL_IDS) expect(isGhostLevel(id)).toBe(true);
     for (const id of ['js-s1-u01', 'js-s1-u07', 'js-s1-u09', 'js-s1-u14', '', 'js-s2-u15']) expect(isGhostLevel(id)).toBe(false);
   });

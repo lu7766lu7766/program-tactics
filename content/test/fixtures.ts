@@ -37,6 +37,11 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s1-u15': 'me.atk',
   // ── U16 ──
   'js-s1-u16': 'o.x < bestX',
+  // ── 下學期 C2a ──
+  'js-s2-u01': 'maxDist',
+  'js-s2-u02': 'weights[k]',
+  'js-s2-u03': 'data.retreatHp',
+  'js-s2-u04': 'me.maxHp * lowHpPercent',
 };
 
 /**
@@ -128,6 +133,15 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
     replace: ['if (o.y === me.y && o.x > me.x)', 'if (o.x > me.x)'],
     failsHard: ['h1', 'h5'],
   },
+  // ── 下學期 C2a ──
+  // S2-U01：漏掉 e.alive（基本題的敵人都活著），陣亡的敵人在範圍內時會被誤選
+  'js-s2-u01': { replace: ['e.alive && distance', 'distance'], failsHard: ['h1', 'h2'] },
+  // S2-U02：沒有把陣亡的敵人 filter 掉（基本題的敵人都活著），挑戰題有陣亡的敵人時威脅值會算多
+  'js-s2-u02': { replace: ['    .filter((e) => e.alive)\n', ''], failsHard: ['h1', 'h2', 'h5'] },
+  // S2-U03：沒擋 JSON 合法但為 null 的情況（基本題都不是 null），讀 null 的屬性會當機
+  'js-s2-u03': { replace: ['if (data !== null) {', 'if (true) {'], failsHard: ['h1'] },
+  // S2-U04：find 的條件漏了 e.alive（基本題的攻擊者都活著），攻擊者已陣亡時仍會被選中
+  'js-s2-u04': { replace: ['e.id === lastAttackerId && e.alive', 'e.id === lastAttackerId'], failsHard: ['h1', 'h3'] },
 };
 
 /** 天真解：把標準解依該版本的 params 展開後，套用 NAIVE_ANSWERS 的替換（behavior／engine／variants 三支測試共用） */
@@ -165,4 +179,6 @@ export const ANSWER_POSITION_LEVELS: readonly string[] = [
   'js-s1-u14',
   'js-s1-u15',
   'js-s1-u16',
+  // S2-U04：基本題答案是敵人物件（反擊攻擊者或最近的敵人），各版索引與 id 組合互異
+  'js-s2-u04',
 ];

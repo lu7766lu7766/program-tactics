@@ -1,0 +1,2361 @@
+{
+  "schemaVersion": 2,
+  "id": "js-s2-u02",
+  "course": "js",
+  "semester": 2,
+  "unit": 2,
+  "title": "戰力盤點",
+  "concept": "陣列方法接力 map／reduce 與 Object.keys：依權重表把一整隊活著的敵人換算成一個總威脅值",
+  "teacherNotes": [
+    "本關新工具三個：method-map、method-reduce、fn-object-keys；filter 與箭頭函式是上一關教過的複習。重點是「把一串資料一步步變成一個總數」：filter 挑人 → map 換成數字 → reduce 加總",
+    "任務函式 squadThreat(enemies, weights)：weights 是整數權重表（例如 { hp: 2, atk: 5 }），一個敵人的威脅 = 權重表每一項「屬性值 × 權重」的總和；只算還活著的敵人，全隊威脅 = 總和；沒有活人回傳 0。所有測資與結果都是整數",
+    "標準解用 Object.keys 取出屬性名、filter 挑活人、map 內再用一層 reduce 算單一敵人威脅、最外層 reduce 加總；e[k] 是「用變數當屬性名」的中括號讀法，學生最容易寫成 e.k",
+    "挑戰題陷阱：①陣亡的敵人要排除 ②全部陣亡 ③空陣列 ④權重表是空物件 {} ⑤權重用的是 range、move 這類不同屬性。天真解（沒有 filter 掉陣亡敵人）基本題全過、卡在 h1、h2、h5（三題都有陣亡的敵人）",
+    "範例錯誤是 map 內漏乘權重（只把屬性值加起來），測資會錯，戰場上更看得到：預寫好的 onTurn 用 squadThreat 替每個敵人單獨打分，鎖定威脅最高的先打，漏乘權重就會改打錯人",
+    "戰場：雙路戰場（上路坦克型、下路高攻擊的脆皮），標準解依威脅值（血量×1＋攻擊×5）先集火高攻擊的那一路，漏乘權重的版本會先打錯人。困難戰場敵人更硬，1 AP 一定輸",
+    "每位學生的權重數字、屬性組合與敵人數值都不同（題組 vN），舉手時請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：算出「還活著的敵人」的總威脅值（整數）。\n// 規則：\n//   1. enemies 是陣列，每個元素是一個敵人 { id, hp, atk, range, move, alive }\n//   2. weights 是「權重表」物件，例如 { hp: {{wHp}}, atk: {{wAtk}} }：\n//      鍵是敵人的屬性名稱，值是這個屬性每 1 點要算多少威脅\n//   3. 一個敵人的威脅值 = 把權重表裡每一項「敵人的屬性值 × 權重」加起來\n//   4. 陣亡的敵人不算；全隊威脅 = 還活著的敵人的威脅值總和；沒有活人就是 0\n// 範例（一個活著的敵人 hp {{exHp}}、atk {{exAtk}}，weights = { hp: {{wHp}}, atk: {{wAtk}} }）：\n//   {{exHp}} × {{wHp}} + {{exAtk}} × {{wAtk}} = {{exSum}}\n// 新工具（可查右邊「兵書」分頁）：\n//   Object.keys(物件)、陣列.map(轉換函式)、陣列.reduce(累計函式, 起始值)、陣列.filter\nfunction squadThreat(enemies, weights) {\n  // 在這裡算出總威脅值，再 return 它\n  return 0;\n}\n\nconst WEIGHTS = { hp: 1, atk: 5 };\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  let target = null;\n  let best = 0;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    // 一次只算一個敵人：先用 filter 挑出「只有他」的陣列再交給 squadThreat\n    const threat = squadThreat(enemies.filter((x) => x.id === e.id), WEIGHTS);\n    if (threat > best) {\n      best = threat;\n      target = e;\n    }\n  }\n  log(\"全軍威脅\", squadThreat(enemies, WEIGHTS));\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+  "params": {
+    "wHp": 2,
+    "wAtk": 5,
+    "exHp": 6,
+    "exAtk": 3,
+    "exSum": 27
+  },
+  "toolbox": {
+    "new": [
+      "method-map",
+      "method-reduce",
+      "fn-object-keys"
+    ],
+    "review": [
+      "fn-attack",
+      "fn-distance",
+      "fn-getEnemies",
+      "fn-getSelf",
+      "fn-log",
+      "fn-moveTo",
+      "method-filter",
+      "op-add",
+      "op-assign",
+      "op-eq",
+      "op-gt",
+      "op-increment",
+      "op-lt",
+      "op-lte",
+      "op-mul",
+      "prop-alive",
+      "prop-atk",
+      "prop-hp",
+      "prop-id",
+      "prop-length",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "syntax-array-index",
+      "syntax-arrow",
+      "syntax-comment",
+      "syntax-const",
+      "syntax-dot",
+      "syntax-else",
+      "syntax-for",
+      "syntax-function",
+      "syntax-if",
+      "syntax-let",
+      "syntax-object-literal",
+      "syntax-onturn",
+      "syntax-parameter",
+      "syntax-return",
+      "value-null",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "squadThreat",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "3 個敵人（slime-01 hp 13、atk 2；slime-02 hp 6、atk 7；slime-03 hp 4、atk 4），權重 { hp: 6, atk: 1 } → 總威脅 151",
+        "args": [
+          [
+            {
+              "id": "slime-01",
+              "hp": 13,
+              "atk": 2,
+              "range": 1,
+              "move": 2,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "hp": 6,
+              "atk": 7,
+              "range": 3,
+              "move": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "hp": 4,
+              "atk": 4,
+              "range": 3,
+              "move": 3,
+              "alive": true
+            }
+          ],
+          {
+            "hp": 6,
+            "atk": 1
+          }
+        ],
+        "expected": 151,
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "4 個敵人（slime-01 hp 9、atk 2、move 3；slime-02 hp 13、atk 4、move 1；slime-03 hp 12、atk 5、move 1；slime-04 hp 7、atk 2、move 2），權重 { hp: 2, atk: 2, move: 5 } → 總威脅 143",
+        "args": [
+          [
+            {
+              "id": "slime-01",
+              "hp": 9,
+              "atk": 2,
+              "range": 2,
+              "move": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "hp": 13,
+              "atk": 4,
+              "range": 2,
+              "move": 1,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "hp": 12,
+              "atk": 5,
+              "range": 2,
+              "move": 1,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "hp": 7,
+              "atk": 2,
+              "range": 1,
+              "move": 2,
+              "alive": true
+            }
+          ],
+          {
+            "hp": 2,
+            "atk": 2,
+            "move": 5
+          }
+        ],
+        "expected": 143,
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "1 個敵人（slime-01 atk 6、range 2、move 3），權重 { atk: 5, range: 5, move: 1 } → 總威脅 43",
+        "args": [
+          [
+            {
+              "id": "slime-01",
+              "hp": 12,
+              "atk": 6,
+              "range": 2,
+              "move": 3,
+              "alive": true
+            }
+          ],
+          {
+            "atk": 5,
+            "range": 5,
+            "move": 1
+          }
+        ],
+        "expected": 43,
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "陣亡的敵人不算：slime-01（已陣亡） hp 0、atk 2；slime-02 hp 4、atk 3；slime-03（已陣亡） hp 0、atk 3；slime-04 hp 11、atk 6，權重 { hp: 3, atk: 6 } → 總威脅 99",
+        "args": [
+          [
+            {
+              "id": "slime-01",
+              "hp": 0,
+              "atk": 2,
+              "range": 1,
+              "move": 1,
+              "alive": false
+            },
+            {
+              "id": "slime-02",
+              "hp": 4,
+              "atk": 3,
+              "range": 1,
+              "move": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "hp": 0,
+              "atk": 3,
+              "range": 3,
+              "move": 3,
+              "alive": false
+            },
+            {
+              "id": "slime-04",
+              "hp": 11,
+              "atk": 6,
+              "range": 1,
+              "move": 2,
+              "alive": true
+            }
+          ],
+          {
+            "hp": 3,
+            "atk": 6
+          }
+        ],
+        "expected": 99,
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "全部都陣亡 → 總威脅 0（3 個敵人）",
+        "args": [
+          [
+            {
+              "id": "slime-01",
+              "hp": 0,
+              "atk": 7,
+              "range": 3,
+              "move": 1,
+              "alive": false
+            },
+            {
+              "id": "slime-02",
+              "hp": 0,
+              "atk": 1,
+              "range": 1,
+              "move": 1,
+              "alive": false
+            },
+            {
+              "id": "slime-03",
+              "hp": 0,
+              "atk": 2,
+              "range": 3,
+              "move": 3,
+              "alive": false
+            }
+          ],
+          {
+            "hp": 4,
+            "atk": 4
+          }
+        ],
+        "expected": 0,
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "沒有任何敵人（空陣列），權重 { hp: 1, atk: 6 } → 總威脅 0",
+        "args": [
+          [],
+          {
+            "hp": 1,
+            "atk": 6
+          }
+        ],
+        "expected": 0,
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "權重表是空物件 {}，敵人再多威脅也是 0（3 個活著的敵人）→ 0",
+        "args": [
+          [
+            {
+              "id": "slime-01",
+              "hp": 3,
+              "atk": 3,
+              "range": 2,
+              "move": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "hp": 6,
+              "atk": 6,
+              "range": 2,
+              "move": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "hp": 9,
+              "atk": 4,
+              "range": 3,
+              "move": 1,
+              "alive": true
+            }
+          ],
+          {}
+        ],
+        "expected": 0,
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "權重用的是 range、move：slime-01 range 1、move 2；slime-02（已陣亡） range 2、move 3；slime-03 range 1、move 1；slime-04 range 1、move 2；slime-05（已陣亡） range 3、move 2，權重 { range: 3, move: 1 } → 總威脅 14",
+        "args": [
+          [
+            {
+              "id": "slime-01",
+              "hp": 4,
+              "atk": 6,
+              "range": 1,
+              "move": 2,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "hp": 0,
+              "atk": 5,
+              "range": 2,
+              "move": 3,
+              "alive": false
+            },
+            {
+              "id": "slime-03",
+              "hp": 3,
+              "atk": 5,
+              "range": 1,
+              "move": 1,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "hp": 9,
+              "atk": 1,
+              "range": 1,
+              "move": 2,
+              "alive": true
+            },
+            {
+              "id": "slime-05",
+              "hp": 0,
+              "atk": 4,
+              "range": 3,
+              "move": 2,
+              "alive": false
+            }
+          ],
+          {
+            "range": 3,
+            "move": 1
+          }
+        ],
+        "expected": 14,
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "wHp": 1,
+          "wAtk": 4,
+          "exHp": 8,
+          "exAtk": 2,
+          "exSum": 16
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "3 個敵人（archer-01 atk 7、range 3；archer-02 atk 5、range 1；archer-03 atk 2、range 2），權重 { atk: 3, range: 6 } → 總威脅 78",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 4,
+                  "atk": 7,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 5,
+                  "atk": 5,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 8,
+                  "atk": 2,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 3,
+                "range": 6
+              }
+            ],
+            "expected": 78,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "4 個敵人（archer-01 atk 6、range 3、move 1；archer-02 atk 2、range 1、move 2；archer-03 atk 5、range 2、move 1；archer-04 atk 4、range 1、move 3），權重 { atk: 2, range: 1, move: 6 } → 總威脅 83",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 12,
+                  "atk": 6,
+                  "range": 3,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 6,
+                  "atk": 2,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 7,
+                  "atk": 5,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "hp": 13,
+                  "atk": 4,
+                  "range": 1,
+                  "move": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 2,
+                "range": 1,
+                "move": 6
+              }
+            ],
+            "expected": 83,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "1 個敵人（archer-01 hp 10、range 2），權重 { hp: 2, range: 6 } → 總威脅 32",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 10,
+                  "atk": 4,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 2,
+                "range": 6
+              }
+            ],
+            "expected": 32,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人不算：archer-01（已陣亡） atk 7、range 1；archer-02（已陣亡） atk 5、range 3；archer-03 atk 4、range 2；archer-04 atk 3、range 2，權重 { atk: 6, range: 2 } → 總威脅 50",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 0,
+                  "atk": 7,
+                  "range": 1,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 0,
+                  "atk": 5,
+                  "range": 3,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 8,
+                  "atk": 4,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "hp": 5,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 6,
+                "range": 2
+              }
+            ],
+            "expected": 50,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "全部都陣亡 → 總威脅 0（3 個敵人）",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 2,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 0,
+                  "atk": 7,
+                  "range": 3,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 0,
+                  "atk": 3,
+                  "range": 3,
+                  "move": 2,
+                  "alive": false
+                }
+              ],
+              {
+                "atk": 2,
+                "range": 1
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列），權重 { atk: 5, range: 2 } → 總威脅 0",
+            "args": [
+              [],
+              {
+                "atk": 5,
+                "range": 2
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "權重表是空物件 {}，敵人再多威脅也是 0（3 個活著的敵人）→ 0",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 11,
+                  "atk": 2,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 4,
+                  "atk": 6,
+                  "range": 1,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 12,
+                  "atk": 3,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {}
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "權重用的是 range、move：archer-01 range 2、move 3；archer-02（已陣亡） range 2、move 3；archer-03（已陣亡） range 2、move 2；archer-04 range 3、move 2；archer-05 range 2、move 2，權重 { range: 1, move: 3 } → 總威脅 28",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 14,
+                  "atk": 2,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 0,
+                  "atk": 2,
+                  "range": 2,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 0,
+                  "atk": 7,
+                  "range": 2,
+                  "move": 2,
+                  "alive": false
+                },
+                {
+                  "id": "archer-04",
+                  "hp": 13,
+                  "atk": 6,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-05",
+                  "hp": 7,
+                  "atk": 2,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "range": 1,
+                "move": 3
+              }
+            ],
+            "expected": 28,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "wHp": 3,
+          "wAtk": 2,
+          "exHp": 5,
+          "exAtk": 4,
+          "exSum": 23
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "3 個敵人（knight-01 hp 3、atk 1；knight-02 hp 10、atk 3；knight-03 hp 3、atk 6），權重 { hp: 5, atk: 2 } → 總威脅 100",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 3,
+                  "atk": 1,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 10,
+                  "atk": 3,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 3,
+                  "atk": 6,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 5,
+                "atk": 2
+              }
+            ],
+            "expected": 100,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "4 個敵人（knight-01 hp 5、atk 1、move 2；knight-02 hp 3、atk 3、move 2；knight-03 hp 8、atk 7、move 1；knight-04 hp 4、atk 2、move 2），權重 { hp: 4, atk: 3, move: 2 } → 總威脅 133",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 5,
+                  "atk": 1,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 3,
+                  "atk": 3,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 8,
+                  "atk": 7,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "hp": 4,
+                  "atk": 2,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 4,
+                "atk": 3,
+                "move": 2
+              }
+            ],
+            "expected": 133,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "1 個敵人（knight-01 hp 7、atk 7、range 3），權重 { hp: 5, atk: 1, range: 1 } → 總威脅 45",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 7,
+                  "atk": 7,
+                  "range": 3,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 5,
+                "atk": 1,
+                "range": 1
+              }
+            ],
+            "expected": 45,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人不算：knight-01（已陣亡） hp 0、atk 1、move 2；knight-02 hp 11、atk 5、move 2；knight-03 hp 13、atk 2、move 2；knight-04（已陣亡） hp 0、atk 2、move 2，權重 { hp: 3, atk: 3, move: 1 } → 總威脅 97",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 1,
+                  "move": 2,
+                  "alive": false
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 11,
+                  "atk": 5,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 13,
+                  "atk": 2,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "hp": 0,
+                  "atk": 2,
+                  "range": 2,
+                  "move": 2,
+                  "alive": false
+                }
+              ],
+              {
+                "hp": 3,
+                "atk": 3,
+                "move": 1
+              }
+            ],
+            "expected": 97,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "全部都陣亡 → 總威脅 0（3 個敵人）",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 0,
+                  "atk": 2,
+                  "range": 1,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 0,
+                  "atk": 2,
+                  "range": 1,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 3,
+                  "move": 2,
+                  "alive": false
+                }
+              ],
+              {
+                "hp": 1,
+                "atk": 2,
+                "move": 4
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列），權重 { hp: 2, atk: 2, move: 3 } → 總威脅 0",
+            "args": [
+              [],
+              {
+                "hp": 2,
+                "atk": 2,
+                "move": 3
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "權重表是空物件 {}，敵人再多威脅也是 0（3 個活著的敵人）→ 0",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 14,
+                  "atk": 7,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 12,
+                  "atk": 5,
+                  "range": 3,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 11,
+                  "atk": 1,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {}
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "權重用的是 range、move：knight-01 range 2、move 1；knight-02 range 1、move 3；knight-03（已陣亡） range 3、move 3；knight-04（已陣亡） range 3、move 3；knight-05 range 1、move 3，權重 { range: 3, move: 4 } → 總威脅 40",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 14,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 7,
+                  "atk": 4,
+                  "range": 1,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 0,
+                  "atk": 7,
+                  "range": 3,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "knight-04",
+                  "hp": 0,
+                  "atk": 2,
+                  "range": 3,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "knight-05",
+                  "hp": 3,
+                  "atk": 3,
+                  "range": 1,
+                  "move": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "range": 3,
+                "move": 4
+              }
+            ],
+            "expected": 40,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "wHp": 2,
+          "wAtk": 3,
+          "exHp": 7,
+          "exAtk": 5,
+          "exSum": 29
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "3 個敵人（slime-01 atk 1、range 3；slime-02 atk 4、range 1；slime-03 atk 2、range 3），權重 { atk: 3, range: 3 } → 總威脅 42",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 8,
+                  "atk": 1,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 11,
+                  "atk": 4,
+                  "range": 1,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 13,
+                  "atk": 2,
+                  "range": 3,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 3,
+                "range": 3
+              }
+            ],
+            "expected": 42,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "4 個敵人（slime-01 atk 6、range 3、move 2；slime-02 atk 2、range 1、move 1；slime-03 atk 2、range 1、move 3；slime-04 atk 4、range 2、move 2），權重 { atk: 6, range: 6, move: 6 } → 總威脅 174",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 4,
+                  "atk": 6,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 13,
+                  "atk": 2,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 7,
+                  "atk": 2,
+                  "range": 1,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "hp": 14,
+                  "atk": 4,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 6,
+                "range": 6,
+                "move": 6
+              }
+            ],
+            "expected": 174,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "1 個敵人（slime-01 atk 4、move 1），權重 { atk: 2, move: 5 } → 總威脅 13",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 14,
+                  "atk": 4,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 2,
+                "move": 5
+              }
+            ],
+            "expected": 13,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人不算：slime-01（已陣亡） atk 7、range 1、move 3；slime-02（已陣亡） atk 3、range 2、move 1；slime-03 atk 3、range 2、move 2；slime-04 atk 3、range 2、move 2，權重 { atk: 3, range: 6, move: 4 } → 總威脅 58",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 0,
+                  "atk": 7,
+                  "range": 1,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 0,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 4,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "hp": 3,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 3,
+                "range": 6,
+                "move": 4
+              }
+            ],
+            "expected": 58,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "全部都陣亡 → 總威脅 0（3 個敵人）",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 0,
+                  "atk": 6,
+                  "range": 3,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 0,
+                  "atk": 5,
+                  "range": 1,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 1,
+                  "move": 1,
+                  "alive": false
+                }
+              ],
+              {
+                "atk": 2,
+                "range": 1,
+                "move": 6
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列），權重 { atk: 2, range: 4, move: 1 } → 總威脅 0",
+            "args": [
+              [],
+              {
+                "atk": 2,
+                "range": 4,
+                "move": 1
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "權重表是空物件 {}，敵人再多威脅也是 0（3 個活著的敵人）→ 0",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 3,
+                  "atk": 7,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 5,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 8,
+                  "atk": 5,
+                  "range": 1,
+                  "move": 3,
+                  "alive": true
+                }
+              ],
+              {}
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "權重用的是 range、move：slime-01 range 2、move 1；slime-02（已陣亡） range 3、move 1；slime-03 range 2、move 2；slime-04 range 1、move 1；slime-05（已陣亡） range 3、move 1，權重 { range: 1, move: 1 } → 總威脅 9",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 9,
+                  "atk": 7,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 0,
+                  "atk": 2,
+                  "range": 3,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 14,
+                  "atk": 5,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "hp": 10,
+                  "atk": 3,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "hp": 0,
+                  "atk": 5,
+                  "range": 3,
+                  "move": 1,
+                  "alive": false
+                }
+              ],
+              {
+                "range": 1,
+                "move": 1
+              }
+            ],
+            "expected": 9,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "wHp": 4,
+          "wAtk": 1,
+          "exHp": 9,
+          "exAtk": 3,
+          "exSum": 39
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "3 個敵人（archer-01 hp 6、range 1；archer-02 hp 6、range 2；archer-03 hp 6、range 3），權重 { hp: 1, range: 2 } → 總威脅 30",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 6,
+                  "atk": 1,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 6,
+                  "atk": 4,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 6,
+                  "atk": 6,
+                  "range": 3,
+                  "move": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 1,
+                "range": 2
+              }
+            ],
+            "expected": 30,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "4 個敵人（archer-01 hp 4、range 2、move 1；archer-02 hp 8、range 1、move 2；archer-03 hp 9、range 2、move 2；archer-04 hp 3、range 1、move 1），權重 { hp: 1, range: 1, move: 3 } → 總威脅 48",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 4,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 8,
+                  "atk": 7,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 9,
+                  "atk": 5,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "hp": 3,
+                  "atk": 1,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 1,
+                "range": 1,
+                "move": 3
+              }
+            ],
+            "expected": 48,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "1 個敵人（archer-01 hp 9、atk 6），權重 { hp: 1, atk: 1 } → 總威脅 15",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 9,
+                  "atk": 6,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 1,
+                "atk": 1
+              }
+            ],
+            "expected": 15,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人不算：archer-01（已陣亡） hp 0、range 1；archer-02 hp 5、range 1；archer-03（已陣亡） hp 0、range 1；archer-04 hp 9、range 3，權重 { hp: 5, range: 2 } → 總威脅 78",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 1,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 5,
+                  "atk": 1,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 0,
+                  "atk": 5,
+                  "range": 1,
+                  "move": 2,
+                  "alive": false
+                },
+                {
+                  "id": "archer-04",
+                  "hp": 9,
+                  "atk": 7,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 5,
+                "range": 2
+              }
+            ],
+            "expected": 78,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "全部都陣亡 → 總威脅 0（3 個敵人）",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 0,
+                  "atk": 4,
+                  "range": 2,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 0,
+                  "atk": 5,
+                  "range": 2,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 0,
+                  "atk": 6,
+                  "range": 3,
+                  "move": 3,
+                  "alive": false
+                }
+              ],
+              {
+                "hp": 4,
+                "range": 5
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列），權重 { hp: 6, range: 6 } → 總威脅 0",
+            "args": [
+              [],
+              {
+                "hp": 6,
+                "range": 6
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "權重表是空物件 {}，敵人再多威脅也是 0（3 個活著的敵人）→ 0",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 3,
+                  "atk": 7,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 9,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 14,
+                  "atk": 1,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                }
+              ],
+              {}
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "權重用的是 range、move：archer-01（已陣亡） range 3、move 2；archer-02 range 2、move 2；archer-03 range 1、move 1；archer-04（已陣亡） range 3、move 1；archer-05 range 1、move 1，權重 { range: 4, move: 2 } → 總威脅 24",
+            "args": [
+              [
+                {
+                  "id": "archer-01",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 3,
+                  "move": 2,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "hp": 4,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "hp": 6,
+                  "atk": 2,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "hp": 0,
+                  "atk": 3,
+                  "range": 3,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "archer-05",
+                  "hp": 11,
+                  "atk": 7,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "range": 4,
+                "move": 2
+              }
+            ],
+            "expected": 24,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "wHp": 1,
+          "wAtk": 6,
+          "exHp": 4,
+          "exAtk": 2,
+          "exSum": 16
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "3 個敵人（knight-01 hp 5、atk 5；knight-02 hp 6、atk 4；knight-03 hp 5、atk 6），權重 { hp: 6, atk: 2 } → 總威脅 126",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 5,
+                  "atk": 5,
+                  "range": 3,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 6,
+                  "atk": 4,
+                  "range": 1,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 5,
+                  "atk": 6,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 6,
+                "atk": 2
+              }
+            ],
+            "expected": 126,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "4 個敵人（knight-01 hp 3、atk 4、range 2；knight-02 hp 11、atk 2、range 2；knight-03 hp 4、atk 1、range 2；knight-04 hp 12、atk 4、range 3），權重 { hp: 2, atk: 1, range: 1 } → 總威脅 80",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 3,
+                  "atk": 4,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 11,
+                  "atk": 2,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 4,
+                  "atk": 1,
+                  "range": 2,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "hp": 12,
+                  "atk": 4,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 2,
+                "atk": 1,
+                "range": 1
+              }
+            ],
+            "expected": 80,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "1 個敵人（knight-01 atk 2、range 1），權重 { atk: 4, range: 2 } → 總威脅 10",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 3,
+                  "atk": 2,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 4,
+                "range": 2
+              }
+            ],
+            "expected": 10,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人不算：knight-01 hp 4、atk 3、range 3；knight-02（已陣亡） hp 0、atk 3、range 2；knight-03 hp 6、atk 5、range 3；knight-04（已陣亡） hp 0、atk 3、range 1，權重 { hp: 3, atk: 1, range: 3 } → 總威脅 56",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 4,
+                  "atk": 3,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 0,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 6,
+                  "atk": 5,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "hp": 0,
+                  "atk": 3,
+                  "range": 1,
+                  "move": 3,
+                  "alive": false
+                }
+              ],
+              {
+                "hp": 3,
+                "atk": 1,
+                "range": 3
+              }
+            ],
+            "expected": 56,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "全部都陣亡 → 總威脅 0（3 個敵人）",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 3,
+                  "move": 2,
+                  "alive": false
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 0,
+                  "atk": 6,
+                  "range": 1,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 2,
+                  "move": 3,
+                  "alive": false
+                }
+              ],
+              {
+                "hp": 4,
+                "atk": 6,
+                "range": 4
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列），權重 { hp: 1, atk: 2, range: 1 } → 總威脅 0",
+            "args": [
+              [],
+              {
+                "hp": 1,
+                "atk": 2,
+                "range": 1
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "權重表是空物件 {}，敵人再多威脅也是 0（3 個活著的敵人）→ 0",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 7,
+                  "atk": 2,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 13,
+                  "atk": 7,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 10,
+                  "atk": 5,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {}
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "權重用的是 range、move：knight-01 range 3、move 3；knight-02 range 2、move 3；knight-03（已陣亡） range 1、move 1；knight-04 range 3、move 3；knight-05（已陣亡） range 1、move 2，權重 { range: 5, move: 1 } → 總威脅 49",
+            "args": [
+              [
+                {
+                  "id": "knight-01",
+                  "hp": 3,
+                  "atk": 7,
+                  "range": 3,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "hp": 9,
+                  "atk": 5,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "hp": 0,
+                  "atk": 6,
+                  "range": 1,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "knight-04",
+                  "hp": 8,
+                  "atk": 3,
+                  "range": 3,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-05",
+                  "hp": 0,
+                  "atk": 4,
+                  "range": 1,
+                  "move": 2,
+                  "alive": false
+                }
+              ],
+              {
+                "range": 5,
+                "move": 1
+              }
+            ],
+            "expected": 49,
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "wHp": 5,
+          "wAtk": 2,
+          "exHp": 3,
+          "exAtk": 6,
+          "exSum": 27
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "3 個敵人（slime-01 atk 4、move 1；slime-02 atk 2、move 3；slime-03 atk 1、move 3），權重 { atk: 4, move: 1 } → 總威脅 35",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 9,
+                  "atk": 4,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 8,
+                  "atk": 2,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 8,
+                  "atk": 1,
+                  "range": 3,
+                  "move": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 4,
+                "move": 1
+              }
+            ],
+            "expected": 35,
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "4 個敵人（slime-01 atk 4、move 2；slime-02 atk 1、move 3；slime-03 atk 3、move 1；slime-04 atk 1、move 1），權重 { atk: 5, move: 5 } → 總威脅 80",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 5,
+                  "atk": 4,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 6,
+                  "atk": 1,
+                  "range": 2,
+                  "move": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 13,
+                  "atk": 3,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "hp": 12,
+                  "atk": 1,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 5,
+                "move": 5
+              }
+            ],
+            "expected": 80,
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "1 個敵人（slime-01 hp 3、atk 4、move 1），權重 { hp: 1, atk: 5, move: 1 } → 總威脅 24",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 3,
+                  "atk": 4,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {
+                "hp": 1,
+                "atk": 5,
+                "move": 1
+              }
+            ],
+            "expected": 24,
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人不算：slime-01 atk 1、move 2；slime-02（已陣亡） atk 4、move 1；slime-03（已陣亡） atk 3、move 2；slime-04 atk 7、move 2，權重 { atk: 2, move: 3 } → 總威脅 28",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 9,
+                  "atk": 1,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 0,
+                  "atk": 4,
+                  "range": 3,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 0,
+                  "atk": 3,
+                  "range": 3,
+                  "move": 2,
+                  "alive": false
+                },
+                {
+                  "id": "slime-04",
+                  "hp": 4,
+                  "atk": 7,
+                  "range": 1,
+                  "move": 2,
+                  "alive": true
+                }
+              ],
+              {
+                "atk": 2,
+                "move": 3
+              }
+            ],
+            "expected": 28,
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "全部都陣亡 → 總威脅 0（3 個敵人）",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 0,
+                  "atk": 6,
+                  "range": 2,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 0,
+                  "atk": 5,
+                  "range": 3,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 3,
+                  "move": 2,
+                  "alive": false
+                }
+              ],
+              {
+                "atk": 1,
+                "move": 6
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列），權重 { atk: 2, move: 2 } → 總威脅 0",
+            "args": [
+              [],
+              {
+                "atk": 2,
+                "move": 2
+              }
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "權重表是空物件 {}，敵人再多威脅也是 0（3 個活著的敵人）→ 0",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 10,
+                  "atk": 3,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 11,
+                  "atk": 5,
+                  "range": 3,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 7,
+                  "atk": 5,
+                  "range": 1,
+                  "move": 1,
+                  "alive": true
+                }
+              ],
+              {}
+            ],
+            "expected": 0,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "權重用的是 range、move：slime-01 range 2、move 1；slime-02（已陣亡） range 3、move 1；slime-03（已陣亡） range 1、move 3；slime-04 range 3、move 2；slime-05 range 1、move 3，權重 { range: 3, move: 1 } → 總威脅 24",
+            "args": [
+              [
+                {
+                  "id": "slime-01",
+                  "hp": 10,
+                  "atk": 7,
+                  "range": 2,
+                  "move": 1,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "hp": 0,
+                  "atk": 1,
+                  "range": 3,
+                  "move": 1,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "hp": 0,
+                  "atk": 4,
+                  "range": 1,
+                  "move": 3,
+                  "alive": false
+                },
+                {
+                  "id": "slime-04",
+                  "hp": 10,
+                  "atk": 5,
+                  "range": 3,
+                  "move": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "hp": 6,
+                  "atk": 1,
+                  "range": 1,
+                  "move": 3,
+                  "alive": true
+                }
+              ],
+              {
+                "range": 3,
+                "move": 1
+              }
+            ],
+            "expected": 24,
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "這題要把「很多個敵人」變成「一個總數」。陣列有三個好用的方法接力：filter 先挑人、map 把每個人換成一個數字、reduce 再把一排數字加成一個總和。\n語法示範（點數卡，不是這題的完整寫法）：cards.map((c) => c.points * 2) 會把每張卡換成「點數的兩倍」；[1, 2, 3].reduce((sum, n) => sum + n, 0) 會得到 6，最後那個 0 是從 0 開始累加。\n權重表是一個物件，鍵是屬性名稱。Object.keys(物件) 會把所有鍵名收集成陣列；想用「變數裡的名字」去讀屬性，要寫 e[k]（中括號），不是 e.k。\n範例：一個活著的敵人 hp {{exHp}}、atk {{exAtk}}，權重 { hp: {{wHp}}, atk: {{wAtk}} } → 威脅 {{exSum}}。",
+    "pseudo": "1. 先用 Object.keys(weights) 取得「要計分的屬性名稱」陣列 keys\n2. enemies.filter(...)：只留下 e.alive 的敵人\n3. .map(...)：把每個敵人換成他的威脅值——用 keys.reduce 走過每個屬性名 k，累加 e[k] × weights[k]（起始值 0）\n4. .reduce(...)：把所有敵人的威脅值加起來（起始值 0），這樣沒有活人時自然得到 0\n5. 把結果 return 出去",
+    "fillIn": "const keys = Object.keys(weights);\nreturn enemies\n  .filter((e) => e.alive)\n  .map((e) => keys.reduce((sum, k) => sum + e[k] * ____, 0))\n  .reduce((total, t) => total + t, 0);"
+  },
+  "skeleton": {
+    "code": "function squadThreat(enemies, weights) {\n  const keys = Object.keys(weights);\n  return enemies\n    .filter((e) => e.alive)\n    .map((e) => keys.reduce((sum, k) => sum + e[k] * /*__*/, 0))\n    .reduce((total, t) => total + t, 0);\n}\n\nconst WEIGHTS = { hp: 1, atk: 5 };\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  let target = null;\n  let best = 0;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    // 一次只算一個敵人：先用 filter 挑出「只有他」的陣列再交給 squadThreat\n    const threat = squadThreat(enemies.filter((x) => x.id === e.id), WEIGHTS);\n    if (threat > best) {\n      best = threat;\n      target = e;\n    }\n  }\n  log(\"全軍威脅\", squadThreat(enemies, WEIGHTS));\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "actionPoints": 1,
+    "blankLine": 5
+  },
+  "sampleBug": {
+    "code": "function squadThreat(enemies, weights) {\n  const keys = Object.keys(weights);\n  return enemies\n    .filter((e) => e.alive)\n    .map((e) => keys.reduce((sum, k) => sum + e[k], 0))\n    .reduce((total, t) => total + t, 0);\n}\n\nconst WEIGHTS = { hp: 1, atk: 5 };\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  let target = null;\n  let best = 0;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    // 一次只算一個敵人：先用 filter 挑出「只有他」的陣列再交給 squadThreat\n    const threat = squadThreat(enemies.filter((x) => x.id === e.id), WEIGHTS);\n    if (threat > best) {\n      best = threat;\n      target = e;\n    }\n  }\n  log(\"全軍威脅\", squadThreat(enemies, WEIGHTS));\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "seed": 2201,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 5,
+    "expectedReason": "other"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 8,
+        "height": 5,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 24,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾盾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 0
+        },
+        {
+          "id": "archer-01",
+          "name": "黃巾弓手",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 3,
+          "range": 2,
+          "move": 1,
+          "x": 5,
+          "y": 4
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 18
+    },
+    "hard": {
+      "board": {
+        "width": 8,
+        "height": 5,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 20,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾盾兵",
+          "team": "enemy",
+          "hp": 12,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 0
+        },
+        {
+          "id": "archer-01",
+          "name": "黃巾弓手",
+          "team": "enemy",
+          "hp": 6,
+          "atk": 4,
+          "range": 2,
+          "move": 1,
+          "x": 5,
+          "y": 4
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 20
+    }
+  },
+  "solution": "function squadThreat(enemies, weights) {\n  const keys = Object.keys(weights);\n  return enemies\n    .filter((e) => e.alive)\n    .map((e) => keys.reduce((sum, k) => sum + e[k] * weights[k], 0))\n    .reduce((total, t) => total + t, 0);\n}\n\nconst WEIGHTS = { hp: 1, atk: 5 };\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  let target = null;\n  let best = 0;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    // 一次只算一個敵人：先用 filter 挑出「只有他」的陣列再交給 squadThreat\n    const threat = squadThreat(enemies.filter((x) => x.id === e.id), WEIGHTS);\n    if (threat > best) {\n      best = threat;\n      target = e;\n    }\n  }\n  log(\"全軍威脅\", squadThreat(enemies, WEIGHTS));\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n"
+}

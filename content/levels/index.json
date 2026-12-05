@@ -144,6 +144,42 @@
       "title": "八陣圖",
       "file": "js-s1-u16.json",
       "published": true
+    },
+    {
+      "id": "js-s2-u01",
+      "course": "js",
+      "semester": 2,
+      "unit": 1,
+      "title": "陣列整軍",
+      "file": "js-s2-u01.json",
+      "published": false
+    },
+    {
+      "id": "js-s2-u02",
+      "course": "js",
+      "semester": 2,
+      "unit": 2,
+      "title": "戰力盤點",
+      "file": "js-s2-u02.json",
+      "published": false
+    },
+    {
+      "id": "js-s2-u03",
+      "course": "js",
+      "semester": 2,
+      "unit": 3,
+      "title": "軍書密令",
+      "file": "js-s2-u03.json",
+      "published": false
+    },
+    {
+      "id": "js-s2-u04",
+      "course": "js",
+      "semester": 2,
+      "unit": 4,
+      "title": "負傷反擊",
+      "file": "js-s2-u04.json",
+      "published": false
     }
   ]
 }
