@@ -1,0 +1,3113 @@
+{
+  "schemaVersion": 2,
+  "id": "js-s2-u07",
+  "course": "js",
+  "semester": 2,
+  "unit": 7,
+  "title": "兵分輕重",
+  "concept": "sort 多鍵排序：先 filter 出活著的敵人，再依「射程內優先 → 血量由低到高 → id 字典序」排出集火順序，回傳 id 陣列",
+  "teacherNotes": [
+    "本關新工具一個：method-sort（陣列.sort(比較函式)：比較函式回傳負數代表 a 在前、正數代表 b 在前、0 代表不分先後；sort 會直接改動原陣列）。onTurn 已經寫好：呼叫 rankTargets 取得 id 陣列、用 find 找出第一名、射程內就攻擊否則 moveTo，學生只要完成 rankTargets(me, enemies)。標準解用 filter → sort → map 接力，filter 先做出新陣列，所以不會改到傳進來的 enemies",
+    "任務函式 rankTargets(me, enemies) 規則：只留活著的敵人；排序依序比：①在射程內（distance(me, e) <= me.range，距離剛好等於射程算在內）的優先 ②血量 hp 由低到高 ③id 字典序（用 < 與 > 比字串，if／return -1／1／0，不教 localeCompare）；回傳排好的 id 字串陣列，沒有活敵人回傳空陣列。本關沒有教陣列字面值 []，空陣列由 filter／map 自然產生，不需要寫 []",
+    "挑戰題陷阱：①陣亡的敵人（alive 為 false、hp 為 0）沒濾掉就會排到最前面（h1、h2、h5）②血量一樣時要靠 id 字典序（h3 是同範圍內平手、輸入順序與 id 順序相反；h4 是不同兵種前綴的 id 比字串）③距離剛好等於射程要算在射程內，差 1 才不算（h6）。天真解漏掉 filter：基本題全過，卡在 h1、h2、h5",
+    "範例錯誤只有第 14 行：血量比較寫反（b.hp - a.hp），血量高的排前面。用示範戰場（一般、3 AP、種子 2701）重播：正確版第 1 個紀錄行是「集火順序 [\"archer-01\",\"slime-01\",\"slime-02\",\"spear-01\"]」（血量最低的黃巾弓手排第一，先走向他，4 回合獲勝、剩 24 HP）；錯誤版第 1 個紀錄行變成 [\"slime-01\",\"slime-02\",\"spear-01\",\"archer-01\"]（黃巾弓手反而排最後），騎兵先走向黃巾兵，雖然同樣 4 回合獲勝，但剩 22 HP，因為血量低的弓手一直留到最後才處理",
+    "一般戰場數據：棋盤 9×5，騎兵（HP 30、攻擊 4、移動 2）從 (0,2) 出發，面對兩名黃巾兵（HP 8、攻擊 1）、黃巾弓手（HP 4、攻擊 2、射程 2）、黃巾槍兵（HP 8、攻擊 2、射程 2），敵方是 chaser，每回合 1 AP（本關沒有友軍單位，友軍協同留到後面的階段）。標準解 1 AP 要 11 回合、只剩 5 HP；3 AP 只要 4 回合、剩 24 HP。困難戰場：三種敵人血量各增加 4（黃巾兵、黃巾槍兵 12、黃巾弓手 8），1 AP 一定輸、2 AP 以上才贏",
+    "每位學生的敵人陣容、射程、血量與位置都不同（題組 vN），而且各版基本題的集火順序（id 組合）互異，舉手時請他們指給你看測資面板右上角的「題組 vN」。回傳的是 id 字串陣列而不是敵人物件，順序要和預期完全相同（深度相等會比較每一格）"
+  ],
+  "starterCode": "// 任務：把敵人排出「集火順序」，回傳排好的敵人 id 陣列（第一個就是最該先打的）。\n// 規則：\n//   1. 只排還活著的敵人（alive 是 true）；陣亡的敵人不能出現在結果裡\n//   2. 排序依據：前面的比不出高下，才看後面的\n//        ① 在我的射程內的優先（distance(me, 敵人) <= me.range）\n//        ② 血量 hp 由低到高\n//        ③ id 的字典序（用 < 與 > 比字串；例如 \"archer-01\" 排在 \"slime-01\" 前面）\n//   3. 不要改到傳進來的 enemies 陣列（先 filter 出新陣列，再 sort）\n//   4. 回傳 id 字串組成的陣列，例如 [\"slime-02\", \"archer-01\"]；沒有活敵人就回傳空陣列\n// 範例：我的射程是 {{r}}：距離 {{r}} 的敵人算在射程內，距離 {{r1}} 的不算；兩個敵人都在射程內時，血量 {{a}} 的排在血量 {{b}} 的前面\n// 新工具（可查右邊「兵書」分頁）：陣列.sort(比較函式)\nfunction rankTargets(me, enemies) {\n  // 在這裡排出集火順序（記得回傳 id 陣列）\n  return null;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const ranked = rankTargets(me, enemies);\n  log(\"集火順序\", ranked);\n  // rankTargets 還沒寫好（null）或已經沒有活敵人（空陣列）時，這回合不行動\n  if (ranked === null || ranked.length === 0) {\n    return;\n  }\n  const target = enemies.find((e) => e.id === ranked[0]);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+  "params": {
+    "r": 2,
+    "r1": 3,
+    "a": 3,
+    "b": 7
+  },
+  "toolbox": {
+    "new": [
+      "method-sort"
+    ],
+    "review": [
+      "fn-attack",
+      "fn-distance",
+      "fn-getBoard",
+      "fn-getEnemies",
+      "fn-getSelf",
+      "fn-json-parse",
+      "fn-log",
+      "fn-math-ceil",
+      "fn-math-max",
+      "fn-math-min",
+      "fn-moveTo",
+      "fn-object-keys",
+      "method-filter",
+      "method-find",
+      "method-map",
+      "method-reduce",
+      "op-add",
+      "op-add-assign",
+      "op-and",
+      "op-assign",
+      "op-div",
+      "op-eq",
+      "op-gt",
+      "op-gte",
+      "op-increment",
+      "op-lt",
+      "op-lte",
+      "op-mul",
+      "op-neq",
+      "op-not",
+      "op-or",
+      "op-sub",
+      "op-sub-assign",
+      "prop-alive",
+      "prop-atk",
+      "prop-hp",
+      "prop-id",
+      "prop-length",
+      "prop-maxHp",
+      "prop-name",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "syntax-array-index",
+      "syntax-arrow",
+      "syntax-call-in-function",
+      "syntax-comment",
+      "syntax-const",
+      "syntax-dot",
+      "syntax-else",
+      "syntax-else-if",
+      "syntax-for",
+      "syntax-function",
+      "syntax-if",
+      "syntax-let",
+      "syntax-object-literal",
+      "syntax-onBattleStart",
+      "syntax-onDamaged",
+      "syntax-onEnemyDefeated",
+      "syntax-onturn",
+      "syntax-parameter",
+      "syntax-return",
+      "syntax-return-early",
+      "syntax-try-catch",
+      "syntax-while",
+      "syntax-write-function",
+      "value-boolean",
+      "value-null",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "rankTargets",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "我在 (4, 5)、射程 3；3 個敵人（活 3）；全都在射程內，血量低的排前面 → bandit-01 → guard-02 → guard-03",
+        "args": [
+          {
+            "x": 4,
+            "y": 5,
+            "hp": 17,
+            "range": 3
+          },
+          [
+            {
+              "id": "guard-02",
+              "x": 3,
+              "y": 6,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "guard-03",
+              "x": 4,
+              "y": 3,
+              "hp": 10,
+              "alive": true
+            },
+            {
+              "id": "bandit-01",
+              "x": 6,
+              "y": 5,
+              "hp": 2,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": [
+          "bandit-01",
+          "guard-02",
+          "guard-03"
+        ],
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "我在 (6, 3)、射程 1；4 個敵人（活 4）；射程外的敵人血量更低，但射程內的優先 → bandit-01 → archer-05 → slime-05 → spear-03",
+        "args": [
+          {
+            "x": 6,
+            "y": 3,
+            "hp": 23,
+            "range": 1
+          },
+          [
+            {
+              "id": "slime-05",
+              "x": 4,
+              "y": 7,
+              "hp": 2,
+              "alive": true
+            },
+            {
+              "id": "bandit-01",
+              "x": 5,
+              "y": 3,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "spear-03",
+              "x": 5,
+              "y": 4,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "archer-05",
+              "x": 6,
+              "y": 2,
+              "hp": 12,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": [
+          "bandit-01",
+          "archer-05",
+          "slime-05",
+          "spear-03"
+        ],
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "我在 (6, 4)、射程 3；5 個敵人（活 5）；射程內的兩個先排，其餘照血量由低到高 → bandit-05 → spear-05 → guard-03 → bandit-02 → spear-03",
+        "args": [
+          {
+            "x": 6,
+            "y": 4,
+            "hp": 12,
+            "range": 3
+          },
+          [
+            {
+              "id": "spear-03",
+              "x": 0,
+              "y": 7,
+              "hp": 11,
+              "alive": true
+            },
+            {
+              "id": "spear-05",
+              "x": 5,
+              "y": 5,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "bandit-02",
+              "x": 9,
+              "y": 1,
+              "hp": 10,
+              "alive": true
+            },
+            {
+              "id": "guard-03",
+              "x": 3,
+              "y": 8,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "bandit-05",
+              "x": 5,
+              "y": 3,
+              "hp": 3,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": [
+          "bandit-05",
+          "spear-05",
+          "guard-03",
+          "bandit-02",
+          "spear-03"
+        ],
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "我在 (7, 4)、射程 3；4 個敵人（活 3）；有一個敵人已陣亡，不能排進結果 → archer-03 → guard-04 → archer-02",
+        "args": [
+          {
+            "x": 7,
+            "y": 4,
+            "hp": 25,
+            "range": 3
+          },
+          [
+            {
+              "id": "guard-04",
+              "x": 5,
+              "y": 4,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "spear-02",
+              "x": 8,
+              "y": 6,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "archer-02",
+              "x": 12,
+              "y": 7,
+              "hp": 12,
+              "alive": true
+            },
+            {
+              "id": "archer-03",
+              "x": 7,
+              "y": 2,
+              "hp": 8,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": [
+          "archer-03",
+          "guard-04",
+          "archer-02"
+        ],
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "我在 (5, 3)、射程 1；4 個敵人（活 3）；已陣亡的敵人要被濾掉（其他活的都在射程外） → slime-06 → bandit-05 → archer-03",
+        "args": [
+          {
+            "x": 5,
+            "y": 3,
+            "hp": 16,
+            "range": 1
+          },
+          [
+            {
+              "id": "bandit-05",
+              "x": 2,
+              "y": 5,
+              "hp": 5,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 3,
+              "y": 6,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "archer-03",
+              "x": 3,
+              "y": 2,
+              "hp": 12,
+              "alive": true
+            },
+            {
+              "id": "slime-06",
+              "x": 8,
+              "y": 1,
+              "hp": 3,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": [
+          "slime-06",
+          "bandit-05",
+          "archer-03"
+        ],
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "我在 (7, 4)、射程 3；3 個敵人（活 3）；射程內兩個敵人血量一樣，id 小的排前面；射程外的血量更低也要排後面 → archer-03 → spear-03 → bandit-02",
+        "args": [
+          {
+            "x": 7,
+            "y": 4,
+            "hp": 14,
+            "range": 3
+          },
+          [
+            {
+              "id": "spear-03",
+              "x": 6,
+              "y": 5,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "archer-03",
+              "x": 5,
+              "y": 3,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "bandit-02",
+              "x": 11,
+              "y": 5,
+              "hp": 3,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": [
+          "archer-03",
+          "spear-03",
+          "bandit-02"
+        ],
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "我在 (7, 5)、射程 2；3 個敵人（活 3）；三個敵人血量一樣，只能靠 id 字典序決定先後 → archer-04 → bandit-06 → guard-03",
+        "args": [
+          {
+            "x": 7,
+            "y": 5,
+            "hp": 19,
+            "range": 2
+          },
+          [
+            {
+              "id": "guard-03",
+              "x": 8,
+              "y": 8,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "archer-04",
+              "x": 2,
+              "y": 8,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "bandit-06",
+              "x": 10,
+              "y": 1,
+              "hp": 8,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": [
+          "archer-04",
+          "bandit-06",
+          "guard-03"
+        ],
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "我在 (6, 6)、射程 3；2 個敵人（活 0）；全部都已陣亡 → 沒有活敵人，回傳空陣列",
+        "args": [
+          {
+            "x": 6,
+            "y": 6,
+            "hp": 20,
+            "range": 3
+          },
+          [
+            {
+              "id": "guard-06",
+              "x": 5,
+              "y": 5,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "archer-05",
+              "x": 10,
+              "y": 4,
+              "hp": 0,
+              "alive": false
+            }
+          ]
+        ],
+        "expected": [],
+        "tier": "hard"
+      },
+      {
+        "id": "h6",
+        "label": "我在 (8, 6)、射程 3；3 個敵人（活 3）；距離剛好等於射程算在射程內；差 1 就不算 → bandit-04 → guard-03 → spear-01",
+        "args": [
+          {
+            "x": 8,
+            "y": 6,
+            "hp": 25,
+            "range": 3
+          },
+          [
+            {
+              "id": "spear-01",
+              "x": 4,
+              "y": 6,
+              "hp": 2,
+              "alive": true
+            },
+            {
+              "id": "bandit-04",
+              "x": 6,
+              "y": 5,
+              "hp": 13,
+              "alive": true
+            },
+            {
+              "id": "guard-03",
+              "x": 7,
+              "y": 7,
+              "hp": 14,
+              "alive": true
+            }
+          ]
+        ],
+        "expected": [
+          "bandit-04",
+          "guard-03",
+          "spear-01"
+        ],
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "r": 3,
+          "r1": 4,
+          "a": 4,
+          "b": 9
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (6, 5)、射程 2；3 個敵人（活 3）；全都在射程內，血量低的排前面 → archer-03 → bandit-02 → spear-02",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 14,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 5,
+                  "y": 4,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "archer-03",
+              "bandit-02",
+              "spear-02"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (6, 6)、射程 2；4 個敵人（活 4）；射程外的敵人血量更低，但射程內的優先 → bandit-05 → spear-05 → guard-03 → bandit-01",
+            "args": [
+              {
+                "x": 6,
+                "y": 6,
+                "hp": 16,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-03",
+                  "x": 8,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 7,
+                  "y": 1,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "spear-05",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 7,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-05",
+              "spear-05",
+              "guard-03",
+              "bandit-01"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (5, 4)、射程 3；5 個敵人（活 5）；射程內的兩個先排，其餘照血量由低到高 → slime-05 → bandit-04 → bandit-03 → spear-01 → guard-03",
+            "args": [
+              {
+                "x": 5,
+                "y": 4,
+                "hp": 18,
+                "range": 3
+              },
+              [
+                {
+                  "id": "bandit-03",
+                  "x": 11,
+                  "y": 2,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "x": 5,
+                  "y": 1,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 12,
+                  "y": 6,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 0,
+                  "y": 0,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-04",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 7,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-05",
+              "bandit-04",
+              "bandit-03",
+              "spear-01",
+              "guard-03"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我在 (6, 6)、射程 3；4 個敵人（活 3）；有一個敵人已陣亡，不能排進結果 → bandit-03 → spear-05 → archer-02",
+            "args": [
+              {
+                "x": 6,
+                "y": 6,
+                "hp": 15,
+                "range": 3
+              },
+              [
+                {
+                  "id": "bandit-03",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "x": 11,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "spear-05",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-03",
+              "spear-05",
+              "archer-02"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我在 (7, 6)、射程 2；4 個敵人（活 3）；已陣亡的敵人要被濾掉（其他活的都在射程外） → slime-06 → guard-05 → spear-06",
+            "args": [
+              {
+                "x": 7,
+                "y": 6,
+                "hp": 21,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-06",
+                  "x": 9,
+                  "y": 0,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "guard-05",
+                  "x": 4,
+                  "y": 9,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-06",
+                  "x": 10,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-06",
+              "guard-05",
+              "spear-06"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我在 (4, 3)、射程 3；3 個敵人（活 3）；射程內兩個敵人血量一樣，id 小的排前面；射程外的血量更低也要排後面 → archer-01 → spear-06 → slime-01",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 20,
+                "range": 3
+              },
+              [
+                {
+                  "id": "spear-06",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 0,
+                  "y": 1,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "archer-01",
+              "spear-06",
+              "slime-01"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我在 (5, 5)、射程 1；3 個敵人（活 3）；三個敵人血量一樣，只能靠 id 字典序決定先後 → bandit-04 → slime-01 → spear-04",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "hp": 15,
+                "range": 1
+              },
+              [
+                {
+                  "id": "bandit-04",
+                  "x": 2,
+                  "y": 8,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "spear-04",
+                  "x": 9,
+                  "y": 2,
+                  "hp": 8,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-04",
+              "slime-01",
+              "spear-04"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我在 (8, 5)、射程 1；2 個敵人（活 0）；全部都已陣亡 → 沒有活敵人，回傳空陣列",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 12,
+                "range": 1
+              },
+              [
+                {
+                  "id": "guard-04",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "spear-05",
+                  "x": 13,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我在 (4, 5)、射程 2；3 個敵人（活 3）；距離剛好等於射程算在射程內；差 1 就不算 → slime-04 → bandit-05 → archer-03",
+            "args": [
+              {
+                "x": 4,
+                "y": 5,
+                "hp": 19,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 2,
+                  "y": 5,
+                  "hp": 11,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-04",
+              "bandit-05",
+              "archer-03"
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "r": 1,
+          "r1": 2,
+          "a": 2,
+          "b": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (4, 5)、射程 2；3 個敵人（活 3）；全都在射程內，血量低的排前面 → spear-04 → guard-05 → slime-03",
+            "args": [
+              {
+                "x": 4,
+                "y": 5,
+                "hp": 24,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-05",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "spear-04",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 6,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "spear-04",
+              "guard-05",
+              "slime-03"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (8, 5)、射程 3；4 個敵人（活 4）；射程外的敵人血量更低，但射程內的優先 → bandit-04 → bandit-01 → slime-06 → archer-03",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 22,
+                "range": 3
+              },
+              [
+                {
+                  "id": "slime-06",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-04",
+                  "x": 9,
+                  "y": 7,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 9,
+                  "y": 2,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 9,
+                  "y": 4,
+                  "hp": 13,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-04",
+              "bandit-01",
+              "slime-06",
+              "archer-03"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (4, 4)、射程 1；5 個敵人（活 5）；射程內的兩個先排，其餘照血量由低到高 → guard-06 → guard-04 → spear-06 → spear-02 → spear-01",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 11,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 1,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 0,
+                  "y": 6,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "spear-06",
+                  "x": 1,
+                  "y": 0,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "guard-06",
+                  "x": 3,
+                  "y": 4,
+                  "hp": 2,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "guard-06",
+              "guard-04",
+              "spear-06",
+              "spear-02",
+              "spear-01"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我在 (7, 5)、射程 2；4 個敵人（活 3）；有一個敵人已陣亡，不能排進結果 → guard-05 → bandit-04 → archer-02",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 14,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-04",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-06",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "x": 10,
+                  "y": 0,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "guard-05",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "guard-05",
+              "bandit-04",
+              "archer-02"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我在 (6, 4)、射程 1；4 個敵人（活 3）；已陣亡的敵人要被濾掉（其他活的都在射程外） → guard-06 → archer-05 → spear-04",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "hp": 10,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-04",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-05",
+                  "x": 4,
+                  "y": 8,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "guard-06",
+                  "x": 7,
+                  "y": 0,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "guard-06",
+              "archer-05",
+              "spear-04"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我在 (8, 5)、射程 3；3 個敵人（活 3）；射程內兩個敵人血量一樣，id 小的排前面；射程外的血量更低也要排後面 → bandit-06 → slime-06 → slime-02",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 16,
+                "range": 3
+              },
+              [
+                {
+                  "id": "slime-06",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-06",
+                  "x": 9,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 11,
+                  "y": 1,
+                  "hp": 2,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-06",
+              "slime-06",
+              "slime-02"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我在 (7, 5)、射程 2；3 個敵人（活 3）；三個敵人血量一樣，只能靠 id 字典序決定先後 → archer-04 → guard-01 → spear-05",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 16,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-04",
+                  "x": 5,
+                  "y": 7,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "spear-05",
+                  "x": 8,
+                  "y": 9,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 9,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "archer-04",
+              "guard-01",
+              "spear-05"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我在 (6, 4)、射程 1；2 個敵人（活 0）；全部都已陣亡 → 沒有活敵人，回傳空陣列",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "hp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "bandit-01",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-04",
+                  "x": 9,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我在 (6, 4)、射程 2；3 個敵人（活 3）；距離剛好等於射程算在射程內；差 1 就不算 → bandit-05 → guard-02 → guard-04",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "hp": 25,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-04",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-02",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-05",
+              "guard-02",
+              "guard-04"
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "r": 2,
+          "r1": 3,
+          "a": 5,
+          "b": 8
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (7, 3)、射程 2；3 個敵人（活 3）；全都在射程內，血量低的排前面 → slime-03 → archer-05 → archer-03",
+            "args": [
+              {
+                "x": 7,
+                "y": 3,
+                "hp": 18,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-05",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 6,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-03",
+              "archer-05",
+              "archer-03"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (6, 4)、射程 2；4 個敵人（活 4）；射程外的敵人血量更低，但射程內的優先 → spear-06 → guard-05 → bandit-06 → slime-02",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "hp": 18,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-06",
+                  "x": 4,
+                  "y": 8,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "spear-06",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "guard-05",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 14,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "spear-06",
+              "guard-05",
+              "bandit-06",
+              "slime-02"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (4, 5)、射程 3；5 個敵人（活 5）；射程內的兩個先排，其餘照血量由低到高 → slime-05 → archer-01 → bandit-04 → slime-04 → bandit-03",
+            "args": [
+              {
+                "x": 4,
+                "y": 5,
+                "hp": 22,
+                "range": 3
+              },
+              [
+                {
+                  "id": "bandit-04",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 7,
+                  "y": 2,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-03",
+                  "x": 2,
+                  "y": 0,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 11,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-05",
+              "archer-01",
+              "bandit-04",
+              "slime-04",
+              "bandit-03"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我在 (8, 6)、射程 3；4 個敵人（活 3）；有一個敵人已陣亡，不能排進結果 → bandit-04 → bandit-06 → archer-05",
+            "args": [
+              {
+                "x": 8,
+                "y": 6,
+                "hp": 11,
+                "range": 3
+              },
+              [
+                {
+                  "id": "bandit-06",
+                  "x": 10,
+                  "y": 5,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 9,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-05",
+                  "x": 12,
+                  "y": 4,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-04",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-04",
+              "bandit-06",
+              "archer-05"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我在 (8, 5)、射程 1；4 個敵人（活 3）；已陣亡的敵人要被濾掉（其他活的都在射程外） → guard-03 → bandit-05 → archer-02",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 18,
+                "range": 1
+              },
+              [
+                {
+                  "id": "guard-03",
+                  "x": 9,
+                  "y": 1,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-06",
+                  "x": 7,
+                  "y": 9,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 9,
+                  "y": 0,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 7,
+                  "y": 1,
+                  "hp": 11,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "guard-03",
+              "bandit-05",
+              "archer-02"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我在 (4, 3)、射程 2；3 個敵人（活 3）；射程內兩個敵人血量一樣，id 小的排前面；射程外的血量更低也要排後面 → bandit-04 → slime-06 → guard-03",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 22,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-06",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-04",
+                  "x": 3,
+                  "y": 4,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 7,
+                  "y": 0,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-04",
+              "slime-06",
+              "guard-03"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我在 (5, 3)、射程 2；3 個敵人（活 3）；三個敵人血量一樣，只能靠 id 字典序決定先後 → bandit-03 → guard-02 → spear-06",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "hp": 12,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-02",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "spear-06",
+                  "x": 2,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-03",
+                  "x": 11,
+                  "y": 2,
+                  "hp": 6,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-03",
+              "guard-02",
+              "spear-06"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我在 (4, 5)、射程 3；2 個敵人（活 0）；全部都已陣亡 → 沒有活敵人，回傳空陣列",
+            "args": [
+              {
+                "x": 4,
+                "y": 5,
+                "hp": 18,
+                "range": 3
+              },
+              [
+                {
+                  "id": "bandit-01",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-03",
+                  "x": 3,
+                  "y": 9,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我在 (5, 3)、射程 2；3 個敵人（活 3）；距離剛好等於射程算在射程內；差 1 就不算 → spear-05 → guard-01 → spear-04",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "hp": 25,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-04",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "spear-05",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "guard-01",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "spear-05",
+              "guard-01",
+              "spear-04"
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "r": 3,
+          "r1": 4,
+          "a": 2,
+          "b": 10
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (8, 3)、射程 2；3 個敵人（活 3）；全都在射程內，血量低的排前面 → guard-02 → spear-01 → slime-06",
+            "args": [
+              {
+                "x": 8,
+                "y": 3,
+                "hp": 17,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-02",
+                  "x": 10,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-06",
+                  "x": 9,
+                  "y": 2,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "guard-02",
+              "spear-01",
+              "slime-06"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (6, 6)、射程 1；4 個敵人（活 4）；射程外的敵人血量更低，但射程內的優先 → slime-02 → bandit-02 → bandit-04 → archer-05",
+            "args": [
+              {
+                "x": 6,
+                "y": 6,
+                "hp": 22,
+                "range": 1
+              },
+              [
+                {
+                  "id": "bandit-04",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-05",
+                  "x": 3,
+                  "y": 8,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 14,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-02",
+              "bandit-02",
+              "bandit-04",
+              "archer-05"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (5, 3)、射程 1；5 個敵人（活 5）；射程內的兩個先排，其餘照血量由低到高 → guard-06 → spear-02 → archer-04 → spear-04 → spear-01",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "hp": 12,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-01",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "spear-02",
+                  "x": 5,
+                  "y": 4,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 9,
+                  "y": 4,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "spear-04",
+                  "x": 6,
+                  "y": 0,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "guard-06",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 9,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "guard-06",
+              "spear-02",
+              "archer-04",
+              "spear-04",
+              "spear-01"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我在 (5, 5)、射程 2；4 個敵人（活 3）；有一個敵人已陣亡，不能排進結果 → spear-04 → slime-03 → bandit-04",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "hp": 23,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-04",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-04",
+                  "x": 10,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "spear-04",
+              "slime-03",
+              "bandit-04"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我在 (4, 6)、射程 1；4 個敵人（活 3）；已陣亡的敵人要被濾掉（其他活的都在射程外） → slime-04 → bandit-01 → spear-02",
+            "args": [
+              {
+                "x": 4,
+                "y": 6,
+                "hp": 15,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-04",
+                  "x": 2,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "spear-04",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 8,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "spear-02",
+                  "x": 3,
+                  "y": 0,
+                  "hp": 11,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-04",
+              "bandit-01",
+              "spear-02"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我在 (6, 3)、射程 2；3 個敵人（活 3）；射程內兩個敵人血量一樣，id 小的排前面；射程外的血量更低也要排後面 → bandit-06 → slime-04 → guard-05",
+            "args": [
+              {
+                "x": 6,
+                "y": 3,
+                "hp": 14,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-04",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-06",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "guard-05",
+                  "x": 3,
+                  "y": 8,
+                  "hp": 2,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-06",
+              "slime-04",
+              "guard-05"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我在 (8, 5)、射程 1；3 個敵人（活 3）；三個敵人血量一樣，只能靠 id 字典序決定先後 → archer-04 → bandit-03 → spear-02",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 21,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 9,
+                  "y": 9,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-03",
+                  "x": 10,
+                  "y": 8,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "archer-04",
+              "bandit-03",
+              "spear-02"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我在 (6, 3)、射程 2；2 個敵人（活 0）；全部都已陣亡 → 沒有活敵人，回傳空陣列",
+            "args": [
+              {
+                "x": 6,
+                "y": 3,
+                "hp": 22,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我在 (6, 4)、射程 1；3 個敵人（活 3）；距離剛好等於射程算在射程內；差 1 就不算 → bandit-02 → archer-02 → spear-02",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "hp": 10,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 5,
+                  "y": 4,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 14,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-02",
+              "archer-02",
+              "spear-02"
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "r": 1,
+          "r1": 2,
+          "a": 4,
+          "b": 11
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (8, 5)、射程 3；3 個敵人（活 3）；全都在射程內，血量低的排前面 → slime-03 → guard-03 → spear-03",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 26,
+                "range": 3
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "spear-03",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-03",
+              "guard-03",
+              "spear-03"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (7, 6)、射程 3；4 個敵人（活 4）；射程外的敵人血量更低，但射程內的優先 → spear-03 → spear-06 → guard-05 → bandit-06",
+            "args": [
+              {
+                "x": 7,
+                "y": 6,
+                "hp": 18,
+                "range": 3
+              },
+              [
+                {
+                  "id": "guard-05",
+                  "x": 12,
+                  "y": 4,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "spear-03",
+                  "x": 8,
+                  "y": 8,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-06",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "spear-06",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 10,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "spear-03",
+              "spear-06",
+              "guard-05",
+              "bandit-06"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (5, 4)、射程 1；5 個敵人（活 5）；射程內的兩個先排，其餘照血量由低到高 → slime-02 → guard-04 → archer-05 → slime-01 → spear-05",
+            "args": [
+              {
+                "x": 5,
+                "y": 4,
+                "hp": 10,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-05",
+                  "x": 8,
+                  "y": 1,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 9,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "spear-05",
+                  "x": 8,
+                  "y": 7,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 14,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-02",
+              "guard-04",
+              "archer-05",
+              "slime-01",
+              "spear-05"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我在 (4, 4)、射程 2；4 個敵人（活 3）；有一個敵人已陣亡，不能排進結果 → bandit-05 → guard-01 → spear-05",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 21,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-01",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "spear-05",
+                  "x": 9,
+                  "y": 1,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-05",
+              "guard-01",
+              "spear-05"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我在 (8, 5)、射程 2；4 個敵人（活 3）；已陣亡的敵人要被濾掉（其他活的都在射程外） → bandit-04 → slime-05 → slime-04",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 26,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-04",
+                  "x": 7,
+                  "y": 9,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 11,
+                  "y": 1,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-05",
+                  "x": 3,
+                  "y": 8,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 11,
+                  "y": 9,
+                  "hp": 9,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-04",
+              "slime-05",
+              "slime-04"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我在 (8, 3)、射程 3；3 個敵人（活 3）；射程內兩個敵人血量一樣，id 小的排前面；射程外的血量更低也要排後面 → slime-02 → spear-03 → slime-06",
+            "args": [
+              {
+                "x": 8,
+                "y": 3,
+                "hp": 20,
+                "range": 3
+              },
+              [
+                {
+                  "id": "spear-03",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-06",
+                  "x": 4,
+                  "y": 1,
+                  "hp": 2,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "slime-02",
+              "spear-03",
+              "slime-06"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我在 (4, 5)、射程 2；3 個敵人（活 3）；三個敵人血量一樣，只能靠 id 字典序決定先後 → archer-05 → bandit-06 → guard-04",
+            "args": [
+              {
+                "x": 4,
+                "y": 5,
+                "hp": 12,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-05",
+                  "x": 8,
+                  "y": 7,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-06",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "guard-04",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "archer-05",
+              "bandit-06",
+              "guard-04"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我在 (4, 3)、射程 3；2 個敵人（活 0）；全部都已陣亡 → 沒有活敵人，回傳空陣列",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 11,
+                "range": 3
+              },
+              [
+                {
+                  "id": "slime-06",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 3,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我在 (5, 5)、射程 3；3 個敵人（活 3）；距離剛好等於射程算在射程內；差 1 就不算 → archer-05 → slime-05 → guard-03",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "hp": 10,
+                "range": 3
+              },
+              [
+                {
+                  "id": "guard-03",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-05",
+                  "x": 3,
+                  "y": 4,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "x": 5,
+                  "y": 8,
+                  "hp": 14,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "archer-05",
+              "slime-05",
+              "guard-03"
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "r": 2,
+          "r1": 3,
+          "a": 6,
+          "b": 12
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (4, 6)、射程 3；3 個敵人（活 3）；全都在射程內，血量低的排前面 → archer-03 → spear-05 → bandit-02",
+            "args": [
+              {
+                "x": 4,
+                "y": 6,
+                "hp": 10,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "spear-05",
+                  "x": 1,
+                  "y": 6,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 5,
+                  "y": 8,
+                  "hp": 13,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "archer-03",
+              "spear-05",
+              "bandit-02"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (8, 6)、射程 3；4 個敵人（活 4）；射程外的敵人血量更低，但射程內的優先 → spear-02 → archer-01 → guard-06 → archer-03",
+            "args": [
+              {
+                "x": 8,
+                "y": 6,
+                "hp": 26,
+                "range": 3
+              },
+              [
+                {
+                  "id": "guard-06",
+                  "x": 10,
+                  "y": 0,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "spear-02",
+                  "x": 8,
+                  "y": 8,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 10,
+                  "y": 2,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 9,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "spear-02",
+              "archer-01",
+              "guard-06",
+              "archer-03"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (6, 6)、射程 3；5 個敵人（活 5）；射程內的兩個先排，其餘照血量由低到高 → bandit-03 → bandit-02 → bandit-05 → archer-03 → spear-02",
+            "args": [
+              {
+                "x": 6,
+                "y": 6,
+                "hp": 23,
+                "range": 3
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 11,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-03",
+                  "x": 8,
+                  "y": 7,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 5,
+                  "y": 9,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 0,
+                  "y": 4,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 10,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "bandit-03",
+              "bandit-02",
+              "bandit-05",
+              "archer-03",
+              "spear-02"
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我在 (5, 3)、射程 2；4 個敵人（活 3）；有一個敵人已陣亡，不能排進結果 → guard-02 → guard-06 → bandit-05",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "hp": 21,
+                "range": 2
+              },
+              [
+                {
+                  "id": "guard-02",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "spear-03",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 4,
+                  "y": 1,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "guard-06",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 10,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "guard-02",
+              "guard-06",
+              "bandit-05"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我在 (5, 5)、射程 1；4 個敵人（活 3）；已陣亡的敵人要被濾掉（其他活的都在射程外） → guard-03 → spear-04 → archer-02",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "hp": 25,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-04",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "guard-05",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 4,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "guard-03",
+              "spear-04",
+              "archer-02"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我在 (6, 5)、射程 3；3 個敵人（活 3）；射程內兩個敵人血量一樣，id 小的排前面；射程外的血量更低也要排後面 → archer-04 → guard-05 → bandit-01",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 19,
+                "range": 3
+              },
+              [
+                {
+                  "id": "guard-05",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 0,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "archer-04",
+              "guard-05",
+              "bandit-01"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我在 (8, 6)、射程 2；3 個敵人（活 3）；三個敵人血量一樣，只能靠 id 字典序決定先後 → archer-05 → bandit-01 → slime-03",
+            "args": [
+              {
+                "x": 8,
+                "y": 6,
+                "hp": 24,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-05",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 2,
+                  "y": 7,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "archer-05",
+              "bandit-01",
+              "slime-03"
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我在 (8, 5)、射程 3；2 個敵人（活 0）；全部都已陣亡 → 沒有活敵人，回傳空陣列",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 16,
+                "range": 3
+              },
+              [
+                {
+                  "id": "slime-05",
+                  "x": 11,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-06",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                }
+              ]
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我在 (8, 6)、射程 2；3 個敵人（活 3）；距離剛好等於射程算在射程內；差 1 就不算 → guard-03 → spear-06 → bandit-04",
+            "args": [
+              {
+                "x": 8,
+                "y": 6,
+                "hp": 13,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-04",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 2,
+                  "alive": true
+                },
+                {
+                  "id": "guard-03",
+                  "x": 8,
+                  "y": 8,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "spear-06",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 14,
+                  "alive": true
+                }
+              ]
+            ],
+            "expected": [
+              "guard-03",
+              "spear-06",
+              "bandit-04"
+            ],
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "陣列有個方法叫 sort：交給它一個「比較函式」，它會照你的規則把陣列排好。比較函式收兩個元素 a、b：回傳負數（例如 -1）代表 a 要排在前面，回傳正數（例如 1）代表 b 要排在前面，回傳 0 代表不分先後。範例（把成績由小到大排，不是這題的寫法）：scores.sort((a, b) => a - b)。\n注意：sort 會直接改動原本的陣列，所以要先用 filter 做出一個新陣列再 sort，不要動到傳進來的 enemies。\n要比兩個條件時，先比第一個條件，分不出高下才比第二個（一個一個 if，前面的 if 有 return 就不會往下看）。字串（例如 id）可以直接用 < 與 > 比大小，會照字典順序排。\n範例：我的射程是 {{r}}：距離 {{r}} 的敵人算在射程內，距離 {{r1}} 的不算；兩個敵人都在射程內時，血量 {{a}} 的排在血量 {{b}} 的前面。",
+    "pseudo": "1. 先用 filter 只留下還活著的敵人（得到一個新陣列）\n2. 對這個新陣列呼叫 sort，比較函式 (a, b) 這樣寫：\n   - 算出 a、b 各自是否在射程內（distance(me, 敵人) <= me.range）；a 在射程內而 b 不在 → return -1；b 在而 a 不在 → return 1\n   - 兩個都在或都不在：血量不一樣 → return a.hp - b.hp（血量低的排前面）\n   - 血量也一樣：比 id 字串，a.id 比較小 → return -1，比較大 → return 1，否則 return 0\n3. 用 map 把排好的敵人換成 id，最後 return 這個 id 陣列",
+    "fillIn": "const aIn = distance(me, a) <= ____;"
+  },
+  "skeleton": {
+    "code": "function rankTargets(me, enemies) {\n  return enemies\n    .filter((e) => e.alive)\n    .sort((a, b) => {\n      const aIn = distance(me, a) <= /*__*/;\n      const bIn = distance(me, b) <= me.range;\n      if (aIn && !bIn) {\n        return -1;\n      }\n      if (!aIn && bIn) {\n        return 1;\n      }\n      if (a.hp !== b.hp) {\n        return a.hp - b.hp;\n      }\n      if (a.id < b.id) {\n        return -1;\n      }\n      if (a.id > b.id) {\n        return 1;\n      }\n      return 0;\n    })\n    .map((e) => e.id);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const ranked = rankTargets(me, enemies);\n  log(\"集火順序\", ranked);\n  // rankTargets 還沒寫好（null）或已經沒有活敵人（空陣列）時，這回合不行動\n  if (ranked === null || ranked.length === 0) {\n    return;\n  }\n  const target = enemies.find((e) => e.id === ranked[0]);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "actionPoints": 1,
+    "blankLine": 5
+  },
+  "sampleBug": {
+    "code": "function rankTargets(me, enemies) {\n  return enemies\n    .filter((e) => e.alive)\n    .sort((a, b) => {\n      const aIn = distance(me, a) <= me.range;\n      const bIn = distance(me, b) <= me.range;\n      if (aIn && !bIn) {\n        return -1;\n      }\n      if (!aIn && bIn) {\n        return 1;\n      }\n      if (a.hp !== b.hp) {\n        return b.hp - a.hp;\n      }\n      if (a.id < b.id) {\n        return -1;\n      }\n      if (a.id > b.id) {\n        return 1;\n      }\n      return 0;\n    })\n    .map((e) => e.id);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const ranked = rankTargets(me, enemies);\n  log(\"集火順序\", ranked);\n  // rankTargets 還沒寫好（null）或已經沒有活敵人（空陣列）時，這回合不行動\n  if (ranked === null || ranked.length === 0) {\n    return;\n  }\n  const target = enemies.find((e) => e.id === ranked[0]);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "seed": 2701,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 14,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 9,
+        "height": 5,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 30,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 1,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 1,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 3
+        },
+        {
+          "id": "archer-01",
+          "name": "黃巾弓手",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 2,
+          "range": 2,
+          "move": 1,
+          "x": 8,
+          "y": 2
+        },
+        {
+          "id": "spear-01",
+          "name": "黃巾槍兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 2,
+          "move": 1,
+          "x": 8,
+          "y": 0
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 24
+    },
+    "hard": {
+      "board": {
+        "width": 9,
+        "height": 5,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 30,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 12,
+          "atk": 1,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 12,
+          "atk": 1,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 3
+        },
+        {
+          "id": "archer-01",
+          "name": "黃巾弓手",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 2,
+          "move": 1,
+          "x": 8,
+          "y": 2
+        },
+        {
+          "id": "spear-01",
+          "name": "黃巾槍兵",
+          "team": "enemy",
+          "hp": 12,
+          "atk": 2,
+          "range": 2,
+          "move": 1,
+          "x": 8,
+          "y": 0
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 28
+    }
+  },
+  "solution": "function rankTargets(me, enemies) {\n  return enemies\n    .filter((e) => e.alive)\n    .sort((a, b) => {\n      const aIn = distance(me, a) <= me.range;\n      const bIn = distance(me, b) <= me.range;\n      if (aIn && !bIn) {\n        return -1;\n      }\n      if (!aIn && bIn) {\n        return 1;\n      }\n      if (a.hp !== b.hp) {\n        return a.hp - b.hp;\n      }\n      if (a.id < b.id) {\n        return -1;\n      }\n      if (a.id > b.id) {\n        return 1;\n      }\n      return 0;\n    })\n    .map((e) => e.id);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const ranked = rankTargets(me, enemies);\n  log(\"集火順序\", ranked);\n  // rankTargets 還沒寫好（null）或已經沒有活敵人（空陣列）時，這回合不行動\n  if (ranked === null || ranked.length === 0) {\n    return;\n  }\n  const target = enemies.find((e) => e.id === ranked[0]);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n"
+}

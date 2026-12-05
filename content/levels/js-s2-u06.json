@@ -1,0 +1,3038 @@
+{
+  "schemaVersion": 2,
+  "id": "js-s2-u06",
+  "course": "js",
+  "semester": 2,
+  "unit": 6,
+  "title": "奇門遁甲",
+  "concept": "getBoard()：執行期讀取地圖障礙，繞開擋路的石牆；從上下左右四格挑出離目標最近的合法步進格（四格都被堵回 null）",
+  "teacherNotes": [
+    "本關新工具一個：fn-getBoard（回傳 { width, height, obstacles } 的拷貝，obstacles 是 { x, y } 陣列）。不同關卡或變體的地圖障礙不同，執行時才透過 getBoard() 讀取；onTurn 已經寫好呼叫 getBoard() 與 pickDetourCell，學生只要完成 pickDetourCell(me, target, board)。注意本關沒有教陣列字面值 []，所以標準解用 for 迴圈加 if／else if 逐一算出四個鄰格，不建立方向陣列",
+    "任務函式 pickDetourCell(me, target, board) 規則：依「右、上、下、左」的順序檢查四個鄰格（y 往下變大，上是 y - 1）；超出棋盤（x 或 y 小於 0、x >= board.width、y >= board.height）或壓在 board.obstacles 任一障礙物上的格子不能走；能走的格子裡用 distance(格子, target) 挑最近的，一樣近留下順序前面的（嚴格小於才更新）；四格都不能走回傳 null。回傳 { x, y }，不修改 board",
+    "本關的障礙物都是單格（不相連），貪心一步法就繞得過去；長牆或 U 形死巷需要記憶或路徑搜尋，不在本關範圍。四個鄰格的檢查順序（右、上、下、左）是規格的一部分：目標在正右方被擋住時，上與下一樣近，要選上（挑戰題 h3）",
+    "挑戰題陷阱：①站在最上排或最右排時，被排在前面的超出棋盤格（上、右）會被誤選，沒檢查棋盤邊界會出錯（h1、h2）②上下一樣近的順序（h3）③四格全是障礙物回傳 null（h4）④角落只剩棋盤外的格子也要回傳 null（h5）⑤三格被擋、只剩遠離目標的方向也要走（h6）。天真解漏掉棋盤邊界檢查：基本題全過，卡在 h1、h2、h5",
+    "範例錯誤只有第 18 行：障礙物比對把 && 寫成 ||（o.x === nx || o.y === ny），結果只要和任一障礙物同一欄或同一列的格子都被當成不能走。用示範戰場（一般、3 AP、種子 2601）重播：正確版第 1 個紀錄行是「目標 slime-01 下一步 {\"x\":1,\"y\":2}」，繞過 (2,2) 的石牆後 5 回合獲勝、剩 17 HP；錯誤版第 1 個紀錄行就變成 {\"x\":0,\"y\":1}（右邊 (1,2) 與石牆 (2,2) 同一列，被誤判不能走），之後騎兵在 (1,1) 與 (1,0) 之間來回，直到第 24 回合平手、滿血沒有擊倒任何敵人",
+    "一般戰場數據：棋盤 9×5，石牆在 (2,2)、(4,2)，騎兵（HP 20、攻擊 4、移動 2）從 (0,2) 出發，黃巾兵（HP 8、攻擊 2）站 (6,2)、黃巾槍兵（HP 8、攻擊 3、射程 2）站 (7,3)；敵方是 guard（站著不動，敵人進射程才打），每回合 1 AP。標準解 1 AP 要 13 回合、剩 7 HP，3 AP 只要 5 回合、剩 17 HP（每個 moveTo 只走一格，AP 越多一回合走越遠）。困難戰場：石牆在 (3,2)、(5,2)，騎兵 HP 22、兩名敵人 HP 各 10、敵方每回合 2 AP，1 AP 一定輸、2 AP 以上才贏",
+    "每位學生的棋盤大小、起點、目標與障礙位置都不同（題組 vN），舉手時請他們指給你看測資面板右上角的「題組 vN」。學生程式裡的 onTurn（與 getBoard）是預先寫好的；本關不教 BFS 與最短路徑，只考「過濾合法格子再挑最近」"
+  ],
+  "starterCode": "// 任務：目標被障礙物擋住時，從我身邊的上下左右四格挑出「下一步」要走哪一格；回傳那一格 { x, y }，四格都不能走就回傳 null。\n// 規則：\n//   1. 四個鄰格依「右、上、下、左」的順序檢查：右 (me.x + 1, me.y)、上 (me.x, me.y - 1)、下 (me.x, me.y + 1)、左 (me.x - 1, me.y)（y 往下變大，所以「上」是 y - 1）\n//   2. 超出棋盤的格子不能走（x 或 y 小於 0、x >= board.width、y >= board.height）；落在 board.obstacles 裡任何一個障礙物上的格子也不能走\n//   3. 在能走的格子裡，挑「離 target 最近」的（用 distance(格子, target) 比）；一樣近就留下順序比較前面的\n//   4. 四格都不能走 → 回傳 null\n// board 的格式：{ width: 寬, height: 高, obstacles: [{ x: 欄, y: 列 }, ...] }\n// 範例：棋盤 {{w}}×{{h}}，我在 ({{mx}}, {{my}})；如果右邊 ({{ox}}, {{my}}) 有障礙物，右邊那格就不能走\n// 新工具（可查右邊「兵書」分頁）：getBoard()（onTurn 已經幫你呼叫好了）\nfunction pickDetourCell(me, target, board) {\n  // 在這裡挑出下一步要走的格子（或 null）\n  return null;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (target === null || distance(me, e) < distance(me, target)) {\n        target = e;\n      }\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n    return;\n  }\n  // 不同關卡或變體的地圖障礙不同，執行時才透過 getBoard() 讀取\n  const board = getBoard();\n  const cell = pickDetourCell(me, target, board);\n  log(\"目標\", target.id, \"下一步\", cell);\n  if (cell !== null) {\n    moveTo(cell.x, cell.y);\n  }\n}\n",
+  "params": {
+    "w": 9,
+    "h": 5,
+    "mx": 2,
+    "my": 2,
+    "ox": 3
+  },
+  "toolbox": {
+    "new": [
+      "fn-getBoard"
+    ],
+    "review": [
+      "fn-attack",
+      "fn-distance",
+      "fn-getEnemies",
+      "fn-getSelf",
+      "fn-json-parse",
+      "fn-log",
+      "fn-math-ceil",
+      "fn-math-max",
+      "fn-math-min",
+      "fn-moveTo",
+      "fn-object-keys",
+      "method-filter",
+      "method-find",
+      "method-map",
+      "method-reduce",
+      "op-add",
+      "op-add-assign",
+      "op-and",
+      "op-assign",
+      "op-div",
+      "op-eq",
+      "op-gt",
+      "op-gte",
+      "op-increment",
+      "op-lt",
+      "op-lte",
+      "op-mul",
+      "op-neq",
+      "op-not",
+      "op-or",
+      "op-sub",
+      "op-sub-assign",
+      "prop-alive",
+      "prop-atk",
+      "prop-hp",
+      "prop-id",
+      "prop-length",
+      "prop-maxHp",
+      "prop-name",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "syntax-array-index",
+      "syntax-arrow",
+      "syntax-call-in-function",
+      "syntax-comment",
+      "syntax-const",
+      "syntax-dot",
+      "syntax-else",
+      "syntax-else-if",
+      "syntax-for",
+      "syntax-function",
+      "syntax-if",
+      "syntax-let",
+      "syntax-object-literal",
+      "syntax-onBattleStart",
+      "syntax-onDamaged",
+      "syntax-onEnemyDefeated",
+      "syntax-onturn",
+      "syntax-parameter",
+      "syntax-return",
+      "syntax-return-early",
+      "syntax-try-catch",
+      "syntax-while",
+      "syntax-write-function",
+      "value-boolean",
+      "value-null",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "pickDetourCell",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "棋盤 10×9，我在 (2, 2)、目標在 (6, 4)；右邊 (3, 2) 有障礙物，改走離目標最近的下方 → 走 (2, 3)",
+        "args": [
+          {
+            "x": 2,
+            "y": 2,
+            "hp": 9,
+            "range": 1
+          },
+          {
+            "id": "slime-04",
+            "x": 6,
+            "y": 4,
+            "hp": 8,
+            "alive": true
+          },
+          {
+            "width": 10,
+            "height": 9,
+            "obstacles": [
+              {
+                "x": 3,
+                "y": 2
+              },
+              {
+                "x": 8,
+                "y": 4
+              },
+              {
+                "x": 6,
+                "y": 6
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "x": 2,
+          "y": 3
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "棋盤 12×9，我在 (6, 4)、目標在 (6, 1)；前方沒有障礙物，直接走向目標那一邊的格子 → 走 (6, 3)",
+        "args": [
+          {
+            "x": 6,
+            "y": 4,
+            "hp": 9,
+            "range": 1
+          },
+          {
+            "id": "slime-03",
+            "x": 6,
+            "y": 1,
+            "hp": 10,
+            "alive": true
+          },
+          {
+            "width": 12,
+            "height": 9,
+            "obstacles": [
+              {
+                "x": 9,
+                "y": 8
+              },
+              {
+                "x": 9,
+                "y": 6
+              },
+              {
+                "x": 4,
+                "y": 1
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "x": 6,
+          "y": 3
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "棋盤 11×8，我在 (2, 3)、目標在 (7, 3)；右、上、左三格都有障礙物，只剩下方能走 → 走 (2, 4)",
+        "args": [
+          {
+            "x": 2,
+            "y": 3,
+            "hp": 24,
+            "range": 1
+          },
+          {
+            "id": "slime-03",
+            "x": 7,
+            "y": 3,
+            "hp": 3,
+            "alive": true
+          },
+          {
+            "width": 11,
+            "height": 8,
+            "obstacles": [
+              {
+                "x": 3,
+                "y": 3
+              },
+              {
+                "x": 2,
+                "y": 2
+              },
+              {
+                "x": 1,
+                "y": 3
+              },
+              {
+                "x": 5,
+                "y": 6
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "x": 2,
+          "y": 4
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "棋盤 12×10，我在 (5, 0)、目標在 (10, 0)；我站在最上排，右邊被擋、上方超出棋盤 → 走 (5, 1)",
+        "args": [
+          {
+            "x": 5,
+            "y": 0,
+            "hp": 16,
+            "range": 1
+          },
+          {
+            "id": "slime-02",
+            "x": 10,
+            "y": 0,
+            "hp": 3,
+            "alive": true
+          },
+          {
+            "width": 12,
+            "height": 10,
+            "obstacles": [
+              {
+                "x": 6,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 6
+              },
+              {
+                "x": 9,
+                "y": 8
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "x": 5,
+          "y": 1
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "棋盤 10×7，我在 (9, 5)、目標在 (9, 2)；我站在最右排，上方被擋、右邊超出棋盤 → 走 (9, 6)",
+        "args": [
+          {
+            "x": 9,
+            "y": 5,
+            "hp": 21,
+            "range": 1
+          },
+          {
+            "id": "slime-01",
+            "x": 9,
+            "y": 2,
+            "hp": 4,
+            "alive": true
+          },
+          {
+            "width": 10,
+            "height": 7,
+            "obstacles": [
+              {
+                "x": 9,
+                "y": 4
+              },
+              {
+                "x": 7,
+                "y": 2
+              },
+              {
+                "x": 3,
+                "y": 5
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "x": 9,
+          "y": 6
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "棋盤 9×10，我在 (3, 5)、目標在 (6, 5)；上方與下方一樣近，依「右、上、下、左」的順序留下前面的 → 走 (3, 4)",
+        "args": [
+          {
+            "x": 3,
+            "y": 5,
+            "hp": 18,
+            "range": 1
+          },
+          {
+            "id": "slime-04",
+            "x": 6,
+            "y": 5,
+            "hp": 9,
+            "alive": true
+          },
+          {
+            "width": 9,
+            "height": 10,
+            "obstacles": [
+              {
+                "x": 4,
+                "y": 5
+              },
+              {
+                "x": 5,
+                "y": 3
+              },
+              {
+                "x": 8,
+                "y": 9
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "x": 3,
+          "y": 4
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "棋盤 12×8，我在 (3, 4)、目標在 (5, 1)；上下左右四格全是障礙物 → 四格都不能走，回傳 null",
+        "args": [
+          {
+            "x": 3,
+            "y": 4,
+            "hp": 24,
+            "range": 1
+          },
+          {
+            "id": "slime-02",
+            "x": 5,
+            "y": 1,
+            "hp": 4,
+            "alive": true
+          },
+          {
+            "width": 12,
+            "height": 8,
+            "obstacles": [
+              {
+                "x": 4,
+                "y": 4
+              },
+              {
+                "x": 3,
+                "y": 3
+              },
+              {
+                "x": 3,
+                "y": 5
+              },
+              {
+                "x": 2,
+                "y": 4
+              },
+              {
+                "x": 9,
+                "y": 0
+              }
+            ]
+          }
+        ],
+        "expected": null,
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "棋盤 9×8，我在 (0, 0)、目標在 (4, 4)；我被困在左上角，棋盤內的兩個鄰格都是障礙物 → 四格都不能走，回傳 null",
+        "args": [
+          {
+            "x": 0,
+            "y": 0,
+            "hp": 20,
+            "range": 1
+          },
+          {
+            "id": "slime-02",
+            "x": 4,
+            "y": 4,
+            "hp": 4,
+            "alive": true
+          },
+          {
+            "width": 9,
+            "height": 8,
+            "obstacles": [
+              {
+                "x": 1,
+                "y": 0
+              },
+              {
+                "x": 0,
+                "y": 1
+              },
+              {
+                "x": 2,
+                "y": 3
+              }
+            ]
+          }
+        ],
+        "expected": null,
+        "tier": "hard"
+      },
+      {
+        "id": "h6",
+        "label": "棋盤 9×8，我在 (2, 5)、目標在 (7, 5)；右、上、下三格都有障礙物，只剩遠離目標的左邊能走 → 走 (1, 5)",
+        "args": [
+          {
+            "x": 2,
+            "y": 5,
+            "hp": 21,
+            "range": 1
+          },
+          {
+            "id": "slime-02",
+            "x": 7,
+            "y": 5,
+            "hp": 10,
+            "alive": true
+          },
+          {
+            "width": 9,
+            "height": 8,
+            "obstacles": [
+              {
+                "x": 3,
+                "y": 5
+              },
+              {
+                "x": 2,
+                "y": 4
+              },
+              {
+                "x": 2,
+                "y": 6
+              },
+              {
+                "x": 1,
+                "y": 7
+              }
+            ]
+          }
+        ],
+        "expected": {
+          "x": 1,
+          "y": 5
+        },
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "w": 10,
+          "h": 6,
+          "mx": 3,
+          "my": 3,
+          "ox": 4
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "棋盤 11×8，我在 (1, 3)、目標在 (6, 6)；右邊 (2, 3) 有障礙物，改走離目標最近的下方 → 走 (1, 4)",
+            "args": [
+              {
+                "x": 1,
+                "y": 3,
+                "hp": 13,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 6,
+                "y": 6,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 3
+                  },
+                  {
+                    "x": 3,
+                    "y": 6
+                  },
+                  {
+                    "x": 8,
+                    "y": 6
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 1,
+              "y": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "棋盤 12×8，我在 (7, 4)、目標在 (7, 1)；前方沒有障礙物，直接走向目標那一邊的格子 → 走 (7, 3)",
+            "args": [
+              {
+                "x": 7,
+                "y": 4,
+                "hp": 21,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 7,
+                "y": 1,
+                "hp": 10,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 7
+                  },
+                  {
+                    "x": 9,
+                    "y": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 2
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 7,
+              "y": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "棋盤 9×9，我在 (2, 2)、目標在 (7, 2)；右、上、左三格都有障礙物，只剩下方能走 → 走 (2, 3)",
+            "args": [
+              {
+                "x": 2,
+                "y": 2,
+                "hp": 22,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 7,
+                "y": 2,
+                "hp": 10,
+                "alive": true
+              },
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 2
+                  },
+                  {
+                    "x": 2,
+                    "y": 1
+                  },
+                  {
+                    "x": 1,
+                    "y": 2
+                  },
+                  {
+                    "x": 4,
+                    "y": 8
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 2,
+              "y": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "棋盤 10×10，我在 (4, 0)、目標在 (7, 0)；我站在最上排，右邊被擋、上方超出棋盤 → 走 (4, 1)",
+            "args": [
+              {
+                "x": 4,
+                "y": 0,
+                "hp": 15,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 7,
+                "y": 0,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 0
+                  },
+                  {
+                    "x": 5,
+                    "y": 3
+                  },
+                  {
+                    "x": 3,
+                    "y": 3
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "棋盤 12×10，我在 (11, 4)、目標在 (11, 2)；我站在最右排，上方被擋、右邊超出棋盤 → 走 (11, 5)",
+            "args": [
+              {
+                "x": 11,
+                "y": 4,
+                "hp": 9,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 11,
+                "y": 2,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 11,
+                    "y": 3
+                  },
+                  {
+                    "x": 8,
+                    "y": 6
+                  },
+                  {
+                    "x": 7,
+                    "y": 5
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 11,
+              "y": 5
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "棋盤 11×7，我在 (3, 4)、目標在 (6, 4)；上方與下方一樣近，依「右、上、下、左」的順序留下前面的 → 走 (3, 3)",
+            "args": [
+              {
+                "x": 3,
+                "y": 4,
+                "hp": 17,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 6,
+                "y": 4,
+                "hp": 6,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 4
+                  },
+                  {
+                    "x": 1,
+                    "y": 4
+                  },
+                  {
+                    "x": 1,
+                    "y": 6
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 3,
+              "y": 3
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "棋盤 12×7，我在 (9, 2)、目標在 (6, 0)；上下左右四格全是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 9,
+                "y": 2,
+                "hp": 23,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 6,
+                "y": 0,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 10,
+                    "y": 2
+                  },
+                  {
+                    "x": 9,
+                    "y": 1
+                  },
+                  {
+                    "x": 9,
+                    "y": 3
+                  },
+                  {
+                    "x": 8,
+                    "y": 2
+                  },
+                  {
+                    "x": 4,
+                    "y": 4
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "棋盤 10×7，我在 (0, 6)、目標在 (5, 4)；我被困在左下角，棋盤內的兩個鄰格都是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 0,
+                "y": 6,
+                "hp": 16,
+                "range": 1
+              },
+              {
+                "id": "slime-02",
+                "x": 5,
+                "y": 4,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 6
+                  },
+                  {
+                    "x": 0,
+                    "y": 5
+                  },
+                  {
+                    "x": 5,
+                    "y": 2
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "棋盤 9×9，我在 (3, 2)、目標在 (8, 2)；右、上、下三格都有障礙物，只剩遠離目標的左邊能走 → 走 (2, 2)",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "hp": 22,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 8,
+                "y": 2,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 2
+                  },
+                  {
+                    "x": 3,
+                    "y": 1
+                  },
+                  {
+                    "x": 3,
+                    "y": 3
+                  },
+                  {
+                    "x": 0,
+                    "y": 6
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 2,
+              "y": 2
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "w": 11,
+          "h": 7,
+          "mx": 1,
+          "my": 4,
+          "ox": 2
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "棋盤 10×7，我在 (1, 2)、目標在 (5, 4)；右邊 (2, 2) 有障礙物，改走離目標最近的下方 → 走 (1, 3)",
+            "args": [
+              {
+                "x": 1,
+                "y": 2,
+                "hp": 18,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 5,
+                "y": 4,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 2
+                  },
+                  {
+                    "x": 2,
+                    "y": 6
+                  },
+                  {
+                    "x": 7,
+                    "y": 5
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 1,
+              "y": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "棋盤 10×8，我在 (8, 5)、目標在 (8, 2)；前方沒有障礙物，直接走向目標那一邊的格子 → 走 (8, 4)",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 22,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 8,
+                "y": 2,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 0
+                  },
+                  {
+                    "x": 3,
+                    "y": 1
+                  },
+                  {
+                    "x": 2,
+                    "y": 6
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 8,
+              "y": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "棋盤 11×7，我在 (4, 4)、目標在 (8, 4)；右、上、左三格都有障礙物，只剩下方能走 → 走 (4, 5)",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 10,
+                "range": 1
+              },
+              {
+                "id": "slime-02",
+                "x": 8,
+                "y": 4,
+                "hp": 5,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 4
+                  },
+                  {
+                    "x": 4,
+                    "y": 3
+                  },
+                  {
+                    "x": 3,
+                    "y": 4
+                  },
+                  {
+                    "x": 3,
+                    "y": 1
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 5
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "棋盤 11×8，我在 (1, 0)、目標在 (5, 0)；我站在最上排，右邊被擋、上方超出棋盤 → 走 (1, 1)",
+            "args": [
+              {
+                "x": 1,
+                "y": 0,
+                "hp": 24,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 5,
+                "y": 0,
+                "hp": 10,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 0
+                  },
+                  {
+                    "x": 10,
+                    "y": 3
+                  },
+                  {
+                    "x": 6,
+                    "y": 3
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 1,
+              "y": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "棋盤 10×8，我在 (9, 4)、目標在 (9, 1)；我站在最右排，上方被擋、右邊超出棋盤 → 走 (9, 5)",
+            "args": [
+              {
+                "x": 9,
+                "y": 4,
+                "hp": 14,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 9,
+                "y": 1,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 9,
+                    "y": 3
+                  },
+                  {
+                    "x": 6,
+                    "y": 2
+                  },
+                  {
+                    "x": 7,
+                    "y": 1
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 9,
+              "y": 5
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "棋盤 12×10，我在 (3, 5)、目標在 (6, 5)；上方與下方一樣近，依「右、上、下、左」的順序留下前面的 → 走 (3, 4)",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 10,
+                "range": 1
+              },
+              {
+                "id": "slime-02",
+                "x": 6,
+                "y": 5,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 5
+                  },
+                  {
+                    "x": 11,
+                    "y": 1
+                  },
+                  {
+                    "x": 10,
+                    "y": 9
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 3,
+              "y": 4
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "棋盤 12×10，我在 (9, 5)、目標在 (11, 7)；上下左右四格全是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 9,
+                "y": 5,
+                "hp": 19,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 11,
+                "y": 7,
+                "hp": 5,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 10,
+                    "y": 5
+                  },
+                  {
+                    "x": 9,
+                    "y": 4
+                  },
+                  {
+                    "x": 9,
+                    "y": 6
+                  },
+                  {
+                    "x": 8,
+                    "y": 5
+                  },
+                  {
+                    "x": 5,
+                    "y": 8
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "棋盤 9×10，我在 (8, 9)、目標在 (3, 4)；我被困在右下角，棋盤內的兩個鄰格都是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 8,
+                "y": 9,
+                "hp": 10,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 3,
+                "y": 4,
+                "hp": 5,
+                "alive": true
+              },
+              {
+                "width": 9,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 7,
+                    "y": 9
+                  },
+                  {
+                    "x": 8,
+                    "y": 8
+                  },
+                  {
+                    "x": 2,
+                    "y": 3
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "棋盤 12×8，我在 (2, 5)、目標在 (5, 5)；右、上、下三格都有障礙物，只剩遠離目標的左邊能走 → 走 (1, 5)",
+            "args": [
+              {
+                "x": 2,
+                "y": 5,
+                "hp": 14,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 5,
+                "y": 5,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 5
+                  },
+                  {
+                    "x": 2,
+                    "y": 4
+                  },
+                  {
+                    "x": 2,
+                    "y": 6
+                  },
+                  {
+                    "x": 11,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 1,
+              "y": 5
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "w": 12,
+          "h": 6,
+          "mx": 4,
+          "my": 2,
+          "ox": 5
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "棋盤 11×9，我在 (5, 3)、目標在 (8, 6)；右邊 (6, 3) 有障礙物，改走離目標最近的下方 → 走 (5, 4)",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "hp": 18,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 8,
+                "y": 6,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 6,
+                    "y": 3
+                  },
+                  {
+                    "x": 0,
+                    "y": 1
+                  },
+                  {
+                    "x": 2,
+                    "y": 6
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 5,
+              "y": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "棋盤 12×10，我在 (4, 4)、目標在 (4, 2)；前方沒有障礙物，直接走向目標那一邊的格子 → 走 (4, 3)",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 24,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 4,
+                "y": 2,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 4
+                  },
+                  {
+                    "x": 7,
+                    "y": 0
+                  },
+                  {
+                    "x": 11,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "棋盤 11×7，我在 (2, 2)、目標在 (7, 2)；右、上、左三格都有障礙物，只剩下方能走 → 走 (2, 3)",
+            "args": [
+              {
+                "x": 2,
+                "y": 2,
+                "hp": 12,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 7,
+                "y": 2,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 2
+                  },
+                  {
+                    "x": 2,
+                    "y": 1
+                  },
+                  {
+                    "x": 1,
+                    "y": 2
+                  },
+                  {
+                    "x": 10,
+                    "y": 4
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 2,
+              "y": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "棋盤 11×9，我在 (4, 0)、目標在 (7, 0)；我站在最上排，右邊被擋、上方超出棋盤 → 走 (4, 1)",
+            "args": [
+              {
+                "x": 4,
+                "y": 0,
+                "hp": 12,
+                "range": 1
+              },
+              {
+                "id": "slime-02",
+                "x": 7,
+                "y": 0,
+                "hp": 10,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 0
+                  },
+                  {
+                    "x": 9,
+                    "y": 2
+                  },
+                  {
+                    "x": 10,
+                    "y": 4
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "棋盤 11×8，我在 (10, 6)、目標在 (10, 4)；我站在最右排，上方被擋、右邊超出棋盤 → 走 (10, 7)",
+            "args": [
+              {
+                "x": 10,
+                "y": 6,
+                "hp": 19,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 10,
+                "y": 4,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 10,
+                    "y": 5
+                  },
+                  {
+                    "x": 3,
+                    "y": 7
+                  },
+                  {
+                    "x": 3,
+                    "y": 1
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 10,
+              "y": 7
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "棋盤 12×9，我在 (2, 4)、目標在 (5, 4)；上方與下方一樣近，依「右、上、下、左」的順序留下前面的 → 走 (2, 3)",
+            "args": [
+              {
+                "x": 2,
+                "y": 4,
+                "hp": 15,
+                "range": 1
+              },
+              {
+                "id": "slime-02",
+                "x": 5,
+                "y": 4,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 4
+                  },
+                  {
+                    "x": 11,
+                    "y": 7
+                  },
+                  {
+                    "x": 8,
+                    "y": 3
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 2,
+              "y": 3
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "棋盤 12×7，我在 (7, 4)、目標在 (9, 1)；上下左右四格全是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 7,
+                "y": 4,
+                "hp": 11,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 9,
+                "y": 1,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 4
+                  },
+                  {
+                    "x": 7,
+                    "y": 3
+                  },
+                  {
+                    "x": 7,
+                    "y": 5
+                  },
+                  {
+                    "x": 6,
+                    "y": 4
+                  },
+                  {
+                    "x": 6,
+                    "y": 2
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "棋盤 10×9，我在 (9, 0)、目標在 (4, 3)；我被困在右上角，棋盤內的兩個鄰格都是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 9,
+                "y": 0,
+                "hp": 18,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 4,
+                "y": 3,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 0
+                  },
+                  {
+                    "x": 9,
+                    "y": 1
+                  },
+                  {
+                    "x": 4,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "棋盤 12×8，我在 (3, 3)、目標在 (7, 3)；右、上、下三格都有障礙物，只剩遠離目標的左邊能走 → 走 (2, 3)",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "hp": 10,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 7,
+                "y": 3,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 3
+                  },
+                  {
+                    "x": 3,
+                    "y": 2
+                  },
+                  {
+                    "x": 3,
+                    "y": 4
+                  },
+                  {
+                    "x": 10,
+                    "y": 2
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 2,
+              "y": 3
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "w": 10,
+          "h": 8,
+          "mx": 5,
+          "my": 5,
+          "ox": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "棋盤 11×10，我在 (4, 3)、目標在 (8, 6)；右邊 (5, 3) 有障礙物，改走離目標最近的下方 → 走 (4, 4)",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 9,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 8,
+                "y": 6,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 3
+                  },
+                  {
+                    "x": 10,
+                    "y": 4
+                  },
+                  {
+                    "x": 7,
+                    "y": 9
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "棋盤 10×8，我在 (8, 6)、目標在 (8, 3)；前方沒有障礙物，直接走向目標那一邊的格子 → 走 (8, 5)",
+            "args": [
+              {
+                "x": 8,
+                "y": 6,
+                "hp": 14,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 8,
+                "y": 3,
+                "hp": 10,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 6
+                  },
+                  {
+                    "x": 6,
+                    "y": 1
+                  },
+                  {
+                    "x": 8,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 8,
+              "y": 5
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "棋盤 10×7，我在 (3, 2)、目標在 (7, 2)；右、上、左三格都有障礙物，只剩下方能走 → 走 (3, 3)",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "hp": 17,
+                "range": 1
+              },
+              {
+                "id": "slime-02",
+                "x": 7,
+                "y": 2,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 2
+                  },
+                  {
+                    "x": 3,
+                    "y": 1
+                  },
+                  {
+                    "x": 2,
+                    "y": 2
+                  },
+                  {
+                    "x": 9,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 3,
+              "y": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "棋盤 10×8，我在 (2, 0)、目標在 (6, 0)；我站在最上排，右邊被擋、上方超出棋盤 → 走 (2, 1)",
+            "args": [
+              {
+                "x": 2,
+                "y": 0,
+                "hp": 9,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 6,
+                "y": 0,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 0
+                  },
+                  {
+                    "x": 6,
+                    "y": 7
+                  },
+                  {
+                    "x": 1,
+                    "y": 7
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 2,
+              "y": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "棋盤 9×9，我在 (8, 5)、目標在 (8, 2)；我站在最右排，上方被擋、右邊超出棋盤 → 走 (8, 6)",
+            "args": [
+              {
+                "x": 8,
+                "y": 5,
+                "hp": 22,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 8,
+                "y": 2,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 4
+                  },
+                  {
+                    "x": 2,
+                    "y": 2
+                  },
+                  {
+                    "x": 7,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 8,
+              "y": 6
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "棋盤 12×7，我在 (4, 3)、目標在 (7, 3)；上方與下方一樣近，依「右、上、下、左」的順序留下前面的 → 走 (4, 2)",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 19,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 7,
+                "y": 3,
+                "hp": 10,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 3
+                  },
+                  {
+                    "x": 1,
+                    "y": 1
+                  },
+                  {
+                    "x": 11,
+                    "y": 2
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 2
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "棋盤 10×9，我在 (5, 6)、目標在 (8, 8)；上下左右四格全是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "hp": 18,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 8,
+                "y": 8,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 6,
+                    "y": 6
+                  },
+                  {
+                    "x": 5,
+                    "y": 5
+                  },
+                  {
+                    "x": 5,
+                    "y": 7
+                  },
+                  {
+                    "x": 4,
+                    "y": 6
+                  },
+                  {
+                    "x": 4,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "棋盤 10×8，我在 (9, 0)、目標在 (5, 5)；我被困在右上角，棋盤內的兩個鄰格都是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 9,
+                "y": 0,
+                "hp": 17,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 5,
+                "y": 5,
+                "hp": 5,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 0
+                  },
+                  {
+                    "x": 9,
+                    "y": 1
+                  },
+                  {
+                    "x": 5,
+                    "y": 1
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "棋盤 11×8，我在 (3, 4)、目標在 (7, 4)；右、上、下三格都有障礙物，只剩遠離目標的左邊能走 → 走 (2, 4)",
+            "args": [
+              {
+                "x": 3,
+                "y": 4,
+                "hp": 22,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 7,
+                "y": 4,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 4
+                  },
+                  {
+                    "x": 3,
+                    "y": 3
+                  },
+                  {
+                    "x": 3,
+                    "y": 5
+                  },
+                  {
+                    "x": 3,
+                    "y": 7
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 2,
+              "y": 4
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "w": 9,
+          "h": 7,
+          "mx": 2,
+          "my": 3,
+          "ox": 3
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "棋盤 10×9，我在 (4, 4)、目標在 (7, 6)；右邊 (5, 4) 有障礙物，改走離目標最近的下方 → 走 (4, 5)",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 20,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 7,
+                "y": 6,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 4
+                  },
+                  {
+                    "x": 6,
+                    "y": 3
+                  },
+                  {
+                    "x": 3,
+                    "y": 6
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 5
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "棋盤 9×9，我在 (1, 4)、目標在 (1, 1)；前方沒有障礙物，直接走向目標那一邊的格子 → 走 (1, 3)",
+            "args": [
+              {
+                "x": 1,
+                "y": 4,
+                "hp": 17,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 1,
+                "y": 1,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 6,
+                    "y": 2
+                  },
+                  {
+                    "x": 3,
+                    "y": 0
+                  },
+                  {
+                    "x": 5,
+                    "y": 5
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 1,
+              "y": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "棋盤 11×9，我在 (3, 5)、目標在 (6, 5)；右、上、左三格都有障礙物，只剩下方能走 → 走 (3, 6)",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 11,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 6,
+                "y": 5,
+                "hp": 5,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 5
+                  },
+                  {
+                    "x": 3,
+                    "y": 4
+                  },
+                  {
+                    "x": 2,
+                    "y": 5
+                  },
+                  {
+                    "x": 7,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 3,
+              "y": 6
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "棋盤 11×7，我在 (3, 0)、目標在 (7, 0)；我站在最上排，右邊被擋、上方超出棋盤 → 走 (3, 1)",
+            "args": [
+              {
+                "x": 3,
+                "y": 0,
+                "hp": 12,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 7,
+                "y": 0,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 0
+                  },
+                  {
+                    "x": 1,
+                    "y": 5
+                  },
+                  {
+                    "x": 0,
+                    "y": 2
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 3,
+              "y": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "棋盤 11×10，我在 (10, 4)、目標在 (10, 1)；我站在最右排，上方被擋、右邊超出棋盤 → 走 (10, 5)",
+            "args": [
+              {
+                "x": 10,
+                "y": 4,
+                "hp": 17,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 10,
+                "y": 1,
+                "hp": 5,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 10,
+                    "y": 3
+                  },
+                  {
+                    "x": 5,
+                    "y": 2
+                  },
+                  {
+                    "x": 1,
+                    "y": 3
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 10,
+              "y": 5
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "棋盤 10×7，我在 (3, 2)、目標在 (7, 2)；上方與下方一樣近，依「右、上、下、左」的順序留下前面的 → 走 (3, 1)",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "hp": 9,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 7,
+                "y": 2,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 2
+                  },
+                  {
+                    "x": 7,
+                    "y": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 5
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 3,
+              "y": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "棋盤 12×7，我在 (4, 2)、目標在 (7, 4)；上下左右四格全是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 4,
+                "y": 2,
+                "hp": 13,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 7,
+                "y": 4,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 2
+                  },
+                  {
+                    "x": 4,
+                    "y": 1
+                  },
+                  {
+                    "x": 4,
+                    "y": 3
+                  },
+                  {
+                    "x": 3,
+                    "y": 2
+                  },
+                  {
+                    "x": 0,
+                    "y": 2
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "棋盤 12×7，我在 (11, 0)、目標在 (6, 2)；我被困在右上角，棋盤內的兩個鄰格都是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 11,
+                "y": 0,
+                "hp": 17,
+                "range": 1
+              },
+              {
+                "id": "slime-02",
+                "x": 6,
+                "y": 2,
+                "hp": 6,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 10,
+                    "y": 0
+                  },
+                  {
+                    "x": 11,
+                    "y": 1
+                  },
+                  {
+                    "x": 5,
+                    "y": 1
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "棋盤 11×9，我在 (5, 3)、目標在 (9, 3)；右、上、下三格都有障礙物，只剩遠離目標的左邊能走 → 走 (4, 3)",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "hp": 20,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 9,
+                "y": 3,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 6,
+                    "y": 3
+                  },
+                  {
+                    "x": 5,
+                    "y": 2
+                  },
+                  {
+                    "x": 5,
+                    "y": 4
+                  },
+                  {
+                    "x": 0,
+                    "y": 5
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 3
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "w": 11,
+          "h": 5,
+          "mx": 6,
+          "my": 1,
+          "ox": 7
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "棋盤 9×7，我在 (2, 1)、目標在 (5, 3)；右邊 (3, 1) 有障礙物，改走離目標最近的下方 → 走 (2, 2)",
+            "args": [
+              {
+                "x": 2,
+                "y": 1,
+                "hp": 16,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 5,
+                "y": 3,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "width": 9,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 1
+                  },
+                  {
+                    "x": 6,
+                    "y": 6
+                  },
+                  {
+                    "x": 5,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 2,
+              "y": 2
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "棋盤 10×8，我在 (6, 5)、目標在 (6, 2)；前方沒有障礙物，直接走向目標那一邊的格子 → 走 (6, 4)",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 21,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 6,
+                "y": 2,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 9,
+                    "y": 6
+                  },
+                  {
+                    "x": 3,
+                    "y": 4
+                  },
+                  {
+                    "x": 6,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 6,
+              "y": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "棋盤 10×7，我在 (4, 3)、目標在 (7, 3)；右、上、左三格都有障礙物，只剩下方能走 → 走 (4, 4)",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 20,
+                "range": 1
+              },
+              {
+                "id": "slime-02",
+                "x": 7,
+                "y": 3,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 3
+                  },
+                  {
+                    "x": 4,
+                    "y": 2
+                  },
+                  {
+                    "x": 3,
+                    "y": 3
+                  },
+                  {
+                    "x": 5,
+                    "y": 5
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "棋盤 9×10，我在 (1, 0)、目標在 (5, 0)；我站在最上排，右邊被擋、上方超出棋盤 → 走 (1, 1)",
+            "args": [
+              {
+                "x": 1,
+                "y": 0,
+                "hp": 14,
+                "range": 1
+              },
+              {
+                "id": "slime-02",
+                "x": 5,
+                "y": 0,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "width": 9,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 8
+                  },
+                  {
+                    "x": 5,
+                    "y": 5
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 1,
+              "y": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "棋盤 10×8，我在 (9, 6)、目標在 (9, 4)；我站在最右排，上方被擋、右邊超出棋盤 → 走 (9, 7)",
+            "args": [
+              {
+                "x": 9,
+                "y": 6,
+                "hp": 17,
+                "range": 1
+              },
+              {
+                "id": "slime-03",
+                "x": 9,
+                "y": 4,
+                "hp": 10,
+                "alive": true
+              },
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 9,
+                    "y": 5
+                  },
+                  {
+                    "x": 4,
+                    "y": 7
+                  },
+                  {
+                    "x": 7,
+                    "y": 3
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 9,
+              "y": 7
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "棋盤 11×10，我在 (4, 2)、目標在 (9, 2)；上方與下方一樣近，依「右、上、下、左」的順序留下前面的 → 走 (4, 1)",
+            "args": [
+              {
+                "x": 4,
+                "y": 2,
+                "hp": 17,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 9,
+                "y": 2,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 2
+                  },
+                  {
+                    "x": 10,
+                    "y": 8
+                  },
+                  {
+                    "x": 0,
+                    "y": 6
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "棋盤 11×10，我在 (2, 3)、目標在 (0, 1)；上下左右四格全是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 2,
+                "y": 3,
+                "hp": 12,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 0,
+                "y": 1,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 10,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 3
+                  },
+                  {
+                    "x": 2,
+                    "y": 2
+                  },
+                  {
+                    "x": 2,
+                    "y": 4
+                  },
+                  {
+                    "x": 1,
+                    "y": 3
+                  },
+                  {
+                    "x": 8,
+                    "y": 7
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "棋盤 12×9，我在 (11, 0)、目標在 (7, 4)；我被困在右上角，棋盤內的兩個鄰格都是障礙物 → 四格都不能走，回傳 null",
+            "args": [
+              {
+                "x": 11,
+                "y": 0,
+                "hp": 20,
+                "range": 1
+              },
+              {
+                "id": "slime-04",
+                "x": 7,
+                "y": 4,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "width": 12,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 10,
+                    "y": 0
+                  },
+                  {
+                    "x": 11,
+                    "y": 1
+                  },
+                  {
+                    "x": 8,
+                    "y": 7
+                  }
+                ]
+              }
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "棋盤 11×8，我在 (5, 4)、目標在 (8, 4)；右、上、下三格都有障礙物，只剩遠離目標的左邊能走 → 走 (4, 4)",
+            "args": [
+              {
+                "x": 5,
+                "y": 4,
+                "hp": 16,
+                "range": 1
+              },
+              {
+                "id": "slime-01",
+                "x": 8,
+                "y": 4,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 6,
+                    "y": 4
+                  },
+                  {
+                    "x": 5,
+                    "y": 3
+                  },
+                  {
+                    "x": 5,
+                    "y": 5
+                  },
+                  {
+                    "x": 4,
+                    "y": 0
+                  }
+                ]
+              }
+            ],
+            "expected": {
+              "x": 4,
+              "y": 4
+            },
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "getBoard() 會回傳目前戰場的地圖 { width, height, obstacles }：width、height 是棋盤的寬與高（x 的範圍是 0 到 width - 1，y 的範圍是 0 到 height - 1），obstacles 是障礙物的陣列，每個障礙物是 { x, y }。不同關卡或變體的地圖障礙不同，執行時才透過 getBoard() 讀取（onTurn 已經幫你呼叫好了）。\n語法示範（算棋盤格數，不是這題的寫法）：const board = getBoard(); log(board.width * board.height);\nmoveTo 走的路徑是先橫向、再縱向，一碰到障礙物就停下來；前進的路上有障礙物時，要自己從身邊的格子挑一個別的方向走。\n這題的重點是「先過濾、再比較」：先排除不能走的格子（超出棋盤、或壓在障礙物上），剩下的才拿來比離目標的距離。範例：棋盤 {{w}}×{{h}}，我在 ({{mx}}, {{my}})，右邊 ({{ox}}, {{my}}) 有障礙物，右邊那格就不能走。",
+    "pseudo": "1. 準備盒子 best，一開始是 null\n2. 依「右、上、下、左」的順序，一個一個算出鄰格的座標 (nx, ny)\n3. 檢查這一格能不能走：在棋盤內（0 <= nx < board.width、0 <= ny < board.height），而且 board.obstacles 裡沒有任何障礙物在 (nx, ny)\n4. 能走的話，如果 best 還是 null，或這一格離 target 比 best 更近（distance(格子, target) < distance(best, target)），就把 best 換成這一格\n5. 四個方向都檢查完，return best（四格都不能走時，best 仍然是 null）",
+    "fillIn": "let open = nx >= 0 && ny >= 0 && nx < board.width && ____;"
+  },
+  "skeleton": {
+    "code": "function pickDetourCell(me, target, board) {\n  let best = null;\n  for (let d = 0; d < 4; d++) {\n    let nx = me.x;\n    let ny = me.y;\n    if (d === 0) {\n      nx = me.x + 1;\n    } else if (d === 1) {\n      ny = me.y - 1;\n    } else if (d === 2) {\n      ny = me.y + 1;\n    } else {\n      nx = me.x - 1;\n    }\n    let open = nx >= 0 && ny >= 0 && nx < board.width && /*__*/;\n    for (let i = 0; i < board.obstacles.length; i++) {\n      const o = board.obstacles[i];\n      if (o.x === nx && o.y === ny) {\n        open = false;\n      }\n    }\n    if (open) {\n      const cell = { x: nx, y: ny };\n      if (best === null || distance(cell, target) < distance(best, target)) {\n        best = cell;\n      }\n    }\n  }\n  return best;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (target === null || distance(me, e) < distance(me, target)) {\n        target = e;\n      }\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n    return;\n  }\n  // 不同關卡或變體的地圖障礙不同，執行時才透過 getBoard() 讀取\n  const board = getBoard();\n  const cell = pickDetourCell(me, target, board);\n  log(\"目標\", target.id, \"下一步\", cell);\n  if (cell !== null) {\n    moveTo(cell.x, cell.y);\n  }\n}\n",
+    "actionPoints": 1,
+    "blankLine": 15
+  },
+  "sampleBug": {
+    "code": "function pickDetourCell(me, target, board) {\n  let best = null;\n  for (let d = 0; d < 4; d++) {\n    let nx = me.x;\n    let ny = me.y;\n    if (d === 0) {\n      nx = me.x + 1;\n    } else if (d === 1) {\n      ny = me.y - 1;\n    } else if (d === 2) {\n      ny = me.y + 1;\n    } else {\n      nx = me.x - 1;\n    }\n    let open = nx >= 0 && ny >= 0 && nx < board.width && ny < board.height;\n    for (let i = 0; i < board.obstacles.length; i++) {\n      const o = board.obstacles[i];\n      if (o.x === nx || o.y === ny) {\n        open = false;\n      }\n    }\n    if (open) {\n      const cell = { x: nx, y: ny };\n      if (best === null || distance(cell, target) < distance(best, target)) {\n        best = cell;\n      }\n    }\n  }\n  return best;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (target === null || distance(me, e) < distance(me, target)) {\n        target = e;\n      }\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n    return;\n  }\n  // 不同關卡或變體的地圖障礙不同，執行時才透過 getBoard() 讀取\n  const board = getBoard();\n  const cell = pickDetourCell(me, target, board);\n  log(\"目標\", target.id, \"下一步\", cell);\n  if (cell !== null) {\n    moveTo(cell.x, cell.y);\n  }\n}\n",
+    "seed": 2601,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 18,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 9,
+        "height": 5,
+        "obstacles": [
+          {
+            "x": 2,
+            "y": 2
+          },
+          {
+            "x": 4,
+            "y": 2
+          }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 20,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        },
+        {
+          "id": "spear-01",
+          "name": "黃巾槍兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 3,
+          "range": 2,
+          "move": 1,
+          "x": 7,
+          "y": 3
+        }
+      ],
+      "enemyAI": {
+        "builtin": "guard"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 24
+    },
+    "hard": {
+      "board": {
+        "width": 9,
+        "height": 5,
+        "obstacles": [
+          {
+            "x": 3,
+            "y": 2
+          },
+          {
+            "x": 5,
+            "y": 2
+          }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 22,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        },
+        {
+          "id": "spear-01",
+          "name": "黃巾槍兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 3,
+          "range": 2,
+          "move": 1,
+          "x": 7,
+          "y": 3
+        }
+      ],
+      "enemyAI": {
+        "builtin": "guard"
+      },
+      "enemyActionPointsPerTurn": 2,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 28
+    }
+  },
+  "solution": "function pickDetourCell(me, target, board) {\n  let best = null;\n  for (let d = 0; d < 4; d++) {\n    let nx = me.x;\n    let ny = me.y;\n    if (d === 0) {\n      nx = me.x + 1;\n    } else if (d === 1) {\n      ny = me.y - 1;\n    } else if (d === 2) {\n      ny = me.y + 1;\n    } else {\n      nx = me.x - 1;\n    }\n    let open = nx >= 0 && ny >= 0 && nx < board.width && ny < board.height;\n    for (let i = 0; i < board.obstacles.length; i++) {\n      const o = board.obstacles[i];\n      if (o.x === nx && o.y === ny) {\n        open = false;\n      }\n    }\n    if (open) {\n      const cell = { x: nx, y: ny };\n      if (best === null || distance(cell, target) < distance(best, target)) {\n        best = cell;\n      }\n    }\n  }\n  return best;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  let target = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (target === null || distance(me, e) < distance(me, target)) {\n        target = e;\n      }\n    }\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n    return;\n  }\n  // 不同關卡或變體的地圖障礙不同，執行時才透過 getBoard() 讀取\n  const board = getBoard();\n  const cell = pickDetourCell(me, target, board);\n  log(\"目標\", target.id, \"下一步\", cell);\n  if (cell !== null) {\n    moveTo(cell.x, cell.y);\n  }\n}\n"
+}

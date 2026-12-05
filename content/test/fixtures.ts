@@ -42,6 +42,11 @@ export const BLANK_ANSWERS: Record<string, string> = {
   'js-s2-u02': 'weights[k]',
   'js-s2-u03': 'data.retreatHp',
   'js-s2-u04': 'me.maxHp * lowHpPercent',
+  // ── 下學期 C2b ──
+  'js-s2-u05': 'me.maxHp * 40',
+  'js-s2-u06': 'ny < board.height',
+  'js-s2-u07': 'me.range',
+  'js-s2-u08': 'me.maxHp * config.retreatPercent',
 };
 
 /**
@@ -142,6 +147,24 @@ export const NAIVE_ANSWERS: Record<string, { replace: [string, string]; failsHar
   'js-s2-u03': { replace: ['if (data !== null) {', 'if (true) {'], failsHard: ['h1'] },
   // S2-U04：find 的條件漏了 e.alive（基本題的攻擊者都活著），攻擊者已陣亡時仍會被選中
   'js-s2-u04': { replace: ['e.id === lastAttackerId && e.alive', 'e.id === lastAttackerId'], failsHard: ['h1', 'h3'] },
+  // ── 下學期 C2b ──
+  // S2-U05：漏掉「穩守中血量還沒回到 70% 就繼續穩守」那一條（基本題沒有穩守中的情況），挑戰題 h2、h6 會誤判
+  'js-s2-u05': {
+    replace: ['  if (currentStance === "regroup" && me.hp * 100 < me.maxHp * 70) {\n    return "regroup";\n  }\n', ''],
+    failsHard: ['h2', 'h6'],
+  },
+  // S2-U06：沒檢查棋盤邊界（基本題的鄰格都在棋盤內），站在邊緣或角落時會走到棋盤外
+  'js-s2-u06': {
+    replace: ['let open = nx >= 0 && ny >= 0 && nx < board.width && ny < board.height;', 'let open = true;'],
+    failsHard: ['h1', 'h2', 'h5'],
+  },
+  // S2-U07：沒有先 filter 掉陣亡的敵人（基本題的敵人都活著），挑戰題有陣亡的敵人時會被排進結果
+  'js-s2-u07': { replace: ['    .filter((e) => e.alive)\n', ''], failsHard: ['h1', 'h2', 'h5'] },
+  // S2-U08：漏掉「血量不健康、射程內沒有目標 → wait（穩守）」那一段（基本題的血量都健康），挑戰題 h4、h8 會誤判成前進
+  'js-s2-u08': {
+    replace: ['  if (!healthy) {\n    return { action: "wait", targetId: null, x: null, y: null };\n  }\n', ''],
+    failsHard: ['h4', 'h8'],
+  },
 };
 
 /** 天真解：把標準解依該版本的 params 展開後，套用 NAIVE_ANSWERS 的替換（behavior／engine／variants 三支測試共用） */
