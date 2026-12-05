@@ -1,0 +1,4916 @@
+{
+  "schemaVersion": 2,
+  "id": "js-s2-u08",
+  "course": "js",
+  "semester": 2,
+  "unit": 8,
+  "title": "官渡聯賽",
+  "concept": "期末綜合：整合 JSON 戰術、onDamaged 記憶、getBoard 繞障與目標優先級（find／filter／sort），回傳固定 4 欄的決策物件（期末聯賽）",
+  "teacherNotes": [
+    "本關是期末綜合（官渡聯賽），沒有新工具（toolbox.new 為空，review 是前面全部已教條目），只用到 filter、find、sort、JSON.parse＋try／catch、getBoard、onBattleStart、onDamaged、物件字面值等前面教過的語法。onBattleStart（解析 JSON 戰術並清空記憶）、onDamaged（用 memory = { lastAttackerId: info.attacker.id } 重新記，不用屬性賦值）、onTurn（呼叫 getBoard() 與 evaluateDuelAction 並依決策行動）與繞路的 stepToward／closer／isOpen 都已預寫在起始碼，學生只要完成 evaluateDuelAction(me, enemies, board, config, memory)",
+    "決策物件固定 4 欄 { action, targetId, x, y }：attack → { action: \"attack\", targetId: 目標 id, x: null, y: null }；move → { action: \"move\", targetId: null, x, y }；wait → { action: \"wait\", targetId: null, x: null, y: null }。無用欄位一律明確填 null（不能缺鍵，也不用 undefined），測資用深度相等比對。規則（由上往下）：①沒有活敵人 → wait ②healthy = me.hp * 100 >= me.maxHp * config.retreatPercent（剛好等於也算健康）③健康且 memory.lastAttackerId 指到的敵人還活著 → 目標是他；否則把活敵人排序（血量 <= focusHp 的殘兵優先 → 離我近 → id 字典序）取第一個 ④目標在射程內 → attack ⑤不健康 → wait ⑥stepToward 回傳 null → wait，否則 move 到那一格",
+    "挑戰題陷阱：①健康時優先反擊記憶中的攻擊者，即使他比較遠（h1）②血量不健康時不理記憶，照排序打（h2）③記憶中的敵人已陣亡要落回排序，一樣近時 id 小的先（h3）④不健康、射程內沒有敵人 → wait，不前進（h4、h8）⑤血量剛好在 retreatPercent 線上算健康，會繼續前進（h5）⑥上下左右都被擋 → wait（h6）⑦敵人全陣亡 → wait（h7）。天真解漏掉「不健康 → wait」那一段：基本題全過（基本題的血量都健康），卡在 h4、h8",
+    "範例錯誤只有第 37 行：射程判斷把 <= 寫成 <（distance(me, target) < me.range）。射程 1 的騎兵貼身時距離等於射程，卻被當成不在射程內。用示範戰場（一般、3 AP、種子 2801）重播：正確版第 3 回合走到 (6,2) 後，紀錄行「決策 attack archer-01 null null」，一擊擊倒黃巾弓手，6 回合獲勝、剩 18 HP；錯誤版同一個位置紀錄行變成「決策 move null 7 2」，而且 moveTo(7,2) 失敗（無法前進：(7, 2) 被擋住了，那格就是黃巾弓手），騎兵一次都沒有出手，三名敵人輪流打他，第 7 回合被黃巾弓手擊倒",
+    "一般戰場（複合敵軍 PvE，有障礙物）：棋盤 10×5，石牆在 (2,2)、(5,1)、(5,3)；騎兵（HP 26、攻擊 4、移動 2）從 (0,2) 出發，面對黃巾兵 slime-01（HP 5、攻擊 2，站 (6,3)）、黃巾兵 slime-02（HP 8，站 (8,3)）、黃巾弓手 archer-01（HP 4、攻擊 2、射程 2，站 (9,2)）、黃巾槍兵 spear-01（HP 8、攻擊 2、射程 2，站 (8,1)），敵方是 chaser、每回合 1 AP。軍書的 focusHp 是 6，所以 slime-01 與 archer-01 是殘兵，優先集火。標準解 1 AP 要 15 回合、剩 6 HP；3 AP 只要 6 回合、剩 18 HP",
+    "困難戰場是 1 對 1 點對稱鏡像競技場（期末幽靈聯賽用）：棋盤 9×5，石牆在 (2,2)、(6,2)、(4,1)、(4,3)（對稱於中心 (4,2)），雙方同樣的騎兵（HP 26、攻擊 4、移動 1）站在 (0,2) 與 (8,2)，敵方每回合 1 AP。標準解 1 AP 一定輸（16 回合敗北）、2 AP 以上才贏（2 AP 贏、剩 10 HP）。電腦敵軍照「先 x 後 y」直走，會卡在石牆旁，學生要自己繞過去；真正的聯賽雙方使用同樣的 AP，靠參數（focusHp、retreatPercent）與程式細節決勝。本關通過基本題後可提交 AI 參戰，老師在老師頁一鍵批次結算",
+    "每位學生的戰術參數、血量、敵人與障礙位置都不同（題組 vN），舉手時請他們指給你看測資面板右上角的「題組 vN」。生命週期回呼（onBattleStart、onDamaged）一律用 function 宣告；回呼裡不能行動，只能更新資料"
+  ],
+  "starterCode": "// 任務（期末綜合）：整合軍書戰術（config）、被打到的記憶（memory）、地圖（board）與目標優先級，決定這一回合的行動。\n// 回傳一個「固定 4 個欄位」的決策物件 { action, targetId, x, y }，用不到的欄位一律填 null（不要少寫欄位）：\n//   attack：{ action: \"attack\", targetId: 目標的 id, x: null, y: null }\n//   move：  { action: \"move\", targetId: null, x: 要走到的格子 x, y: 要走到的格子 y }\n//   wait：  { action: \"wait\", targetId: null, x: null, y: null }\n// 規則（由上往下）：\n//   1. 只看活著的敵人；一個活敵人都沒有 → wait\n//   2. 健康：me.hp * 100 >= me.maxHp * config.retreatPercent（剛好等於也算健康；全程整數，不用小數）\n//   3. 選目標：健康，而且 memory.lastAttackerId 指到的敵人還活著 → 目標就是他（反擊）；\n//      否則把活敵人排序，第一名是目標，排序依據依序是：\n//        ① 血量 hp <= config.focusHp 的殘兵優先  ② 離我近的優先（distance）  ③ id 字典序（< 與 >）\n//   4. 目標在射程內（distance(me, 目標) <= me.range）→ attack 他\n//   5. 否則血量不健康 → wait（穩守，不前進）\n//   6. 否則用 stepToward(me, 目標, board) 算下一步的格子（已經幫你寫好在下面）：回傳 null → wait；否則 move 到那一格\n// 範例：軍書 { focusHp: {{fh}}, retreatPercent: {{rp}} }；最大血量 {{mx}} 時，血量 {{edge}} 剛好在 {{rp}}% 線上（不算低血），少 1 點就算低血\n// 這一關沒有新工具：JSON.parse／try-catch／getBoard／onDamaged／find／filter／sort 全是前面學過的\nfunction evaluateDuelAction(me, enemies, board, config, memory) {\n  // 在這裡決定這一回合的行動（記得 4 個欄位都要有）\n  return null;\n}\n\nfunction isOpen(board, x, y) {\n  if (x < 0 || y < 0 || x >= board.width || y >= board.height) {\n    return false;\n  }\n  for (let i = 0; i < board.obstacles.length; i++) {\n    if (board.obstacles[i].x === x && board.obstacles[i].y === y) {\n      return false;\n    }\n  }\n  return true;\n}\n\nfunction closer(best, cell, target, board) {\n  if (!isOpen(board, cell.x, cell.y)) {\n    return best;\n  }\n  if (best === null || distance(cell, target) < distance(best, target)) {\n    return cell;\n  }\n  return best;\n}\n\n// 從身邊的右、上、下、左四格挑出「能走、離目標最近」的一格（四格都不能走回傳 null）\nfunction stepToward(me, target, board) {\n  let best = null;\n  best = closer(best, { x: me.x + 1, y: me.y }, target, board);\n  best = closer(best, { x: me.x, y: me.y - 1 }, target, board);\n  best = closer(best, { x: me.x, y: me.y + 1 }, target, board);\n  best = closer(best, { x: me.x - 1, y: me.y }, target, board);\n  return best;\n}\n\n// 軍書：用 JSON 文字寫成的戰術（focusHp：血量在這之下的殘兵優先集火；retreatPercent：血量低於這個百分比就不再前進）\nconst RAW_TACTIC = '{\"focusHp\": 6, \"retreatPercent\": 30}';\nlet config = { focusHp: 0, retreatPercent: 0 };\nlet memory = { lastAttackerId: null };\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：解析軍書；壞掉的 JSON 退回預設戰術，並清空記憶\n  try {\n    config = JSON.parse(RAW_TACTIC);\n  } catch (err) {\n    config = { focusHp: 5, retreatPercent: 30 };\n  }\n  memory = { lastAttackerId: null };\n  log(\"載入戰術\", config.focusHp, config.retreatPercent);\n}\n\nfunction onDamaged(info) {\n  // 被打到（還沒倒下）時自動呼叫：這裡不能行動，只把「是誰打我」記進 memory\n  memory = { lastAttackerId: info.attacker.id };\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const decision = evaluateDuelAction(me, getEnemies(), getBoard(), config, memory);\n  // evaluateDuelAction 還沒寫好時會回傳 null，這回合先不行動\n  if (decision === null) {\n    return;\n  }\n  log(\"決策\", decision.action, decision.targetId, decision.x, decision.y);\n  if (decision.action === \"attack\") {\n    attack(decision.targetId);\n  } else if (decision.action === \"move\") {\n    moveTo(decision.x, decision.y);\n  }\n}\n",
+  "params": {
+    "fh": 6,
+    "rp": 30,
+    "mx": 20,
+    "edge": 6
+  },
+  "toolbox": {
+    "new": [],
+    "review": [
+      "fn-attack",
+      "fn-distance",
+      "fn-getBoard",
+      "fn-getEnemies",
+      "fn-getSelf",
+      "fn-json-parse",
+      "fn-log",
+      "fn-math-ceil",
+      "fn-math-max",
+      "fn-math-min",
+      "fn-moveTo",
+      "fn-object-keys",
+      "method-filter",
+      "method-find",
+      "method-map",
+      "method-reduce",
+      "method-sort",
+      "op-add",
+      "op-add-assign",
+      "op-and",
+      "op-assign",
+      "op-div",
+      "op-eq",
+      "op-gt",
+      "op-gte",
+      "op-increment",
+      "op-lt",
+      "op-lte",
+      "op-mul",
+      "op-neq",
+      "op-not",
+      "op-or",
+      "op-sub",
+      "op-sub-assign",
+      "prop-alive",
+      "prop-atk",
+      "prop-hp",
+      "prop-id",
+      "prop-length",
+      "prop-maxHp",
+      "prop-name",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "syntax-array-index",
+      "syntax-arrow",
+      "syntax-call-in-function",
+      "syntax-comment",
+      "syntax-const",
+      "syntax-dot",
+      "syntax-else",
+      "syntax-else-if",
+      "syntax-for",
+      "syntax-function",
+      "syntax-if",
+      "syntax-let",
+      "syntax-object-literal",
+      "syntax-onBattleStart",
+      "syntax-onDamaged",
+      "syntax-onEnemyDefeated",
+      "syntax-onturn",
+      "syntax-parameter",
+      "syntax-return",
+      "syntax-return-early",
+      "syntax-try-catch",
+      "syntax-while",
+      "syntax-write-function",
+      "value-boolean",
+      "value-null",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "evaluateDuelAction",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "我 HP 46／60、射程 3（戰術 focusHp 4、retreatPercent 30）；最近的 bandit-01 剛好在射程邊界、沒有殘兵 → attack bandit-01",
+        "args": [
+          {
+            "x": 5,
+            "y": 4,
+            "hp": 46,
+            "maxHp": 60,
+            "range": 3
+          },
+          [
+            {
+              "id": "archer-02",
+              "x": 9,
+              "y": 0,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "slime-01",
+              "x": 1,
+              "y": 4,
+              "hp": 14,
+              "alive": true
+            },
+            {
+              "id": "bandit-01",
+              "x": 6,
+              "y": 6,
+              "hp": 11,
+              "alive": true
+            }
+          ],
+          {
+            "width": 11,
+            "height": 7,
+            "obstacles": [
+              {
+                "x": 7,
+                "y": 2
+              },
+              {
+                "x": 2,
+                "y": 6
+              },
+              {
+                "x": 9,
+                "y": 1
+              }
+            ]
+          },
+          {
+            "focusHp": 4,
+            "retreatPercent": 30
+          },
+          {
+            "lastAttackerId": null
+          }
+        ],
+        "expected": {
+          "action": "attack",
+          "targetId": "bandit-01",
+          "x": null,
+          "y": null
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "我 HP 53／60、射程 2（戰術 focusHp 7、retreatPercent 35）；最近的 spear-04 在射程外，右邊 (4, 4) 有障礙物 → move 到 (3, 3)",
+        "args": [
+          {
+            "x": 3,
+            "y": 4,
+            "hp": 53,
+            "maxHp": 60,
+            "range": 2
+          },
+          [
+            {
+              "id": "slime-02",
+              "x": 9,
+              "y": 3,
+              "hp": 11,
+              "alive": true
+            },
+            {
+              "id": "spear-04",
+              "x": 7,
+              "y": 2,
+              "hp": 10,
+              "alive": true
+            }
+          ],
+          {
+            "width": 10,
+            "height": 8,
+            "obstacles": [
+              {
+                "x": 4,
+                "y": 4
+              },
+              {
+                "x": 6,
+                "y": 3
+              },
+              {
+                "x": 3,
+                "y": 7
+              }
+            ]
+          },
+          {
+            "focusHp": 7,
+            "retreatPercent": 35
+          },
+          {
+            "lastAttackerId": null
+          }
+        ],
+        "expected": {
+          "action": "move",
+          "targetId": null,
+          "x": 3,
+          "y": 3
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "我 HP 32／60、射程 2（戰術 focusHp 4、retreatPercent 25）；spear-05 血量剛好等於 focusHp（殘兵）、比 spear-02 遠但都在射程內 → attack spear-05",
+        "args": [
+          {
+            "x": 3,
+            "y": 5,
+            "hp": 32,
+            "maxHp": 60,
+            "range": 2
+          },
+          [
+            {
+              "id": "spear-02",
+              "x": 3,
+              "y": 4,
+              "hp": 12,
+              "alive": true
+            },
+            {
+              "id": "spear-05",
+              "x": 3,
+              "y": 7,
+              "hp": 4,
+              "alive": true
+            }
+          ],
+          {
+            "width": 10,
+            "height": 9,
+            "obstacles": [
+              {
+                "x": 6,
+                "y": 4
+              },
+              {
+                "x": 9,
+                "y": 4
+              }
+            ]
+          },
+          {
+            "focusHp": 4,
+            "retreatPercent": 25
+          },
+          {
+            "lastAttackerId": null
+          }
+        ],
+        "expected": {
+          "action": "attack",
+          "targetId": "spear-05",
+          "x": null,
+          "y": null
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "我 HP 17／20、射程 2（戰術 focusHp 5、retreatPercent 35）；memory 記著 bandit-02（比 bandit-01 遠、都在射程內、都不是殘兵），健康就反擊 → attack bandit-02",
+        "args": [
+          {
+            "x": 7,
+            "y": 3,
+            "hp": 17,
+            "maxHp": 20,
+            "range": 2
+          },
+          [
+            {
+              "id": "bandit-02",
+              "x": 7,
+              "y": 5,
+              "hp": 12,
+              "alive": true
+            },
+            {
+              "id": "bandit-01",
+              "x": 7,
+              "y": 4,
+              "hp": 14,
+              "alive": true
+            }
+          ],
+          {
+            "width": 11,
+            "height": 7,
+            "obstacles": [
+              {
+                "x": 7,
+                "y": 1
+              },
+              {
+                "x": 2,
+                "y": 2
+              }
+            ]
+          },
+          {
+            "focusHp": 5,
+            "retreatPercent": 35
+          },
+          {
+            "lastAttackerId": "bandit-02"
+          }
+        ],
+        "expected": {
+          "action": "attack",
+          "targetId": "bandit-02",
+          "x": null,
+          "y": null
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "我 HP 5／20、射程 3（戰術 focusHp 6、retreatPercent 40）；血量不健康，不理 memory 記著的 spear-05，照排序打 slime-01 → attack slime-01",
+        "args": [
+          {
+            "x": 5,
+            "y": 2,
+            "hp": 5,
+            "maxHp": 20,
+            "range": 3
+          },
+          [
+            {
+              "id": "spear-05",
+              "x": 3,
+              "y": 1,
+              "hp": 14,
+              "alive": true
+            },
+            {
+              "id": "slime-01",
+              "x": 5,
+              "y": 3,
+              "hp": 11,
+              "alive": true
+            }
+          ],
+          {
+            "width": 12,
+            "height": 7,
+            "obstacles": [
+              {
+                "x": 1,
+                "y": 0
+              },
+              {
+                "x": 10,
+                "y": 3
+              }
+            ]
+          },
+          {
+            "focusHp": 6,
+            "retreatPercent": 40
+          },
+          {
+            "lastAttackerId": "spear-05"
+          }
+        ],
+        "expected": {
+          "action": "attack",
+          "targetId": "slime-01",
+          "x": null,
+          "y": null
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "我 HP 13／20、射程 2（戰術 focusHp 8、retreatPercent 35）；memory 記著的 bandit-05 已陣亡；bandit-02 與 spear-05 一樣近，id 小的先打 → attack bandit-02",
+        "args": [
+          {
+            "x": 4,
+            "y": 2,
+            "hp": 13,
+            "maxHp": 20,
+            "range": 2
+          },
+          [
+            {
+              "id": "bandit-05",
+              "x": 3,
+              "y": 3,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "spear-05",
+              "x": 5,
+              "y": 1,
+              "hp": 13,
+              "alive": true
+            },
+            {
+              "id": "bandit-02",
+              "x": 6,
+              "y": 2,
+              "hp": 13,
+              "alive": true
+            }
+          ],
+          {
+            "width": 11,
+            "height": 8,
+            "obstacles": [
+              {
+                "x": 9,
+                "y": 5
+              },
+              {
+                "x": 2,
+                "y": 4
+              }
+            ]
+          },
+          {
+            "focusHp": 8,
+            "retreatPercent": 35
+          },
+          {
+            "lastAttackerId": "bandit-05"
+          }
+        ],
+        "expected": {
+          "action": "attack",
+          "targetId": "bandit-02",
+          "x": null,
+          "y": null
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "我 HP 15／60、射程 1（戰術 focusHp 8、retreatPercent 35）；血量不健康、射程內沒有敵人，穩守不前進 → wait",
+        "args": [
+          {
+            "x": 8,
+            "y": 3,
+            "hp": 15,
+            "maxHp": 60,
+            "range": 1
+          },
+          [
+            {
+              "id": "spear-02",
+              "x": 9,
+              "y": 2,
+              "hp": 11,
+              "alive": true
+            },
+            {
+              "id": "spear-03",
+              "x": 7,
+              "y": 2,
+              "hp": 13,
+              "alive": true
+            }
+          ],
+          {
+            "width": 12,
+            "height": 9,
+            "obstacles": [
+              {
+                "x": 3,
+                "y": 8
+              },
+              {
+                "x": 2,
+                "y": 4
+              }
+            ]
+          },
+          {
+            "focusHp": 8,
+            "retreatPercent": 35
+          },
+          {
+            "lastAttackerId": null
+          }
+        ],
+        "expected": {
+          "action": "wait",
+          "targetId": null,
+          "x": null,
+          "y": null
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "我 HP 7／20、射程 1（戰術 focusHp 5、retreatPercent 35）；血量剛好在 retreatPercent 線上（算健康），繼續前進 → move 到 (6, 1)",
+        "args": [
+          {
+            "x": 6,
+            "y": 2,
+            "hp": 7,
+            "maxHp": 20,
+            "range": 1
+          },
+          [
+            {
+              "id": "slime-04",
+              "x": 5,
+              "y": 0,
+              "hp": 13,
+              "alive": true
+            },
+            {
+              "id": "bandit-01",
+              "x": 9,
+              "y": 6,
+              "hp": 8,
+              "alive": true
+            }
+          ],
+          {
+            "width": 10,
+            "height": 8,
+            "obstacles": [
+              {
+                "x": 4,
+                "y": 0
+              },
+              {
+                "x": 3,
+                "y": 7
+              }
+            ]
+          },
+          {
+            "focusHp": 5,
+            "retreatPercent": 35
+          },
+          {
+            "lastAttackerId": null
+          }
+        ],
+        "expected": {
+          "action": "move",
+          "targetId": null,
+          "x": 6,
+          "y": 1
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h6",
+        "label": "我 HP 30／40、射程 2（戰術 focusHp 6、retreatPercent 40）；上下左右四格都是障礙物，沒有路可走 → wait",
+        "args": [
+          {
+            "x": 5,
+            "y": 4,
+            "hp": 30,
+            "maxHp": 40,
+            "range": 2
+          },
+          [
+            {
+              "id": "bandit-05",
+              "x": 6,
+              "y": 7,
+              "hp": 11,
+              "alive": true
+            }
+          ],
+          {
+            "width": 10,
+            "height": 8,
+            "obstacles": [
+              {
+                "x": 6,
+                "y": 4
+              },
+              {
+                "x": 5,
+                "y": 3
+              },
+              {
+                "x": 5,
+                "y": 5
+              },
+              {
+                "x": 4,
+                "y": 4
+              },
+              {
+                "x": 4,
+                "y": 0
+              }
+            ]
+          },
+          {
+            "focusHp": 6,
+            "retreatPercent": 40
+          },
+          {
+            "lastAttackerId": null
+          }
+        ],
+        "expected": {
+          "action": "wait",
+          "targetId": null,
+          "x": null,
+          "y": null
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h7",
+        "label": "我 HP 11／20、射程 3（戰術 focusHp 6、retreatPercent 40）；敵人全部已陣亡 → wait",
+        "args": [
+          {
+            "x": 5,
+            "y": 3,
+            "hp": 11,
+            "maxHp": 20,
+            "range": 3
+          },
+          [
+            {
+              "id": "archer-05",
+              "x": 6,
+              "y": 4,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "spear-03",
+              "x": 7,
+              "y": 5,
+              "hp": 0,
+              "alive": false
+            }
+          ],
+          {
+            "width": 9,
+            "height": 8,
+            "obstacles": [
+              {
+                "x": 0,
+                "y": 4
+              },
+              {
+                "x": 4,
+                "y": 4
+              }
+            ]
+          },
+          {
+            "focusHp": 6,
+            "retreatPercent": 40
+          },
+          {
+            "lastAttackerId": "archer-05"
+          }
+        ],
+        "expected": {
+          "action": "wait",
+          "targetId": null,
+          "x": null,
+          "y": null
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h8",
+        "label": "我 HP 4／20、射程 2（戰術 focusHp 8、retreatPercent 40）；血量不健康，memory 記著的 bandit-05 在射程外，不追擊 → wait",
+        "args": [
+          {
+            "x": 5,
+            "y": 4,
+            "hp": 4,
+            "maxHp": 20,
+            "range": 2
+          },
+          [
+            {
+              "id": "bandit-01",
+              "x": 3,
+              "y": 1,
+              "hp": 12,
+              "alive": true
+            },
+            {
+              "id": "bandit-05",
+              "x": 1,
+              "y": 6,
+              "hp": 10,
+              "alive": true
+            }
+          ],
+          {
+            "width": 9,
+            "height": 7,
+            "obstacles": [
+              {
+                "x": 8,
+                "y": 0
+              },
+              {
+                "x": 0,
+                "y": 3
+              }
+            ]
+          },
+          {
+            "focusHp": 8,
+            "retreatPercent": 40
+          },
+          {
+            "lastAttackerId": "bandit-05"
+          }
+        ],
+        "expected": {
+          "action": "wait",
+          "targetId": null,
+          "x": null,
+          "y": null
+        },
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "fh": 5,
+          "rp": 25,
+          "mx": 40,
+          "edge": 10
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 34／60、射程 3（戰術 focusHp 7、retreatPercent 35）；最近的 slime-01 剛好在射程邊界、沒有殘兵 → attack slime-01",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 34,
+                "maxHp": 60,
+                "range": 3
+              },
+              [
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 0,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 9,
+                  "y": 3,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 9,
+                    "y": 1
+                  },
+                  {
+                    "x": 0,
+                    "y": 4
+                  },
+                  {
+                    "x": 3,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "slime-01",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 29／40、射程 1（戰術 focusHp 8、retreatPercent 20）；最近的 bandit-03 在射程外，右邊 (5, 2) 有障礙物 → move 到 (4, 1)",
+            "args": [
+              {
+                "x": 4,
+                "y": 2,
+                "hp": 29,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 9,
+                  "y": 7,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-03",
+                  "x": 10,
+                  "y": 0,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 2
+                  },
+                  {
+                    "x": 10,
+                    "y": 5
+                  },
+                  {
+                    "x": 0,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 20
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 4,
+              "y": 1
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 56／60、射程 3（戰術 focusHp 9、retreatPercent 35）；archer-05 血量剛好等於 focusHp（殘兵）、比 spear-01 遠但都在射程內 → attack archer-05",
+            "args": [
+              {
+                "x": 4,
+                "y": 2,
+                "hp": 56,
+                "maxHp": 60,
+                "range": 3
+              },
+              [
+                {
+                  "id": "spear-01",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "archer-05",
+                  "x": 3,
+                  "y": 0,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 4
+                  },
+                  {
+                    "x": 3,
+                    "y": 6
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "archer-05",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 27／40、射程 2（戰術 focusHp 7、retreatPercent 25）；memory 記著 archer-04（比 archer-02 遠、都在射程內、都不是殘兵），健康就反擊 → attack archer-04",
+            "args": [
+              {
+                "x": 4,
+                "y": 6,
+                "hp": 27,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-04",
+                  "x": 5,
+                  "y": 7,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 0
+                  },
+                  {
+                    "x": 4,
+                    "y": 8
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "archer-04"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "archer-04",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 4／20、射程 2（戰術 focusHp 8、retreatPercent 30）；血量不健康，不理 memory 記著的 spear-02，照排序打 archer-01 → attack archer-01",
+            "args": [
+              {
+                "x": 6,
+                "y": 3,
+                "hp": 4,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 8
+                  },
+                  {
+                    "x": 4,
+                    "y": 4
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": "spear-02"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "archer-01",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我 HP 13／20、射程 3（戰術 focusHp 8、retreatPercent 25）；memory 記著的 archer-05 已陣亡；archer-03 與 bandit-01 一樣近，id 小的先打 → attack archer-03",
+            "args": [
+              {
+                "x": 5,
+                "y": 4,
+                "hp": 13,
+                "maxHp": 20,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-05",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 9,
+                    "y": 4
+                  },
+                  {
+                    "x": 1,
+                    "y": 4
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "archer-05"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "archer-03",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我 HP 24／60、射程 2（戰術 focusHp 8、retreatPercent 50）；血量不健康、射程內沒有敵人，穩守不前進 → wait",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "hp": 24,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "spear-02",
+                  "x": 0,
+                  "y": 2,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 3
+                  },
+                  {
+                    "x": 4,
+                    "y": 4
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 7／20、射程 2（戰術 focusHp 5、retreatPercent 35）；血量剛好在 retreatPercent 線上（算健康），繼續前進 → move 到 (3, 2)",
+            "args": [
+              {
+                "x": 4,
+                "y": 2,
+                "hp": 7,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-01",
+                  "x": 0,
+                  "y": 2,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "spear-05",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 1
+                  },
+                  {
+                    "x": 3,
+                    "y": 5
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 3,
+              "y": 2
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我 HP 35／40、射程 1（戰術 focusHp 6、retreatPercent 40）；上下左右四格都是障礙物，沒有路可走 → wait",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 35,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-05",
+                  "x": 0,
+                  "y": 6,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 12,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 7,
+                    "y": 5
+                  },
+                  {
+                    "x": 6,
+                    "y": 4
+                  },
+                  {
+                    "x": 6,
+                    "y": 6
+                  },
+                  {
+                    "x": 5,
+                    "y": 5
+                  },
+                  {
+                    "x": 11,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 6,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "我 HP 58／60、射程 1（戰術 focusHp 5、retreatPercent 35）；敵人全部已陣亡 → wait",
+            "args": [
+              {
+                "x": 4,
+                "y": 2,
+                "hp": 58,
+                "maxHp": 60,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-02",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "spear-03",
+                  "x": 5,
+                  "y": 0,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "width": 9,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 1
+                  },
+                  {
+                    "x": 2,
+                    "y": 4
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": "slime-02"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "我 HP 11／60、射程 2（戰術 focusHp 8、retreatPercent 20）；血量不健康，memory 記著的 slime-04 在射程外，不追擊 → wait",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "hp": 11,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-03",
+                  "x": 11,
+                  "y": 8,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 9,
+                  "y": 8,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 12,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 2
+                  },
+                  {
+                    "x": 11,
+                    "y": 7
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 20
+              },
+              {
+                "lastAttackerId": "slime-04"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "fh": 7,
+          "rp": 40,
+          "mx": 40,
+          "edge": 16
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 37／40、射程 3（戰術 focusHp 5、retreatPercent 50）；最近的 spear-03 剛好在射程邊界、沒有殘兵 → attack spear-03",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 37,
+                "maxHp": 40,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-02",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "spear-04",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "spear-03",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 2
+                  },
+                  {
+                    "x": 4,
+                    "y": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "spear-03",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 17／20、射程 2（戰術 focusHp 5、retreatPercent 30）；最近的 archer-01 在射程外，右邊 (3, 4) 有障礙物 → move 到 (2, 3)",
+            "args": [
+              {
+                "x": 2,
+                "y": 4,
+                "hp": 17,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-01",
+                  "x": 6,
+                  "y": 0,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 7,
+                  "y": 2,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 4
+                  },
+                  {
+                    "x": 6,
+                    "y": 6
+                  },
+                  {
+                    "x": 5,
+                    "y": 3
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 2,
+              "y": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 20／20、射程 2（戰術 focusHp 8、retreatPercent 30）；spear-02 血量剛好等於 focusHp（殘兵）、比 archer-05 遠但都在射程內 → attack spear-02",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 20,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-05",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "spear-02",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 8,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 10,
+                    "y": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 7
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "spear-02",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 32／40、射程 3（戰術 focusHp 5、retreatPercent 40）；memory 記著 bandit-02（比 spear-01 遠、都在射程內、都不是殘兵），健康就反擊 → attack bandit-02",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 32,
+                "maxHp": 40,
+                "range": 3
+              },
+              [
+                {
+                  "id": "bandit-02",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 3,
+                  "y": 6,
+                  "hp": 12,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 5
+                  },
+                  {
+                    "x": 0,
+                    "y": 8
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": "bandit-02"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-02",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 13／60、射程 2（戰術 focusHp 7、retreatPercent 30）；血量不健康，不理 memory 記著的 slime-02，照排序打 slime-03 → attack slime-03",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 13,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-02",
+                  "x": 2,
+                  "y": 4,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 2,
+                  "y": 5,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 6,
+                    "y": 0
+                  },
+                  {
+                    "x": 8,
+                    "y": 5
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": "slime-02"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "slime-03",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我 HP 28／40、射程 2（戰術 focusHp 6、retreatPercent 30）；memory 記著的 archer-03 已陣亡；bandit-05 與 spear-05 一樣近，id 小的先打 → attack bandit-05",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "hp": 28,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-05",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 3,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 1
+                  },
+                  {
+                    "x": 7,
+                    "y": 4
+                  }
+                ]
+              },
+              {
+                "focusHp": 6,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": "archer-03"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-05",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我 HP 4／20、射程 1（戰術 focusHp 9、retreatPercent 35）；血量不健康、射程內沒有敵人，穩守不前進 → wait",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "hp": 4,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 0,
+                  "y": 5,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 1,
+                  "y": 4,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 0
+                  },
+                  {
+                    "x": 6,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 10／20、射程 1（戰術 focusHp 6、retreatPercent 50）；血量剛好在 retreatPercent 線上（算健康），繼續前進 → move 到 (3, 4)",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 10,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "bandit-05",
+                  "x": 3,
+                  "y": 0,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "spear-05",
+                  "x": 1,
+                  "y": 4,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 3
+                  },
+                  {
+                    "x": 7,
+                    "y": 5
+                  }
+                ]
+              },
+              {
+                "focusHp": 6,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 3,
+              "y": 4
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我 HP 43／60、射程 2（戰術 focusHp 9、retreatPercent 50）；上下左右四格都是障礙物，沒有路可走 → wait",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 43,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 1,
+                  "y": 6,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 4
+                  },
+                  {
+                    "x": 4,
+                    "y": 3
+                  },
+                  {
+                    "x": 4,
+                    "y": 5
+                  },
+                  {
+                    "x": 3,
+                    "y": 4
+                  },
+                  {
+                    "x": 0,
+                    "y": 7
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "我 HP 59／60、射程 2（戰術 focusHp 9、retreatPercent 25）；敵人全部已陣亡 → wait",
+            "args": [
+              {
+                "x": 8,
+                "y": 3,
+                "hp": 59,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 7,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 9,
+                  "y": 1,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "width": 12,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 6,
+                    "y": 0
+                  },
+                  {
+                    "x": 11,
+                    "y": 3
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "slime-01"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "我 HP 5／40、射程 1（戰術 focusHp 5、retreatPercent 30）；血量不健康，memory 記著的 slime-02 在射程外，不追擊 → wait",
+            "args": [
+              {
+                "x": 7,
+                "y": 2,
+                "hp": 5,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-05",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 11,
+                  "y": 2,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 12,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 6
+                  },
+                  {
+                    "x": 3,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": "slime-02"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "fh": 4,
+          "rp": 20,
+          "mx": 60,
+          "edge": 12
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 23／40、射程 2（戰術 focusHp 6、retreatPercent 25）；最近的 slime-05 剛好在射程邊界、沒有殘兵 → attack slime-05",
+            "args": [
+              {
+                "x": 5,
+                "y": 2,
+                "hp": 23,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-05",
+                  "x": 0,
+                  "y": 2,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 12,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 1
+                  },
+                  {
+                    "x": 3,
+                    "y": 1
+                  },
+                  {
+                    "x": 9,
+                    "y": 2
+                  }
+                ]
+              },
+              {
+                "focusHp": 6,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "slime-05",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 59／60、射程 1（戰術 focusHp 9、retreatPercent 30）；最近的 slime-03 在射程外，右邊 (4, 6) 有障礙物 → move 到 (3, 5)",
+            "args": [
+              {
+                "x": 3,
+                "y": 6,
+                "hp": 59,
+                "maxHp": 60,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-03",
+                  "x": 6,
+                  "y": 1,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 6
+                  },
+                  {
+                    "x": 8,
+                    "y": 0
+                  },
+                  {
+                    "x": 1,
+                    "y": 7
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 3,
+              "y": 5
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 31／60、射程 2（戰術 focusHp 5、retreatPercent 20）；slime-05 血量剛好等於 focusHp（殘兵）、比 slime-03 遠但都在射程內 → attack slime-05",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "hp": 31,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "x": 3,
+                  "y": 4,
+                  "hp": 5,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 12,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 9,
+                    "y": 3
+                  },
+                  {
+                    "x": 6,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 20
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "slime-05",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 24／40、射程 3（戰術 focusHp 7、retreatPercent 35）；memory 記著 bandit-05（比 spear-04 遠、都在射程內、都不是殘兵），健康就反擊 → attack bandit-05",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "hp": 24,
+                "maxHp": 40,
+                "range": 3
+              },
+              [
+                {
+                  "id": "bandit-05",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "spear-04",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 4
+                  },
+                  {
+                    "x": 0,
+                    "y": 2
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": "bandit-05"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-05",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 2／20、射程 3（戰術 focusHp 6、retreatPercent 40）；血量不健康，不理 memory 記著的 spear-02，照排序打 archer-03 → attack archer-03",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "hp": 2,
+                "maxHp": 20,
+                "range": 3
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 9,
+                    "y": 0
+                  },
+                  {
+                    "x": 5,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 6,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": "spear-02"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "archer-03",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我 HP 30／40、射程 2（戰術 focusHp 8、retreatPercent 25）；memory 記著的 spear-03 已陣亡；archer-01 與 bandit-05 一樣近，id 小的先打 → attack archer-01",
+            "args": [
+              {
+                "x": 5,
+                "y": 4,
+                "hp": 30,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "spear-03",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 7
+                  },
+                  {
+                    "x": 4,
+                    "y": 7
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "spear-03"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "archer-01",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我 HP 5／40、射程 2（戰術 focusHp 9、retreatPercent 35）；血量不健康、射程內沒有敵人，穩守不前進 → wait",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "hp": 5,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-05",
+                  "x": 2,
+                  "y": 5,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 3
+                  },
+                  {
+                    "x": 5,
+                    "y": 6
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 5／20、射程 1（戰術 focusHp 8、retreatPercent 25）；血量剛好在 retreatPercent 線上（算健康），繼續前進 → move 到 (5, 3)",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 5,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "bandit-03",
+                  "x": 8,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 5
+                  },
+                  {
+                    "x": 2,
+                    "y": 3
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 5,
+              "y": 3
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我 HP 10／20、射程 1（戰術 focusHp 7、retreatPercent 40）；上下左右四格都是障礙物，沒有路可走 → wait",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "hp": 10,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-05",
+                  "x": 2,
+                  "y": 1,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 7,
+                    "y": 4
+                  },
+                  {
+                    "x": 6,
+                    "y": 3
+                  },
+                  {
+                    "x": 6,
+                    "y": 5
+                  },
+                  {
+                    "x": 5,
+                    "y": 4
+                  },
+                  {
+                    "x": 9,
+                    "y": 6
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "我 HP 18／20、射程 3（戰術 focusHp 5、retreatPercent 40）；敵人全部已陣亡 → wait",
+            "args": [
+              {
+                "x": 3,
+                "y": 4,
+                "hp": 18,
+                "maxHp": 20,
+                "range": 3
+              },
+              [
+                {
+                  "id": "bandit-01",
+                  "x": 2,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-03",
+                  "x": 0,
+                  "y": 0,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "width": 9,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 7,
+                    "y": 2
+                  },
+                  {
+                    "x": 8,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": "bandit-01"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "我 HP 5／20、射程 2（戰術 focusHp 7、retreatPercent 35）；血量不健康，memory 記著的 slime-01 在射程外，不追擊 → wait",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "hp": 5,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 9,
+                  "y": 3,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 4
+                  },
+                  {
+                    "x": 2,
+                    "y": 6
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": "slime-01"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "fh": 8,
+          "rp": 50,
+          "mx": 40,
+          "edge": 20
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 17／20、射程 3（戰術 focusHp 9、retreatPercent 25）；最近的 archer-05 剛好在射程邊界、沒有殘兵 → attack archer-05",
+            "args": [
+              {
+                "x": 8,
+                "y": 6,
+                "hp": 17,
+                "maxHp": 20,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 0,
+                  "y": 6,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 1,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "archer-05",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 12,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 5,
+                    "y": 7
+                  },
+                  {
+                    "x": 2,
+                    "y": 8
+                  },
+                  {
+                    "x": 10,
+                    "y": 7
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "archer-05",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 24／40、射程 1（戰術 focusHp 4、retreatPercent 20）；最近的 slime-02 在射程外，右邊 (4, 5) 有障礙物 → move 到 (3, 4)",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 24,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-03",
+                  "x": 7,
+                  "y": 2,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 12,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 5
+                  },
+                  {
+                    "x": 9,
+                    "y": 2
+                  },
+                  {
+                    "x": 1,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "focusHp": 4,
+                "retreatPercent": 20
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 3,
+              "y": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 17／20、射程 2（戰術 focusHp 4、retreatPercent 50）；slime-02 血量剛好等於 focusHp（殘兵）、比 bandit-05 遠但都在射程內 → attack slime-02",
+            "args": [
+              {
+                "x": 3,
+                "y": 4,
+                "hp": 17,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-05",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 3,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 2
+                  },
+                  {
+                    "x": 10,
+                    "y": 7
+                  }
+                ]
+              },
+              {
+                "focusHp": 4,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "slime-02",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 14／20、射程 2（戰術 focusHp 8、retreatPercent 40）；memory 記著 bandit-03（比 spear-01 遠、都在射程內、都不是殘兵），健康就反擊 → attack bandit-03",
+            "args": [
+              {
+                "x": 5,
+                "y": 2,
+                "hp": 14,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-03",
+                  "x": 5,
+                  "y": 0,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 6
+                  },
+                  {
+                    "x": 6,
+                    "y": 5
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": "bandit-03"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-03",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 4／20、射程 2（戰術 focusHp 8、retreatPercent 50）；血量不健康，不理 memory 記著的 archer-05，照排序打 bandit-02 → attack bandit-02",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 4,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-05",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 2
+                  },
+                  {
+                    "x": 4,
+                    "y": 7
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": "archer-05"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-02",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我 HP 19／20、射程 2（戰術 focusHp 7、retreatPercent 25）；memory 記著的 bandit-05 已陣亡；bandit-03 與 spear-04 一樣近，id 小的先打 → attack bandit-03",
+            "args": [
+              {
+                "x": 7,
+                "y": 3,
+                "hp": 19,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-03",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "spear-04",
+                  "x": 7,
+                  "y": 1,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "width": 12,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 9,
+                    "y": 1
+                  },
+                  {
+                    "x": 6,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "bandit-05"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-03",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我 HP 10／40、射程 1（戰術 focusHp 6、retreatPercent 30）；血量不健康、射程內沒有敵人，穩守不前進 → wait",
+            "args": [
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 10,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-04",
+                  "x": 3,
+                  "y": 7,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-05",
+                  "x": 3,
+                  "y": 1,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 0,
+                    "y": 0
+                  },
+                  {
+                    "x": 6,
+                    "y": 5
+                  }
+                ]
+              },
+              {
+                "focusHp": 6,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 6／20、射程 2（戰術 focusHp 5、retreatPercent 30）；血量剛好在 retreatPercent 線上（算健康），繼續前進 → move 到 (5, 4)",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 6,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "spear-02",
+                  "x": 1,
+                  "y": 0,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 9,
+                    "y": 0
+                  },
+                  {
+                    "x": 5,
+                    "y": 5
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 5,
+              "y": 4
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我 HP 12／20、射程 2（戰術 focusHp 7、retreatPercent 25）；上下左右四格都是障礙物，沒有路可走 → wait",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "hp": 12,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-01",
+                  "x": 3,
+                  "y": 0,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 6,
+                    "y": 5
+                  },
+                  {
+                    "x": 5,
+                    "y": 4
+                  },
+                  {
+                    "x": 5,
+                    "y": 6
+                  },
+                  {
+                    "x": 4,
+                    "y": 5
+                  },
+                  {
+                    "x": 7,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "我 HP 17／20、射程 1（戰術 focusHp 4、retreatPercent 25）；敵人全部已陣亡 → wait",
+            "args": [
+              {
+                "x": 7,
+                "y": 2,
+                "hp": 17,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "bandit-02",
+                  "x": 8,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "x": 1,
+                  "y": 1,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "width": 12,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 4
+                  },
+                  {
+                    "x": 11,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 4,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "bandit-02"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "我 HP 13／60、射程 2（戰術 focusHp 4、retreatPercent 40）；血量不健康，memory 記著的 slime-02 在射程外，不追擊 → wait",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "hp": 13,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-04",
+                  "x": 1,
+                  "y": 3,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 8,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 4
+                  },
+                  {
+                    "x": 1,
+                    "y": 4
+                  }
+                ]
+              },
+              {
+                "focusHp": 4,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": "slime-02"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "fh": 6,
+          "rp": 35,
+          "mx": 60,
+          "edge": 21
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 31／40、射程 3（戰術 focusHp 9、retreatPercent 50）；最近的 slime-05 剛好在射程邊界、沒有殘兵 → attack slime-05",
+            "args": [
+              {
+                "x": 6,
+                "y": 3,
+                "hp": 31,
+                "maxHp": 40,
+                "range": 3
+              },
+              [
+                {
+                  "id": "bandit-04",
+                  "x": 0,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-01",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 0,
+                    "y": 8
+                  },
+                  {
+                    "x": 6,
+                    "y": 5
+                  },
+                  {
+                    "x": 0,
+                    "y": 6
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "slime-05",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 13／20、射程 1（戰術 focusHp 8、retreatPercent 35）；最近的 spear-01 在射程外，右邊 (4, 5) 有障礙物 → move 到 (3, 4)",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 13,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 5
+                  },
+                  {
+                    "x": 8,
+                    "y": 4
+                  },
+                  {
+                    "x": 9,
+                    "y": 3
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 3,
+              "y": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 40／40、射程 3（戰術 focusHp 5、retreatPercent 30）；archer-04 血量剛好等於 focusHp（殘兵）、比 spear-02 遠但都在射程內 → attack archer-04",
+            "args": [
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 40,
+                "maxHp": 40,
+                "range": 3
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 2,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 5,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 8
+                  },
+                  {
+                    "x": 9,
+                    "y": 8
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "archer-04",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 20／20、射程 2（戰術 focusHp 7、retreatPercent 40）；memory 記著 bandit-05（比 spear-01 遠、都在射程內、都不是殘兵），健康就反擊 → attack bandit-05",
+            "args": [
+              {
+                "x": 4,
+                "y": 6,
+                "hp": 20,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-05",
+                  "x": 3,
+                  "y": 7,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 4
+                  },
+                  {
+                    "x": 8,
+                    "y": 3
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": "bandit-05"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-05",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 1／20、射程 2（戰術 focusHp 8、retreatPercent 25）；血量不健康，不理 memory 記著的 bandit-04，照排序打 slime-01 → attack slime-01",
+            "args": [
+              {
+                "x": 7,
+                "y": 3,
+                "hp": 1,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "bandit-04",
+                  "x": 7,
+                  "y": 1,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "slime-01",
+                  "x": 7,
+                  "y": 2,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 12,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 6
+                  },
+                  {
+                    "x": 0,
+                    "y": 6
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "bandit-04"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "slime-01",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我 HP 34／60、射程 2（戰術 focusHp 9、retreatPercent 40）；memory 記著的 slime-03 已陣亡；bandit-02 與 spear-01 一樣近，id 小的先打 → attack bandit-02",
+            "args": [
+              {
+                "x": 8,
+                "y": 2,
+                "hp": 34,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-01",
+                  "x": 8,
+                  "y": 0,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 9,
+                  "y": 3,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 12,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 0,
+                    "y": 8
+                  },
+                  {
+                    "x": 4,
+                    "y": 3
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": "slime-03"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-02",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我 HP 29／60、射程 1（戰術 focusHp 5、retreatPercent 50）；血量不健康、射程內沒有敵人，穩守不前進 → wait",
+            "args": [
+              {
+                "x": 7,
+                "y": 2,
+                "hp": 29,
+                "maxHp": 60,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 12,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 2
+                  },
+                  {
+                    "x": 6,
+                    "y": 4
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 15／60、射程 2（戰術 focusHp 4、retreatPercent 25）；血量剛好在 retreatPercent 線上（算健康），繼續前進 → move 到 (7, 3)",
+            "args": [
+              {
+                "x": 7,
+                "y": 4,
+                "hp": 15,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-03",
+                  "x": 10,
+                  "y": 3,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-05",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 6,
+                    "y": 3
+                  },
+                  {
+                    "x": 0,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 4,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 7,
+              "y": 3
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我 HP 22／40、射程 2（戰術 focusHp 9、retreatPercent 50）；上下左右四格都是障礙物，沒有路可走 → wait",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 22,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 5
+                  },
+                  {
+                    "x": 7,
+                    "y": 4
+                  },
+                  {
+                    "x": 7,
+                    "y": 6
+                  },
+                  {
+                    "x": 6,
+                    "y": 5
+                  },
+                  {
+                    "x": 0,
+                    "y": 3
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "我 HP 35／40、射程 2（戰術 focusHp 5、retreatPercent 30）；敵人全部已陣亡 → wait",
+            "args": [
+              {
+                "x": 6,
+                "y": 4,
+                "hp": 35,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "spear-04",
+                  "x": 6,
+                  "y": 1,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "width": 10,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 2
+                  },
+                  {
+                    "x": 5,
+                    "y": 5
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": "slime-01"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "我 HP 4／40、射程 1（戰術 focusHp 4、retreatPercent 25）；血量不健康，memory 記著的 slime-04 在射程外，不追擊 → wait",
+            "args": [
+              {
+                "x": 5,
+                "y": 6,
+                "hp": 4,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "bandit-04",
+                  "x": 4,
+                  "y": 1,
+                  "hp": 14,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 0
+                  },
+                  {
+                    "x": 6,
+                    "y": 3
+                  }
+                ]
+              },
+              {
+                "focusHp": 4,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "slime-04"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "fh": 9,
+          "rp": 45,
+          "mx": 40,
+          "edge": 18
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 24／40、射程 2（戰術 focusHp 7、retreatPercent 40）；最近的 bandit-04 剛好在射程邊界、沒有殘兵 → attack bandit-04",
+            "args": [
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 24,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 1,
+                  "y": 2,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-04",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 5
+                  },
+                  {
+                    "x": 8,
+                    "y": 4
+                  },
+                  {
+                    "x": 8,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-04",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 16／20、射程 2（戰術 focusHp 8、retreatPercent 35）；最近的 spear-02 在射程外，右邊 (4, 2) 有障礙物 → move 到 (3, 1)",
+            "args": [
+              {
+                "x": 3,
+                "y": 2,
+                "hp": 16,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 9,
+                  "y": 4,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "spear-02",
+                  "x": 7,
+                  "y": 0,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 10,
+                "height": 7,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 2
+                  },
+                  {
+                    "x": 1,
+                    "y": 1
+                  },
+                  {
+                    "x": 4,
+                    "y": 4
+                  }
+                ]
+              },
+              {
+                "focusHp": 8,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 3,
+              "y": 1
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 57／60、射程 2（戰術 focusHp 7、retreatPercent 30）；spear-01 血量剛好等於 focusHp（殘兵）、比 slime-04 遠但都在射程內 → attack spear-01",
+            "args": [
+              {
+                "x": 7,
+                "y": 2,
+                "hp": 57,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-04",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 12,
+                  "alive": true
+                },
+                {
+                  "id": "spear-01",
+                  "x": 5,
+                  "y": 2,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 0,
+                    "y": 3
+                  },
+                  {
+                    "x": 3,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 30
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "spear-01",
+              "x": null,
+              "y": null
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 12／20、射程 3（戰術 focusHp 6、retreatPercent 25）；memory 記著 archer-05（比 slime-04 遠、都在射程內、都不是殘兵），健康就反擊 → attack archer-05",
+            "args": [
+              {
+                "x": 7,
+                "y": 3,
+                "hp": 12,
+                "maxHp": 20,
+                "range": 3
+              },
+              [
+                {
+                  "id": "archer-05",
+                  "x": 5,
+                  "y": 4,
+                  "hp": 10,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 10,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 3,
+                    "y": 2
+                  },
+                  {
+                    "x": 0,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 6,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "archer-05"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "archer-05",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 3／60、射程 2（戰術 focusHp 9、retreatPercent 20）；血量不健康，不理 memory 記著的 spear-01，照排序打 bandit-02 → attack bandit-02",
+            "args": [
+              {
+                "x": 4,
+                "y": 2,
+                "hp": 3,
+                "maxHp": 60,
+                "range": 2
+              },
+              [
+                {
+                  "id": "spear-01",
+                  "x": 4,
+                  "y": 0,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-02",
+                  "x": 4,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 1,
+                    "y": 4
+                  },
+                  {
+                    "x": 4,
+                    "y": 4
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 20
+              },
+              {
+                "lastAttackerId": "spear-01"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "bandit-02",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "我 HP 11／20、射程 3（戰術 focusHp 7、retreatPercent 40）；memory 記著的 bandit-01 已陣亡；spear-01 與 spear-05 一樣近，id 小的先打 → attack spear-01",
+            "args": [
+              {
+                "x": 3,
+                "y": 3,
+                "hp": 11,
+                "maxHp": 20,
+                "range": 3
+              },
+              [
+                {
+                  "id": "spear-05",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "bandit-01",
+                  "x": 0,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "spear-01",
+                  "x": 4,
+                  "y": 2,
+                  "hp": 13,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 3
+                  },
+                  {
+                    "x": 4,
+                    "y": 5
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 40
+              },
+              {
+                "lastAttackerId": "bandit-01"
+              }
+            ],
+            "expected": {
+              "action": "attack",
+              "targetId": "spear-01",
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "我 HP 1／20、射程 1（戰術 focusHp 5、retreatPercent 35）；血量不健康、射程內沒有敵人，穩守不前進 → wait",
+            "args": [
+              {
+                "x": 5,
+                "y": 5,
+                "hp": 1,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 9,
+                  "y": 3,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "spear-03",
+                  "x": 8,
+                  "y": 1,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 4,
+                    "y": 3
+                  },
+                  {
+                    "x": 6,
+                    "y": 0
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 35
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 5／20、射程 1（戰術 focusHp 7、retreatPercent 25）；血量剛好在 retreatPercent 線上（算健康），繼續前進 → move 到 (3, 7)",
+            "args": [
+              {
+                "x": 3,
+                "y": 6,
+                "hp": 5,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 0,
+                  "y": 8,
+                  "hp": 11,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 3,
+                  "y": 8,
+                  "hp": 11,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 8
+                  },
+                  {
+                    "x": 8,
+                    "y": 7
+                  }
+                ]
+              },
+              {
+                "focusHp": 7,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "move",
+              "targetId": null,
+              "x": 3,
+              "y": 7
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "我 HP 57／60、射程 1（戰術 focusHp 9、retreatPercent 20）；上下左右四格都是障礙物，沒有路可走 → wait",
+            "args": [
+              {
+                "x": 7,
+                "y": 4,
+                "hp": 57,
+                "maxHp": 60,
+                "range": 1
+              },
+              [
+                {
+                  "id": "spear-02",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 14,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 11,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 8,
+                    "y": 4
+                  },
+                  {
+                    "x": 7,
+                    "y": 3
+                  },
+                  {
+                    "x": 7,
+                    "y": 5
+                  },
+                  {
+                    "x": 6,
+                    "y": 4
+                  },
+                  {
+                    "x": 2,
+                    "y": 2
+                  }
+                ]
+              },
+              {
+                "focusHp": 9,
+                "retreatPercent": 20
+              },
+              {
+                "lastAttackerId": null
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h7",
+            "label": "我 HP 45／60、射程 3（戰術 focusHp 5、retreatPercent 50）；敵人全部已陣亡 → wait",
+            "args": [
+              {
+                "x": 5,
+                "y": 3,
+                "hp": 45,
+                "maxHp": 60,
+                "range": 3
+              },
+              [
+                {
+                  "id": "slime-04",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "bandit-03",
+                  "x": 1,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              {
+                "width": 12,
+                "height": 8,
+                "obstacles": [
+                  {
+                    "x": 11,
+                    "y": 0
+                  },
+                  {
+                    "x": 9,
+                    "y": 1
+                  }
+                ]
+              },
+              {
+                "focusHp": 5,
+                "retreatPercent": 50
+              },
+              {
+                "lastAttackerId": "slime-04"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h8",
+            "label": "我 HP 3／40、射程 1（戰術 focusHp 4、retreatPercent 25）；血量不健康，memory 記著的 spear-04 在射程外，不追擊 → wait",
+            "args": [
+              {
+                "x": 3,
+                "y": 6,
+                "hp": 3,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-03",
+                  "x": 4,
+                  "y": 1,
+                  "hp": 13,
+                  "alive": true
+                },
+                {
+                  "id": "spear-04",
+                  "x": 6,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              {
+                "width": 9,
+                "height": 9,
+                "obstacles": [
+                  {
+                    "x": 2,
+                    "y": 5
+                  },
+                  {
+                    "x": 5,
+                    "y": 8
+                  }
+                ]
+              },
+              {
+                "focusHp": 4,
+                "retreatPercent": 25
+              },
+              {
+                "lastAttackerId": "spear-04"
+              }
+            ],
+            "expected": {
+              "action": "wait",
+              "targetId": null,
+              "x": null,
+              "y": null
+            },
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "這一關沒有新工具，是把前面學過的全部接起來：軍書 JSON（config：focusHp、retreatPercent）、被打到的記憶（memory.lastAttackerId，由 onDamaged 寫入）、地圖（board，由 getBoard() 讀取）、filter／find／sort 與繞障。onBattleStart、onDamaged、onTurn 與繞路的 stepToward 都已經寫好，你要完成的是 evaluateDuelAction：看完這些資料，決定這一回合的行動。\n它回傳一個「固定 4 個欄位」的決策物件，用不到的欄位一律明確填 null，不要少寫欄位。範例（購物決定，不是這題的寫法）：{ kind: \"buy\", itemId: \"potion\", price: 30, discount: null }。\n判斷全程用整數：血量比例用乘法比（me.hp * 100 >= me.maxHp * 百分比），不要用小數。範例：軍書 { focusHp: {{fh}}, retreatPercent: {{rp}} }；最大血量 {{mx}} 時，血量 {{edge}} 剛好在 {{rp}}% 線上（不算低血），少 1 點就算低血。",
+    "pseudo": "1. 用 filter 只留下活著的敵人；一個都沒有 → return 決策 wait\n2. 算出 healthy（健康）：me.hp * 100 >= me.maxHp * config.retreatPercent\n3. 選目標 target（一開始是 null）：\n   - 健康的話，用 alive.find 找「id 等於 memory.lastAttackerId」的敵人；找得到就是目標（反擊）\n   - 還是 null 的話，對 alive 做 sort：血量 <= config.focusHp 的殘兵優先；再比離我的距離（近的優先）；再比 id 字串；排第一個就是目標\n4. 目標在射程內（distance(me, target) <= me.range）→ return attack 決策\n5. 血量不健康 → return wait 決策（穩守）\n6. 用 stepToward(me, target, board) 算下一步的格子；回傳 null → wait；否則 return move 決策（x、y 填那一格）\n7. 每種決策都有 action、targetId、x、y 四個欄位，用不到的填 null",
+    "fillIn": "const healthy = me.hp * 100 >= ____;"
+  },
+  "skeleton": {
+    "code": "function evaluateDuelAction(me, enemies, board, config, memory) {\n  const alive = enemies.filter((e) => e.alive);\n  if (alive.length === 0) {\n    return { action: \"wait\", targetId: null, x: null, y: null };\n  }\n  const healthy = me.hp * 100 >= /*__*/;\n  let target = null;\n  if (healthy) {\n    const attacker = alive.find((e) => e.id === memory.lastAttackerId);\n    if (attacker) {\n      target = attacker;\n    }\n  }\n  if (target === null) {\n    alive.sort((a, b) => {\n      const aFocus = a.hp <= config.focusHp;\n      const bFocus = b.hp <= config.focusHp;\n      if (aFocus && !bFocus) {\n        return -1;\n      }\n      if (!aFocus && bFocus) {\n        return 1;\n      }\n      if (distance(me, a) !== distance(me, b)) {\n        return distance(me, a) - distance(me, b);\n      }\n      if (a.id < b.id) {\n        return -1;\n      }\n      if (a.id > b.id) {\n        return 1;\n      }\n      return 0;\n    });\n    target = alive[0];\n  }\n  if (distance(me, target) <= me.range) {\n    return { action: \"attack\", targetId: target.id, x: null, y: null };\n  }\n  if (!healthy) {\n    return { action: \"wait\", targetId: null, x: null, y: null };\n  }\n  const cell = stepToward(me, target, board);\n  if (cell === null) {\n    return { action: \"wait\", targetId: null, x: null, y: null };\n  }\n  return { action: \"move\", targetId: null, x: cell.x, y: cell.y };\n}\n\nfunction isOpen(board, x, y) {\n  if (x < 0 || y < 0 || x >= board.width || y >= board.height) {\n    return false;\n  }\n  for (let i = 0; i < board.obstacles.length; i++) {\n    if (board.obstacles[i].x === x && board.obstacles[i].y === y) {\n      return false;\n    }\n  }\n  return true;\n}\n\nfunction closer(best, cell, target, board) {\n  if (!isOpen(board, cell.x, cell.y)) {\n    return best;\n  }\n  if (best === null || distance(cell, target) < distance(best, target)) {\n    return cell;\n  }\n  return best;\n}\n\n// 從身邊的右、上、下、左四格挑出「能走、離目標最近」的一格（四格都不能走回傳 null）\nfunction stepToward(me, target, board) {\n  let best = null;\n  best = closer(best, { x: me.x + 1, y: me.y }, target, board);\n  best = closer(best, { x: me.x, y: me.y - 1 }, target, board);\n  best = closer(best, { x: me.x, y: me.y + 1 }, target, board);\n  best = closer(best, { x: me.x - 1, y: me.y }, target, board);\n  return best;\n}\n\n// 軍書：用 JSON 文字寫成的戰術（focusHp：血量在這之下的殘兵優先集火；retreatPercent：血量低於這個百分比就不再前進）\nconst RAW_TACTIC = '{\"focusHp\": 6, \"retreatPercent\": 30}';\nlet config = { focusHp: 0, retreatPercent: 0 };\nlet memory = { lastAttackerId: null };\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：解析軍書；壞掉的 JSON 退回預設戰術，並清空記憶\n  try {\n    config = JSON.parse(RAW_TACTIC);\n  } catch (err) {\n    config = { focusHp: 5, retreatPercent: 30 };\n  }\n  memory = { lastAttackerId: null };\n  log(\"載入戰術\", config.focusHp, config.retreatPercent);\n}\n\nfunction onDamaged(info) {\n  // 被打到（還沒倒下）時自動呼叫：這裡不能行動，只把「是誰打我」記進 memory\n  memory = { lastAttackerId: info.attacker.id };\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const decision = evaluateDuelAction(me, getEnemies(), getBoard(), config, memory);\n  // evaluateDuelAction 還沒寫好時會回傳 null，這回合先不行動\n  if (decision === null) {\n    return;\n  }\n  log(\"決策\", decision.action, decision.targetId, decision.x, decision.y);\n  if (decision.action === \"attack\") {\n    attack(decision.targetId);\n  } else if (decision.action === \"move\") {\n    moveTo(decision.x, decision.y);\n  }\n}\n",
+    "actionPoints": 1,
+    "blankLine": 6
+  },
+  "sampleBug": {
+    "code": "function evaluateDuelAction(me, enemies, board, config, memory) {\n  const alive = enemies.filter((e) => e.alive);\n  if (alive.length === 0) {\n    return { action: \"wait\", targetId: null, x: null, y: null };\n  }\n  const healthy = me.hp * 100 >= me.maxHp * config.retreatPercent;\n  let target = null;\n  if (healthy) {\n    const attacker = alive.find((e) => e.id === memory.lastAttackerId);\n    if (attacker) {\n      target = attacker;\n    }\n  }\n  if (target === null) {\n    alive.sort((a, b) => {\n      const aFocus = a.hp <= config.focusHp;\n      const bFocus = b.hp <= config.focusHp;\n      if (aFocus && !bFocus) {\n        return -1;\n      }\n      if (!aFocus && bFocus) {\n        return 1;\n      }\n      if (distance(me, a) !== distance(me, b)) {\n        return distance(me, a) - distance(me, b);\n      }\n      if (a.id < b.id) {\n        return -1;\n      }\n      if (a.id > b.id) {\n        return 1;\n      }\n      return 0;\n    });\n    target = alive[0];\n  }\n  if (distance(me, target) < me.range) {\n    return { action: \"attack\", targetId: target.id, x: null, y: null };\n  }\n  if (!healthy) {\n    return { action: \"wait\", targetId: null, x: null, y: null };\n  }\n  const cell = stepToward(me, target, board);\n  if (cell === null) {\n    return { action: \"wait\", targetId: null, x: null, y: null };\n  }\n  return { action: \"move\", targetId: null, x: cell.x, y: cell.y };\n}\n\nfunction isOpen(board, x, y) {\n  if (x < 0 || y < 0 || x >= board.width || y >= board.height) {\n    return false;\n  }\n  for (let i = 0; i < board.obstacles.length; i++) {\n    if (board.obstacles[i].x === x && board.obstacles[i].y === y) {\n      return false;\n    }\n  }\n  return true;\n}\n\nfunction closer(best, cell, target, board) {\n  if (!isOpen(board, cell.x, cell.y)) {\n    return best;\n  }\n  if (best === null || distance(cell, target) < distance(best, target)) {\n    return cell;\n  }\n  return best;\n}\n\n// 從身邊的右、上、下、左四格挑出「能走、離目標最近」的一格（四格都不能走回傳 null）\nfunction stepToward(me, target, board) {\n  let best = null;\n  best = closer(best, { x: me.x + 1, y: me.y }, target, board);\n  best = closer(best, { x: me.x, y: me.y - 1 }, target, board);\n  best = closer(best, { x: me.x, y: me.y + 1 }, target, board);\n  best = closer(best, { x: me.x - 1, y: me.y }, target, board);\n  return best;\n}\n\n// 軍書：用 JSON 文字寫成的戰術（focusHp：血量在這之下的殘兵優先集火；retreatPercent：血量低於這個百分比就不再前進）\nconst RAW_TACTIC = '{\"focusHp\": 6, \"retreatPercent\": 30}';\nlet config = { focusHp: 0, retreatPercent: 0 };\nlet memory = { lastAttackerId: null };\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：解析軍書；壞掉的 JSON 退回預設戰術，並清空記憶\n  try {\n    config = JSON.parse(RAW_TACTIC);\n  } catch (err) {\n    config = { focusHp: 5, retreatPercent: 30 };\n  }\n  memory = { lastAttackerId: null };\n  log(\"載入戰術\", config.focusHp, config.retreatPercent);\n}\n\nfunction onDamaged(info) {\n  // 被打到（還沒倒下）時自動呼叫：這裡不能行動，只把「是誰打我」記進 memory\n  memory = { lastAttackerId: info.attacker.id };\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const decision = evaluateDuelAction(me, getEnemies(), getBoard(), config, memory);\n  // evaluateDuelAction 還沒寫好時會回傳 null，這回合先不行動\n  if (decision === null) {\n    return;\n  }\n  log(\"決策\", decision.action, decision.targetId, decision.x, decision.y);\n  if (decision.action === \"attack\") {\n    attack(decision.targetId);\n  } else if (decision.action === \"move\") {\n    moveTo(decision.x, decision.y);\n  }\n}\n",
+    "seed": 2801,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 37,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 10,
+        "height": 5,
+        "obstacles": [
+          {
+            "x": 2,
+            "y": 2
+          },
+          {
+            "x": 5,
+            "y": 1
+          },
+          {
+            "x": 5,
+            "y": 3
+          }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 26,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 5,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 3
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 8,
+          "y": 3
+        },
+        {
+          "id": "archer-01",
+          "name": "黃巾弓手",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 2,
+          "range": 2,
+          "move": 1,
+          "x": 9,
+          "y": 2
+        },
+        {
+          "id": "spear-01",
+          "name": "黃巾槍兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 2,
+          "move": 1,
+          "x": 8,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 24
+    },
+    "hard": {
+      "board": {
+        "width": 9,
+        "height": 5,
+        "obstacles": [
+          {
+            "x": 2,
+            "y": 2
+          },
+          {
+            "x": 6,
+            "y": 2
+          },
+          {
+            "x": 4,
+            "y": 1
+          },
+          {
+            "x": 4,
+            "y": 3
+          }
+        ]
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 26,
+          "atk": 4,
+          "range": 1,
+          "move": 1,
+          "x": 0,
+          "y": 2,
+          "controlledByStudent": true
+        },
+        {
+          "id": "knight-02",
+          "name": "敵軍騎兵",
+          "team": "enemy",
+          "hp": 26,
+          "atk": 4,
+          "range": 1,
+          "move": 1,
+          "x": 8,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 28
+    }
+  },
+  "solution": "function evaluateDuelAction(me, enemies, board, config, memory) {\n  const alive = enemies.filter((e) => e.alive);\n  if (alive.length === 0) {\n    return { action: \"wait\", targetId: null, x: null, y: null };\n  }\n  const healthy = me.hp * 100 >= me.maxHp * config.retreatPercent;\n  let target = null;\n  if (healthy) {\n    const attacker = alive.find((e) => e.id === memory.lastAttackerId);\n    if (attacker) {\n      target = attacker;\n    }\n  }\n  if (target === null) {\n    alive.sort((a, b) => {\n      const aFocus = a.hp <= config.focusHp;\n      const bFocus = b.hp <= config.focusHp;\n      if (aFocus && !bFocus) {\n        return -1;\n      }\n      if (!aFocus && bFocus) {\n        return 1;\n      }\n      if (distance(me, a) !== distance(me, b)) {\n        return distance(me, a) - distance(me, b);\n      }\n      if (a.id < b.id) {\n        return -1;\n      }\n      if (a.id > b.id) {\n        return 1;\n      }\n      return 0;\n    });\n    target = alive[0];\n  }\n  if (distance(me, target) <= me.range) {\n    return { action: \"attack\", targetId: target.id, x: null, y: null };\n  }\n  if (!healthy) {\n    return { action: \"wait\", targetId: null, x: null, y: null };\n  }\n  const cell = stepToward(me, target, board);\n  if (cell === null) {\n    return { action: \"wait\", targetId: null, x: null, y: null };\n  }\n  return { action: \"move\", targetId: null, x: cell.x, y: cell.y };\n}\n\nfunction isOpen(board, x, y) {\n  if (x < 0 || y < 0 || x >= board.width || y >= board.height) {\n    return false;\n  }\n  for (let i = 0; i < board.obstacles.length; i++) {\n    if (board.obstacles[i].x === x && board.obstacles[i].y === y) {\n      return false;\n    }\n  }\n  return true;\n}\n\nfunction closer(best, cell, target, board) {\n  if (!isOpen(board, cell.x, cell.y)) {\n    return best;\n  }\n  if (best === null || distance(cell, target) < distance(best, target)) {\n    return cell;\n  }\n  return best;\n}\n\n// 從身邊的右、上、下、左四格挑出「能走、離目標最近」的一格（四格都不能走回傳 null）\nfunction stepToward(me, target, board) {\n  let best = null;\n  best = closer(best, { x: me.x + 1, y: me.y }, target, board);\n  best = closer(best, { x: me.x, y: me.y - 1 }, target, board);\n  best = closer(best, { x: me.x, y: me.y + 1 }, target, board);\n  best = closer(best, { x: me.x - 1, y: me.y }, target, board);\n  return best;\n}\n\n// 軍書：用 JSON 文字寫成的戰術（focusHp：血量在這之下的殘兵優先集火；retreatPercent：血量低於這個百分比就不再前進）\nconst RAW_TACTIC = '{\"focusHp\": 6, \"retreatPercent\": 30}';\nlet config = { focusHp: 0, retreatPercent: 0 };\nlet memory = { lastAttackerId: null };\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：解析軍書；壞掉的 JSON 退回預設戰術，並清空記憶\n  try {\n    config = JSON.parse(RAW_TACTIC);\n  } catch (err) {\n    config = { focusHp: 5, retreatPercent: 30 };\n  }\n  memory = { lastAttackerId: null };\n  log(\"載入戰術\", config.focusHp, config.retreatPercent);\n}\n\nfunction onDamaged(info) {\n  // 被打到（還沒倒下）時自動呼叫：這裡不能行動，只把「是誰打我」記進 memory\n  memory = { lastAttackerId: info.attacker.id };\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const decision = evaluateDuelAction(me, getEnemies(), getBoard(), config, memory);\n  // evaluateDuelAction 還沒寫好時會回傳 null，這回合先不行動\n  if (decision === null) {\n    return;\n  }\n  log(\"決策\", decision.action, decision.targetId, decision.x, decision.y);\n  if (decision.action === \"attack\") {\n    attack(decision.targetId);\n  } else if (decision.action === \"move\") {\n    moveTo(decision.x, decision.y);\n  }\n}\n"
+}

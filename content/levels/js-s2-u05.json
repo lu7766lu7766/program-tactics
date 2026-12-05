@@ -1,0 +1,1445 @@
+{
+  "schemaVersion": 2,
+  "id": "js-s2-u05",
+  "course": "js",
+  "semester": 2,
+  "unit": 5,
+  "title": "乘勝追擊",
+  "concept": "onEnemyDefeated 生命週期回呼：每擊倒一個敵人就累計戰功並切換姿態（開局／乘勝追擊／血低穩守）；3 個敵人只會中途觸發 2 次",
+  "teacherNotes": [
+    "本關新工具一個：syntax-onEnemyDefeated（我方擊倒敵人時電腦自動呼叫，參數是剛倒下的敵人；不能在裡面行動，只能更新頂層變數）。onBattleStart、onEnemyDefeated、onTurn 都已預寫在起始碼，學生只要完成 nextStance(currentStance, me, enemiesLeft, defeatedCount)；其餘全是上學期與前幾關學過的 if、&&、||、字串與整數比較",
+    "拍板 B（務必在示範時講清楚）：3 個敵人只會觸發 2 次 onEnemyDefeated——擊倒最後一個敵人時戰鬥立刻獲勝結束，不會觸發第 3 次。所以重播紀錄裡「擊倒 … 累計 1／累計 2」只有兩行，沒有「累計 3」；若想在最後一擊後做事，要寫在 onTurn 或靠勝利畫面，不要等第 3 次回呼",
+    "nextStance 規則（由上往下，第一條符合就回傳，全程整數乘法、沒有小數）：①enemiesLeft 為 0 → 原樣回傳 currentStance ②me.hp * 100 < me.maxHp * 40（低於 40%，剛好 40% 不算低）→ \"regroup\" ③currentStance 是 \"regroup\" 而且 me.hp * 100 < me.maxHp * 70 → 繼續 \"regroup\" ④defeatedCount >= 1 或 enemiesLeft === 1 → \"press\" ⑤否則 \"opening\"",
+    "挑戰題陷阱：①血量剛好 40%（h1，用 < 而不是 <=）②穩守中血量在 40%～70% 之間要繼續穩守（h2、h6）③穩守中血量剛好 70% 才解除（h3）④沒有敵人時要原樣維持姿態、而且優先於低血判斷（h4）⑤只剩 1 個敵人（h5）。天真解漏掉第③條（穩守中血量未回到 70% 繼續穩守）：基本題全過，卡在 h2、h6",
+    "範例錯誤只有第 5 行：血量判斷寫反（> 而不是 <），血量健康反而回傳 \"regroup\"。用示範戰場（一般、3 AP、種子 2501）重播：正確版第 1 回合就前進並出手，紀錄行是「姿態 opening」，擊倒黃巾兵後依序出現「擊倒 黃巾兵 累計 1 姿態 press」「累計 2 姿態 press」，共 4 回合獲勝、剩 13 HP；錯誤版從第 1 回合起紀錄行全是「姿態 regroup」，騎兵前 3 回合一次行動都沒有，原地不動等敵人，最後被站在距離 2 的黃巾槍兵（射程 2）連打，第 13 回合敗北",
+    "一般戰場數據：騎兵（HP 20、攻擊 4、移動 2）對兩名黃巾兵（HP 8、攻擊 2）與一名黃巾槍兵（HP 8、攻擊 3、射程 2），敵方每回合 1 AP。標準解 1 AP 要 8 回合、剩 7 HP；3 AP 只要 4 回合、剩 13 HP。困難戰場：騎兵 HP 22、三名敵人 HP 各 10，1 AP 一定輸、2 AP 以上才贏",
+    "每位學生的血量上限、HP、敵人數與已擊倒數都不同（題組 vN），舉手時請他們指給你看測資面板右上角的「題組 vN」。生命週期回呼（onBattleStart、onEnemyDefeated）一律用 function 宣告，不要寫成箭頭函式或變數；兩個事件互斥：目標被這一擊打倒時只觸發 onEnemyDefeated，不觸發它的 onDamaged"
+  ],
+  "starterCode": "// 任務：依「目前姿態、我的血量、剩下幾個敵人、已擊倒幾個」決定這一刻該用哪一種姿態，回傳姿態字串。\n// 三種姿態（onTurn 已經寫好怎麼用它們）：\n//   \"opening\"：開局，打離我最近的敵人\n//   \"press\"：乘勝追擊，優先打血量最少的殘兵\n//   \"regroup\"：血量太低，穩守——敵人進射程才打，不再主動前進\n// 規則（由上往下判斷，第一條符合就回傳）：\n//   1. enemiesLeft 是 0（已經沒有敵人）→ 維持 currentStance，原樣回傳\n//   2. 血量太低：me.hp * 100 < me.maxHp * 40（低於 40%；剛好 40% 不算低；全程整數乘法，不用小數）→ \"regroup\"\n//   3. currentStance 是 \"regroup\"，而且血量還沒養回 70%（me.hp * 100 < me.maxHp * 70）→ 繼續 \"regroup\"\n//   4. 已經擊倒 1 個以上（defeatedCount >= 1），或只剩 1 個敵人 → \"press\"\n//   5. 其他情況 → \"opening\"\n// 範例：最大血量 {{mx}}，血量 {{edge}} 剛好在 40% 線上（不算低血），少 1 點（{{below}}）就算低血\n// 新工具（可查右邊「兵書」分頁）：onEnemyDefeated(enemy)（已經幫你寫好在下面）\nfunction nextStance(currentStance, me, enemiesLeft, defeatedCount) {\n  // 在這裡決定要回傳哪一種姿態\n  return null;\n}\n\nlet stance = \"opening\";\nlet defeatedCount = 0;\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：擊殺數歸零，從 opening 開局\n  stance = \"opening\";\n  defeatedCount = 0;\n}\n\nfunction onEnemyDefeated(enemy) {\n  // 我方擊倒敵人時自動呼叫（擊倒最後一個敵人時戰鬥直接結束，不會再呼叫）：這裡不能行動，只能更新資料\n  defeatedCount = defeatedCount + 1;\n  stance = nextStance(stance, getSelf(), getEnemies().length, defeatedCount);\n  log(\"擊倒\", enemy.name, \"累計\", defeatedCount, \"姿態\", stance);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  stance = nextStance(stance, me, enemies.length, defeatedCount);\n  let nearest = null;\n  let weakest = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (nearest === null || distance(me, e) < distance(me, nearest)) {\n        nearest = e;\n      }\n      if (weakest === null || e.hp < weakest.hp) {\n        weakest = e;\n      }\n    }\n  }\n  if (nearest === null) {\n    return;\n  }\n  let target = nearest;\n  if (stance === \"press\") {\n    target = weakest;\n  }\n  log(\"姿態\", stance, \"目標\", target.id);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else if (stance !== \"regroup\") {\n    moveTo(target.x, target.y);\n  }\n}\n",
+  "params": {
+    "mx": 20,
+    "edge": 8,
+    "below": 7
+  },
+  "toolbox": {
+    "new": [
+      "syntax-onEnemyDefeated"
+    ],
+    "review": [
+      "fn-attack",
+      "fn-distance",
+      "fn-getEnemies",
+      "fn-getSelf",
+      "fn-json-parse",
+      "fn-log",
+      "fn-math-ceil",
+      "fn-math-max",
+      "fn-math-min",
+      "fn-moveTo",
+      "fn-object-keys",
+      "method-filter",
+      "method-find",
+      "method-map",
+      "method-reduce",
+      "op-add",
+      "op-add-assign",
+      "op-and",
+      "op-assign",
+      "op-div",
+      "op-eq",
+      "op-gt",
+      "op-gte",
+      "op-increment",
+      "op-lt",
+      "op-lte",
+      "op-mul",
+      "op-neq",
+      "op-not",
+      "op-or",
+      "op-sub",
+      "op-sub-assign",
+      "prop-alive",
+      "prop-atk",
+      "prop-hp",
+      "prop-id",
+      "prop-length",
+      "prop-maxHp",
+      "prop-name",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "syntax-array-index",
+      "syntax-arrow",
+      "syntax-call-in-function",
+      "syntax-comment",
+      "syntax-const",
+      "syntax-dot",
+      "syntax-else",
+      "syntax-else-if",
+      "syntax-for",
+      "syntax-function",
+      "syntax-if",
+      "syntax-let",
+      "syntax-object-literal",
+      "syntax-onBattleStart",
+      "syntax-onDamaged",
+      "syntax-onturn",
+      "syntax-parameter",
+      "syntax-return",
+      "syntax-return-early",
+      "syntax-try-catch",
+      "syntax-while",
+      "syntax-write-function",
+      "value-boolean",
+      "value-null",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "nextStance",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "目前姿態 opening、我 HP 16／20、剩 3 個敵人、已擊倒 0 個 → 剛開戰、血量健康，維持開局（opening）",
+        "args": [
+          "opening",
+          {
+            "x": 6,
+            "y": 3,
+            "hp": 16,
+            "maxHp": 20,
+            "range": 2
+          },
+          3,
+          0
+        ],
+        "expected": "opening",
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "目前姿態 opening、我 HP 12／20、剩 3 個敵人、已擊倒 2 個 → 已經擊倒敵人、血量健康，乘勝追擊（press）",
+        "args": [
+          "opening",
+          {
+            "x": 3,
+            "y": 4,
+            "hp": 12,
+            "maxHp": 20,
+            "range": 2
+          },
+          3,
+          2
+        ],
+        "expected": "press",
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "目前姿態 opening、我 HP 6／20、剩 2 個敵人、已擊倒 2 個 → 血量低於 40%，改成穩守（regroup）",
+        "args": [
+          "opening",
+          {
+            "x": 3,
+            "y": 4,
+            "hp": 6,
+            "maxHp": 20,
+            "range": 1
+          },
+          2,
+          2
+        ],
+        "expected": "regroup",
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "目前姿態 opening、我 HP 8／20、剩 3 個敵人、已擊倒 2 個 → 血量剛好 40% 不算低血，仍然乘勝追擊（press）",
+        "args": [
+          "opening",
+          {
+            "x": 6,
+            "y": 3,
+            "hp": 8,
+            "maxHp": 20,
+            "range": 3
+          },
+          3,
+          2
+        ],
+        "expected": "press",
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "目前姿態 regroup、我 HP 10／20、剩 2 個敵人、已擊倒 1 個 → 穩守中、血量還沒回到 70%，繼續穩守（regroup）",
+        "args": [
+          "regroup",
+          {
+            "x": 1,
+            "y": 2,
+            "hp": 10,
+            "maxHp": 20,
+            "range": 1
+          },
+          2,
+          1
+        ],
+        "expected": "regroup",
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "目前姿態 regroup、我 HP 14／20、剩 2 個敵人、已擊倒 1 個 → 穩守中、血量剛好 70%，解除穩守改乘勝追擊（press）",
+        "args": [
+          "regroup",
+          {
+            "x": 0,
+            "y": 6,
+            "hp": 14,
+            "maxHp": 20,
+            "range": 3
+          },
+          2,
+          1
+        ],
+        "expected": "press",
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "目前姿態 opening、我 HP 2／20、剩 0 個敵人、已擊倒 2 個 → 沒有敵人了，原樣維持目前姿態（opening）",
+        "args": [
+          "opening",
+          {
+            "x": 2,
+            "y": 4,
+            "hp": 2,
+            "maxHp": 20,
+            "range": 1
+          },
+          0,
+          2
+        ],
+        "expected": "opening",
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "目前姿態 opening、我 HP 18／20、剩 1 個敵人、已擊倒 0 個 → 只剩 1 個敵人，直接乘勝追擊（press）",
+        "args": [
+          "opening",
+          {
+            "x": 5,
+            "y": 3,
+            "hp": 18,
+            "maxHp": 20,
+            "range": 2
+          },
+          1,
+          0
+        ],
+        "expected": "press",
+        "tier": "hard"
+      },
+      {
+        "id": "h6",
+        "label": "目前姿態 regroup、我 HP 12／20、剩 2 個敵人、已擊倒 0 個 → 穩守中、血量還沒回到 70%（還沒擊倒任何人），繼續穩守（regroup）",
+        "args": [
+          "regroup",
+          {
+            "x": 2,
+            "y": 1,
+            "hp": 12,
+            "maxHp": 20,
+            "range": 2
+          },
+          2,
+          0
+        ],
+        "expected": "regroup",
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "mx": 30,
+          "edge": 12,
+          "below": 11
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "目前姿態 opening、我 HP 27／30、剩 4 個敵人、已擊倒 0 個 → 剛開戰、血量健康，維持開局（opening）",
+            "args": [
+              "opening",
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 27,
+                "maxHp": 30,
+                "range": 3
+              },
+              4,
+              0
+            ],
+            "expected": "opening",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "目前姿態 opening、我 HP 18／30、剩 2 個敵人、已擊倒 1 個 → 已經擊倒敵人、血量健康，乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 18,
+                "maxHp": 30,
+                "range": 2
+              },
+              2,
+              1
+            ],
+            "expected": "press",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "目前姿態 press、我 HP 6／30、剩 2 個敵人、已擊倒 0 個 → 血量低於 40%，改成穩守（regroup）",
+            "args": [
+              "press",
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 6,
+                "maxHp": 30,
+                "range": 3
+              },
+              2,
+              0
+            ],
+            "expected": "regroup",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "目前姿態 press、我 HP 12／30、剩 2 個敵人、已擊倒 2 個 → 血量剛好 40% 不算低血，仍然乘勝追擊（press）",
+            "args": [
+              "press",
+              {
+                "x": 1,
+                "y": 3,
+                "hp": 12,
+                "maxHp": 30,
+                "range": 3
+              },
+              2,
+              2
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "目前姿態 regroup、我 HP 15／30、剩 3 個敵人、已擊倒 2 個 → 穩守中、血量還沒回到 70%，繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 6,
+                "y": 2,
+                "hp": 15,
+                "maxHp": 30,
+                "range": 2
+              },
+              3,
+              2
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "目前姿態 regroup、我 HP 21／30、剩 3 個敵人、已擊倒 1 個 → 穩守中、血量剛好 70%，解除穩守改乘勝追擊（press）",
+            "args": [
+              "regroup",
+              {
+                "x": 2,
+                "y": 4,
+                "hp": 21,
+                "maxHp": 30,
+                "range": 1
+              },
+              3,
+              1
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "目前姿態 opening、我 HP 3／30、剩 0 個敵人、已擊倒 2 個 → 沒有敵人了，原樣維持目前姿態（opening）",
+            "args": [
+              "opening",
+              {
+                "x": 6,
+                "y": 4,
+                "hp": 3,
+                "maxHp": 30,
+                "range": 2
+              },
+              0,
+              2
+            ],
+            "expected": "opening",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "目前姿態 opening、我 HP 24／30、剩 1 個敵人、已擊倒 0 個 → 只剩 1 個敵人，直接乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 5,
+                "y": 2,
+                "hp": 24,
+                "maxHp": 30,
+                "range": 2
+              },
+              1,
+              0
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "目前姿態 regroup、我 HP 18／30、剩 3 個敵人、已擊倒 0 個 → 穩守中、血量還沒回到 70%（還沒擊倒任何人），繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 18,
+                "maxHp": 30,
+                "range": 1
+              },
+              3,
+              0
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "mx": 40,
+          "edge": 16,
+          "below": 15
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "目前姿態 opening、我 HP 36／40、剩 2 個敵人、已擊倒 0 個 → 剛開戰、血量健康，維持開局（opening）",
+            "args": [
+              "opening",
+              {
+                "x": 0,
+                "y": 6,
+                "hp": 36,
+                "maxHp": 40,
+                "range": 3
+              },
+              2,
+              0
+            ],
+            "expected": "opening",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "目前姿態 press、我 HP 36／40、剩 2 個敵人、已擊倒 2 個 → 已經擊倒敵人、血量健康，乘勝追擊（press）",
+            "args": [
+              "press",
+              {
+                "x": 4,
+                "y": 1,
+                "hp": 36,
+                "maxHp": 40,
+                "range": 2
+              },
+              2,
+              2
+            ],
+            "expected": "press",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "目前姿態 opening、我 HP 5／40、剩 2 個敵人、已擊倒 2 個 → 血量低於 40%，改成穩守（regroup）",
+            "args": [
+              "opening",
+              {
+                "x": 5,
+                "y": 0,
+                "hp": 5,
+                "maxHp": 40,
+                "range": 2
+              },
+              2,
+              2
+            ],
+            "expected": "regroup",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "目前姿態 press、我 HP 16／40、剩 2 個敵人、已擊倒 1 個 → 血量剛好 40% 不算低血，仍然乘勝追擊（press）",
+            "args": [
+              "press",
+              {
+                "x": 3,
+                "y": 0,
+                "hp": 16,
+                "maxHp": 40,
+                "range": 1
+              },
+              2,
+              1
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "目前姿態 regroup、我 HP 20／40、剩 2 個敵人、已擊倒 2 個 → 穩守中、血量還沒回到 70%，繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 3,
+                "y": 5,
+                "hp": 20,
+                "maxHp": 40,
+                "range": 1
+              },
+              2,
+              2
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "目前姿態 regroup、我 HP 28／40、剩 3 個敵人、已擊倒 1 個 → 穩守中、血量剛好 70%，解除穩守改乘勝追擊（press）",
+            "args": [
+              "regroup",
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 28,
+                "maxHp": 40,
+                "range": 2
+              },
+              3,
+              1
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "目前姿態 opening、我 HP 8／40、剩 0 個敵人、已擊倒 3 個 → 沒有敵人了，原樣維持目前姿態（opening）",
+            "args": [
+              "opening",
+              {
+                "x": 2,
+                "y": 5,
+                "hp": 8,
+                "maxHp": 40,
+                "range": 2
+              },
+              0,
+              3
+            ],
+            "expected": "opening",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "目前姿態 opening、我 HP 40／40、剩 1 個敵人、已擊倒 0 個 → 只剩 1 個敵人，直接乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 6,
+                "y": 2,
+                "hp": 40,
+                "maxHp": 40,
+                "range": 1
+              },
+              1,
+              0
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "目前姿態 regroup、我 HP 24／40、剩 3 個敵人、已擊倒 0 個 → 穩守中、血量還沒回到 70%（還沒擊倒任何人），繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 1,
+                "y": 1,
+                "hp": 24,
+                "maxHp": 40,
+                "range": 1
+              },
+              3,
+              0
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "mx": 50,
+          "edge": 20,
+          "below": 19
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "目前姿態 opening、我 HP 40／50、剩 4 個敵人、已擊倒 0 個 → 剛開戰、血量健康，維持開局（opening）",
+            "args": [
+              "opening",
+              {
+                "x": 3,
+                "y": 2,
+                "hp": 40,
+                "maxHp": 50,
+                "range": 3
+              },
+              4,
+              0
+            ],
+            "expected": "opening",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "目前姿態 press、我 HP 45／50、剩 3 個敵人、已擊倒 2 個 → 已經擊倒敵人、血量健康，乘勝追擊（press）",
+            "args": [
+              "press",
+              {
+                "x": 1,
+                "y": 1,
+                "hp": 45,
+                "maxHp": 50,
+                "range": 3
+              },
+              3,
+              2
+            ],
+            "expected": "press",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "目前姿態 press、我 HP 11／50、剩 1 個敵人、已擊倒 2 個 → 血量低於 40%，改成穩守（regroup）",
+            "args": [
+              "press",
+              {
+                "x": 5,
+                "y": 0,
+                "hp": 11,
+                "maxHp": 50,
+                "range": 3
+              },
+              1,
+              2
+            ],
+            "expected": "regroup",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "目前姿態 press、我 HP 20／50、剩 2 個敵人、已擊倒 2 個 → 血量剛好 40% 不算低血，仍然乘勝追擊（press）",
+            "args": [
+              "press",
+              {
+                "x": 1,
+                "y": 2,
+                "hp": 20,
+                "maxHp": 50,
+                "range": 2
+              },
+              2,
+              2
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "目前姿態 regroup、我 HP 25／50、剩 2 個敵人、已擊倒 1 個 → 穩守中、血量還沒回到 70%，繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 4,
+                "y": 1,
+                "hp": 25,
+                "maxHp": 50,
+                "range": 1
+              },
+              2,
+              1
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "目前姿態 regroup、我 HP 35／50、剩 3 個敵人、已擊倒 2 個 → 穩守中、血量剛好 70%，解除穩守改乘勝追擊（press）",
+            "args": [
+              "regroup",
+              {
+                "x": 0,
+                "y": 1,
+                "hp": 35,
+                "maxHp": 50,
+                "range": 3
+              },
+              3,
+              2
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "目前姿態 press、我 HP 5／50、剩 0 個敵人、已擊倒 2 個 → 沒有敵人了，原樣維持目前姿態（press）",
+            "args": [
+              "press",
+              {
+                "x": 0,
+                "y": 2,
+                "hp": 5,
+                "maxHp": 50,
+                "range": 1
+              },
+              0,
+              2
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "目前姿態 opening、我 HP 45／50、剩 1 個敵人、已擊倒 0 個 → 只剩 1 個敵人，直接乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 6,
+                "y": 6,
+                "hp": 45,
+                "maxHp": 50,
+                "range": 2
+              },
+              1,
+              0
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "目前姿態 regroup、我 HP 25／50、剩 2 個敵人、已擊倒 0 個 → 穩守中、血量還沒回到 70%（還沒擊倒任何人），繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 1,
+                "y": 2,
+                "hp": 25,
+                "maxHp": 50,
+                "range": 3
+              },
+              2,
+              0
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "mx": 60,
+          "edge": 24,
+          "below": 23
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "目前姿態 opening、我 HP 54／60、剩 3 個敵人、已擊倒 0 個 → 剛開戰、血量健康，維持開局（opening）",
+            "args": [
+              "opening",
+              {
+                "x": 2,
+                "y": 4,
+                "hp": 54,
+                "maxHp": 60,
+                "range": 3
+              },
+              3,
+              0
+            ],
+            "expected": "opening",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "目前姿態 press、我 HP 42／60、剩 2 個敵人、已擊倒 2 個 → 已經擊倒敵人、血量健康，乘勝追擊（press）",
+            "args": [
+              "press",
+              {
+                "x": 1,
+                "y": 5,
+                "hp": 42,
+                "maxHp": 60,
+                "range": 1
+              },
+              2,
+              2
+            ],
+            "expected": "press",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "目前姿態 opening、我 HP 6／60、剩 1 個敵人、已擊倒 0 個 → 血量低於 40%，改成穩守（regroup）",
+            "args": [
+              "opening",
+              {
+                "x": 2,
+                "y": 3,
+                "hp": 6,
+                "maxHp": 60,
+                "range": 3
+              },
+              1,
+              0
+            ],
+            "expected": "regroup",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "目前姿態 opening、我 HP 24／60、剩 3 個敵人、已擊倒 2 個 → 血量剛好 40% 不算低血，仍然乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 4,
+                "y": 1,
+                "hp": 24,
+                "maxHp": 60,
+                "range": 1
+              },
+              3,
+              2
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "目前姿態 regroup、我 HP 30／60、剩 3 個敵人、已擊倒 2 個 → 穩守中、血量還沒回到 70%，繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 0,
+                "y": 1,
+                "hp": 30,
+                "maxHp": 60,
+                "range": 1
+              },
+              3,
+              2
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "目前姿態 regroup、我 HP 42／60、剩 2 個敵人、已擊倒 2 個 → 穩守中、血量剛好 70%，解除穩守改乘勝追擊（press）",
+            "args": [
+              "regroup",
+              {
+                "x": 4,
+                "y": 0,
+                "hp": 42,
+                "maxHp": 60,
+                "range": 1
+              },
+              2,
+              2
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "目前姿態 press、我 HP 12／60、剩 0 個敵人、已擊倒 3 個 → 沒有敵人了，原樣維持目前姿態（press）",
+            "args": [
+              "press",
+              {
+                "x": 6,
+                "y": 1,
+                "hp": 12,
+                "maxHp": 60,
+                "range": 1
+              },
+              0,
+              3
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "目前姿態 opening、我 HP 48／60、剩 1 個敵人、已擊倒 0 個 → 只剩 1 個敵人，直接乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 2,
+                "y": 4,
+                "hp": 48,
+                "maxHp": 60,
+                "range": 2
+              },
+              1,
+              0
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "目前姿態 regroup、我 HP 30／60、剩 3 個敵人、已擊倒 0 個 → 穩守中、血量還沒回到 70%（還沒擊倒任何人），繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 2,
+                "y": 1,
+                "hp": 30,
+                "maxHp": 60,
+                "range": 3
+              },
+              3,
+              0
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "mx": 70,
+          "edge": 28,
+          "below": 27
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "目前姿態 opening、我 HP 56／70、剩 2 個敵人、已擊倒 0 個 → 剛開戰、血量健康，維持開局（opening）",
+            "args": [
+              "opening",
+              {
+                "x": 0,
+                "y": 1,
+                "hp": 56,
+                "maxHp": 70,
+                "range": 2
+              },
+              2,
+              0
+            ],
+            "expected": "opening",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "目前姿態 press、我 HP 63／70、剩 2 個敵人、已擊倒 2 個 → 已經擊倒敵人、血量健康，乘勝追擊（press）",
+            "args": [
+              "press",
+              {
+                "x": 0,
+                "y": 1,
+                "hp": 63,
+                "maxHp": 70,
+                "range": 1
+              },
+              2,
+              2
+            ],
+            "expected": "press",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "目前姿態 opening、我 HP 21／70、剩 3 個敵人、已擊倒 0 個 → 血量低於 40%，改成穩守（regroup）",
+            "args": [
+              "opening",
+              {
+                "x": 6,
+                "y": 0,
+                "hp": 21,
+                "maxHp": 70,
+                "range": 1
+              },
+              3,
+              0
+            ],
+            "expected": "regroup",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "目前姿態 opening、我 HP 28／70、剩 3 個敵人、已擊倒 1 個 → 血量剛好 40% 不算低血，仍然乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 6,
+                "y": 2,
+                "hp": 28,
+                "maxHp": 70,
+                "range": 1
+              },
+              3,
+              1
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "目前姿態 regroup、我 HP 35／70、剩 3 個敵人、已擊倒 2 個 → 穩守中、血量還沒回到 70%，繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 4,
+                "y": 2,
+                "hp": 35,
+                "maxHp": 70,
+                "range": 2
+              },
+              3,
+              2
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "目前姿態 regroup、我 HP 49／70、剩 3 個敵人、已擊倒 2 個 → 穩守中、血量剛好 70%，解除穩守改乘勝追擊（press）",
+            "args": [
+              "regroup",
+              {
+                "x": 6,
+                "y": 6,
+                "hp": 49,
+                "maxHp": 70,
+                "range": 1
+              },
+              3,
+              2
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "目前姿態 press、我 HP 7／70、剩 0 個敵人、已擊倒 2 個 → 沒有敵人了，原樣維持目前姿態（press）",
+            "args": [
+              "press",
+              {
+                "x": 4,
+                "y": 3,
+                "hp": 7,
+                "maxHp": 70,
+                "range": 3
+              },
+              0,
+              2
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "目前姿態 opening、我 HP 70／70、剩 1 個敵人、已擊倒 0 個 → 只剩 1 個敵人，直接乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 1,
+                "y": 2,
+                "hp": 70,
+                "maxHp": 70,
+                "range": 1
+              },
+              1,
+              0
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "目前姿態 regroup、我 HP 42／70、剩 2 個敵人、已擊倒 0 個 → 穩守中、血量還沒回到 70%（還沒擊倒任何人），繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 1,
+                "y": 5,
+                "hp": 42,
+                "maxHp": 70,
+                "range": 1
+              },
+              2,
+              0
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "mx": 80,
+          "edge": 32,
+          "below": 31
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "目前姿態 opening、我 HP 64／80、剩 4 個敵人、已擊倒 0 個 → 剛開戰、血量健康，維持開局（opening）",
+            "args": [
+              "opening",
+              {
+                "x": 5,
+                "y": 5,
+                "hp": 64,
+                "maxHp": 80,
+                "range": 1
+              },
+              4,
+              0
+            ],
+            "expected": "opening",
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "目前姿態 opening、我 HP 48／80、剩 3 個敵人、已擊倒 1 個 → 已經擊倒敵人、血量健康，乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 4,
+                "y": 4,
+                "hp": 48,
+                "maxHp": 80,
+                "range": 1
+              },
+              3,
+              1
+            ],
+            "expected": "press",
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "目前姿態 opening、我 HP 9／80、剩 3 個敵人、已擊倒 1 個 → 血量低於 40%，改成穩守（regroup）",
+            "args": [
+              "opening",
+              {
+                "x": 3,
+                "y": 0,
+                "hp": 9,
+                "maxHp": 80,
+                "range": 2
+              },
+              3,
+              1
+            ],
+            "expected": "regroup",
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "目前姿態 press、我 HP 32／80、剩 2 個敵人、已擊倒 1 個 → 血量剛好 40% 不算低血，仍然乘勝追擊（press）",
+            "args": [
+              "press",
+              {
+                "x": 2,
+                "y": 0,
+                "hp": 32,
+                "maxHp": 80,
+                "range": 1
+              },
+              2,
+              1
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "目前姿態 regroup、我 HP 48／80、剩 2 個敵人、已擊倒 1 個 → 穩守中、血量還沒回到 70%，繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 5,
+                "y": 3,
+                "hp": 48,
+                "maxHp": 80,
+                "range": 3
+              },
+              2,
+              1
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "目前姿態 regroup、我 HP 56／80、剩 2 個敵人、已擊倒 2 個 → 穩守中、血量剛好 70%，解除穩守改乘勝追擊（press）",
+            "args": [
+              "regroup",
+              {
+                "x": 1,
+                "y": 4,
+                "hp": 56,
+                "maxHp": 80,
+                "range": 2
+              },
+              2,
+              2
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "目前姿態 opening、我 HP 16／80、剩 0 個敵人、已擊倒 2 個 → 沒有敵人了，原樣維持目前姿態（opening）",
+            "args": [
+              "opening",
+              {
+                "x": 1,
+                "y": 6,
+                "hp": 16,
+                "maxHp": 80,
+                "range": 3
+              },
+              0,
+              2
+            ],
+            "expected": "opening",
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "目前姿態 opening、我 HP 80／80、剩 1 個敵人、已擊倒 0 個 → 只剩 1 個敵人，直接乘勝追擊（press）",
+            "args": [
+              "opening",
+              {
+                "x": 5,
+                "y": 5,
+                "hp": 80,
+                "maxHp": 80,
+                "range": 3
+              },
+              1,
+              0
+            ],
+            "expected": "press",
+            "tier": "hard"
+          },
+          {
+            "id": "h6",
+            "label": "目前姿態 regroup、我 HP 48／80、剩 3 個敵人、已擊倒 0 個 → 穩守中、血量還沒回到 70%（還沒擊倒任何人），繼續穩守（regroup）",
+            "args": [
+              "regroup",
+              {
+                "x": 3,
+                "y": 1,
+                "hp": 48,
+                "maxHp": 80,
+                "range": 2
+              },
+              3,
+              0
+            ],
+            "expected": "regroup",
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "每當我方擊倒一個敵人，電腦會自動呼叫一個叫 onEnemyDefeated(enemy) 的函式（它已經幫你寫在下面了）；enemy 就是剛倒下的那個敵人。這個函式裡不能移動或攻擊，只能把資料記在函式外面的變數，留給 onTurn 使用。\n注意：3 個敵人只會呼叫 2 次——擊倒最後一個敵人時戰鬥立刻獲勝結束，不會再呼叫。\n語法示範（累計賞金，不是這題的寫法）：let bounty = 0; function onEnemyDefeated(enemy) { bounty = bounty + enemy.atk * 10; }\n這題的重點是「由上往下一條一條判斷，第一條符合就 return」：回傳的是姿態字串（\"opening\"、\"press\"、\"regroup\"）；血量比例用整數乘法，不要用小數除法。\n範例：最大血量 {{mx}}，血量 {{edge}} 剛好在 40% 線上（不算低血），少 1 點（{{below}}）就算低血。",
+    "pseudo": "1. 如果 enemiesLeft 是 0（沒有敵人了）→ 直接 return currentStance\n2. 如果血量低於 40%（me.hp * 100 < me.maxHp * 40）→ return \"regroup\"\n3. 如果 currentStance 是 \"regroup\"，而且血量還沒回到 70%（me.hp * 100 < me.maxHp * 70）→ return \"regroup\"\n4. 如果 defeatedCount 大於等於 1，或 enemiesLeft 是 1 → return \"press\"\n5. 以上都不是 → return \"opening\"",
+    "fillIn": "if (me.hp * 100 < ____) {\n  return \"regroup\";\n}"
+  },
+  "skeleton": {
+    "code": "function nextStance(currentStance, me, enemiesLeft, defeatedCount) {\n  if (enemiesLeft === 0) {\n    return currentStance;\n  }\n  if (me.hp * 100 < /*__*/) {\n    return \"regroup\";\n  }\n  if (currentStance === \"regroup\" && me.hp * 100 < me.maxHp * 70) {\n    return \"regroup\";\n  }\n  if (defeatedCount >= 1 || enemiesLeft === 1) {\n    return \"press\";\n  }\n  return \"opening\";\n}\n\nlet stance = \"opening\";\nlet defeatedCount = 0;\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：擊殺數歸零，從 opening 開局\n  stance = \"opening\";\n  defeatedCount = 0;\n}\n\nfunction onEnemyDefeated(enemy) {\n  // 我方擊倒敵人時自動呼叫（擊倒最後一個敵人時戰鬥直接結束，不會再呼叫）：這裡不能行動，只能更新資料\n  defeatedCount = defeatedCount + 1;\n  stance = nextStance(stance, getSelf(), getEnemies().length, defeatedCount);\n  log(\"擊倒\", enemy.name, \"累計\", defeatedCount, \"姿態\", stance);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  stance = nextStance(stance, me, enemies.length, defeatedCount);\n  let nearest = null;\n  let weakest = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (nearest === null || distance(me, e) < distance(me, nearest)) {\n        nearest = e;\n      }\n      if (weakest === null || e.hp < weakest.hp) {\n        weakest = e;\n      }\n    }\n  }\n  if (nearest === null) {\n    return;\n  }\n  let target = nearest;\n  if (stance === \"press\") {\n    target = weakest;\n  }\n  log(\"姿態\", stance, \"目標\", target.id);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else if (stance !== \"regroup\") {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "actionPoints": 1,
+    "blankLine": 5
+  },
+  "sampleBug": {
+    "code": "function nextStance(currentStance, me, enemiesLeft, defeatedCount) {\n  if (enemiesLeft === 0) {\n    return currentStance;\n  }\n  if (me.hp * 100 > me.maxHp * 40) {\n    return \"regroup\";\n  }\n  if (currentStance === \"regroup\" && me.hp * 100 < me.maxHp * 70) {\n    return \"regroup\";\n  }\n  if (defeatedCount >= 1 || enemiesLeft === 1) {\n    return \"press\";\n  }\n  return \"opening\";\n}\n\nlet stance = \"opening\";\nlet defeatedCount = 0;\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：擊殺數歸零，從 opening 開局\n  stance = \"opening\";\n  defeatedCount = 0;\n}\n\nfunction onEnemyDefeated(enemy) {\n  // 我方擊倒敵人時自動呼叫（擊倒最後一個敵人時戰鬥直接結束，不會再呼叫）：這裡不能行動，只能更新資料\n  defeatedCount = defeatedCount + 1;\n  stance = nextStance(stance, getSelf(), getEnemies().length, defeatedCount);\n  log(\"擊倒\", enemy.name, \"累計\", defeatedCount, \"姿態\", stance);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  stance = nextStance(stance, me, enemies.length, defeatedCount);\n  let nearest = null;\n  let weakest = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (nearest === null || distance(me, e) < distance(me, nearest)) {\n        nearest = e;\n      }\n      if (weakest === null || e.hp < weakest.hp) {\n        weakest = e;\n      }\n    }\n  }\n  if (nearest === null) {\n    return;\n  }\n  let target = nearest;\n  if (stance === \"press\") {\n    target = weakest;\n  }\n  log(\"姿態\", stance, \"目標\", target.id);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else if (stance !== \"regroup\") {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "seed": 2501,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 5,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 9,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 20,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 2
+        },
+        {
+          "id": "spear-01",
+          "name": "黃巾槍兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 3,
+          "range": 2,
+          "move": 1,
+          "x": 8,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 20
+    },
+    "hard": {
+      "board": {
+        "width": 9,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 22,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 2
+        },
+        {
+          "id": "spear-01",
+          "name": "黃巾槍兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 3,
+          "range": 2,
+          "move": 1,
+          "x": 8,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 24
+    }
+  },
+  "solution": "function nextStance(currentStance, me, enemiesLeft, defeatedCount) {\n  if (enemiesLeft === 0) {\n    return currentStance;\n  }\n  if (me.hp * 100 < me.maxHp * 40) {\n    return \"regroup\";\n  }\n  if (currentStance === \"regroup\" && me.hp * 100 < me.maxHp * 70) {\n    return \"regroup\";\n  }\n  if (defeatedCount >= 1 || enemiesLeft === 1) {\n    return \"press\";\n  }\n  return \"opening\";\n}\n\nlet stance = \"opening\";\nlet defeatedCount = 0;\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：擊殺數歸零，從 opening 開局\n  stance = \"opening\";\n  defeatedCount = 0;\n}\n\nfunction onEnemyDefeated(enemy) {\n  // 我方擊倒敵人時自動呼叫（擊倒最後一個敵人時戰鬥直接結束，不會再呼叫）：這裡不能行動，只能更新資料\n  defeatedCount = defeatedCount + 1;\n  stance = nextStance(stance, getSelf(), getEnemies().length, defeatedCount);\n  log(\"擊倒\", enemy.name, \"累計\", defeatedCount, \"姿態\", stance);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  stance = nextStance(stance, me, enemies.length, defeatedCount);\n  let nearest = null;\n  let weakest = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (nearest === null || distance(me, e) < distance(me, nearest)) {\n        nearest = e;\n      }\n      if (weakest === null || e.hp < weakest.hp) {\n        weakest = e;\n      }\n    }\n  }\n  if (nearest === null) {\n    return;\n  }\n  let target = nearest;\n  if (stance === \"press\") {\n    target = weakest;\n  }\n  log(\"姿態\", stance, \"目標\", target.id);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else if (stance !== \"regroup\") {\n    moveTo(target.x, target.y);\n  }\n}\n"
+}

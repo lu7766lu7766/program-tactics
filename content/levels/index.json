@@ -180,6 +180,42 @@
       "title": "負傷反擊",
       "file": "js-s2-u04.json",
       "published": false
+    },
+    {
+      "id": "js-s2-u05",
+      "course": "js",
+      "semester": 2,
+      "unit": 5,
+      "title": "乘勝追擊",
+      "file": "js-s2-u05.json",
+      "published": false
+    },
+    {
+      "id": "js-s2-u06",
+      "course": "js",
+      "semester": 2,
+      "unit": 6,
+      "title": "奇門遁甲",
+      "file": "js-s2-u06.json",
+      "published": false
+    },
+    {
+      "id": "js-s2-u07",
+      "course": "js",
+      "semester": 2,
+      "unit": 7,
+      "title": "兵分輕重",
+      "file": "js-s2-u07.json",
+      "published": false
+    },
+    {
+      "id": "js-s2-u08",
+      "course": "js",
+      "semester": 2,
+      "unit": 8,
+      "title": "官渡聯賽",
+      "file": "js-s2-u08.json",
+      "published": false
     }
   ]
 }
