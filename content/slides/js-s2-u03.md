@@ -69,5 +69,5 @@ parseTactic(rawJson, fallback)
 ## 第 18 分鐘之後
 
 - 骨架：`if (Math.ceil(data.retreatHp) === /*__*/) {`，填 `data.retreatHp`（骨架只換 1 AP，其餘完整）。
-- 出場單診斷範例：兩個欄位都直接照單全收（沒有整數檢查），錯因選「條件寫錯」，點第 11 行。
+- 出場單診斷範例：focusHp 有檢查，但 retreatHp 直接照單全收（沒有整數檢查），錯因選「條件寫錯」，點第 14 行。
   - 用示範的重播對照：軍書漏寫了 `retreatHp`，錯誤版直接讀到 `undefined`，紀錄行印出「載入戰術 6 undefined」，而且 `me.hp > undefined` 永遠是 `false`，騎兵完全不前進，只站著等敵人來；正確版紀錄行是「載入戰術 6 4」，騎兵會先走到殘兵（血量 3 的黃巾兵）旁邊集火。老師可以讓學生比對兩場重播的紀錄與第一步行動。
