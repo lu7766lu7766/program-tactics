@@ -404,7 +404,7 @@ function runUnit05Tests_(book) {
     return results;
   }
 
-  // basic: 合法空地移動 (1, 2) -> (2, 2)
+  // basic: 合法空地移動 (1, 2) -> (2, 2) 與走上目標格 ★
   setupScenario_(book, {
     obstacles: DEFAULT_OBSTACLES,
     goal: DEFAULT_GOAL,
@@ -412,6 +412,8 @@ function runUnit05Tests_(book) {
   });
   let basicErr = '';
   let basicRet = null;
+  let goalRet = null;
+  let goalOk = false;
   try {
     basicRet = safeMoveHero(1, 0, book);
   } catch (err) {
@@ -419,20 +421,48 @@ function runUnit05Tests_(book) {
   }
   const board5 = book.getSheetByName(SHEET_NAMES.BOARD);
   const units5 = book.getSheetByName(SHEET_NAMES.UNITS);
-  const basicOk =
+  const emptyMoveOk =
     !basicErr &&
     basicRet === true &&
     board5.getRange(2 + BOARD_TOP_ROW, 1 + BOARD_LEFT_COL).getValue() === '' &&
     board5.getRange(2 + BOARD_TOP_ROW, 2 + BOARD_LEFT_COL).getValue() === '主將' &&
     Number(units5.getRange('D2').getValue()) === 2 &&
     Number(units5.getRange('E2').getValue()) === 2;
+
+  if (emptyMoveOk) {
+    setupScenario_(book, {
+      obstacles: [],
+      goal: { x: 6, y: 2 },
+      units: [{ id: 'hero-01', name: '主將', faction: '玩家', x: 5, y: 2 }],
+    });
+    try {
+      goalRet = safeMoveHero(1, 0, book);
+      goalOk =
+        goalRet === true &&
+        board5.getRange(2 + BOARD_TOP_ROW, 5 + BOARD_LEFT_COL).getValue() === '' &&
+        board5.getRange(2 + BOARD_TOP_ROW, 6 + BOARD_LEFT_COL).getValue() === '主將' &&
+        Number(units5.getRange('D2').getValue()) === 6 &&
+        Number(units5.getRange('E2').getValue()) === 2;
+    } catch (err) {
+      basicErr = String(err);
+      goalOk = false;
+    }
+  }
+
+  const basicOk = emptyMoveOk && goalOk;
   results.push(
     makeTestResult_(
       'u05-basic',
       'basic',
-      '合法空地移動回傳 true 且座標更新',
+      '合法空地移動與走上 ★ 回傳 true 且座標更新',
       basicOk,
-      basicErr ? '執行錯誤：' + basicErr : basicOk ? '成功移動至 (2, 2) 並回傳 true' : '空地移動結果或座標不符，回傳值=' + String(basicRet)
+      basicErr
+        ? '執行錯誤：' + basicErr
+        : basicOk
+          ? '成功移動至空地 (2, 2) 並可走上 ★ 目標格，回傳 true'
+          : !emptyMoveOk
+            ? '空地移動結果或座標不符，回傳值=' + String(basicRet)
+            : '走上目標格 ★ 失敗（應回傳 true 並更新座標），回傳值=' + String(goalRet)
     )
   );
 
@@ -761,90 +791,123 @@ function runUnit08Tests_(book) {
   const board8 = book.getSheetByName(SHEET_NAMES.BOARD);
   const units8 = book.getSheetByName(SHEET_NAMES.UNITS);
   const report8 = ensureSheet_(book, SHEET_NAMES.REPORT);
-  setupReportSheet_(report8);
-
-  // basic: 表單移動
-  setupScenario_(book, {
-    obstacles: DEFAULT_OBSTACLES,
-    goal: DEFAULT_GOAL,
-    units: [{ id: 'hero-01', name: '主將', faction: '玩家', x: 1, y: 2 }],
-  });
-  const rowsBefore1 = report8.getLastRow();
-  let basicOk = false;
-  let basicMsg = '';
-  try {
-    const res = onFormSubmit({ namedValues: { 行動: ['移動'], dx: ['1'], dy: ['0'] } }, book);
-    const rowsAfter1 = report8.getLastRow();
-    basicOk = Boolean(
-      res &&
-        res.ok === true &&
-        res.action === '移動' &&
-        board8.getRange(2 + BOARD_TOP_ROW, 2 + BOARD_LEFT_COL).getValue() === '主將' &&
-        Number(units8.getRange('D2').getValue()) === 2 &&
-        Number(units8.getRange('E2').getValue()) === 2 &&
-        rowsAfter1 >= Math.max(14, rowsBefore1 + 1)
-    );
-    basicMsg = basicOk ? '表單移動成功並寫入戰報第 ' + rowsAfter1 + ' 列' : '表單移動結果不符：' + JSON.stringify(res);
-  } catch (err) {
-    basicMsg = '執行錯誤：' + String(err);
+  if (report8.getLastRow() < 13) {
+    setupReportSheet_(report8);
   }
-  results.push(makeTestResult_('u08-basic', 'basic', '表單移動指令成功移動主將並寫入戰報', basicOk, basicMsg));
 
-  // normal: 表單攻擊
-  setupScenario_(book, {
-    obstacles: [],
-    goal: DEFAULT_GOAL,
-    units: [
-      { id: 'hero-01', name: '主將', faction: '玩家', x: 4, y: 2, hp: 20, maxHp: 20, atk: 6 },
-      { id: 'slime-01', name: '黃巾兵', faction: 'NPC', x: 5, y: 2, hp: 10, maxHp: 10, atk: 3, status: '存活' },
-    ],
-  });
-  const rowsBefore2 = report8.getLastRow();
-  let normalOk = false;
-  let normalMsg = '';
-  try {
-    const res = onFormSubmit({ namedValues: { 行動: ['攻擊'], dx: ['0'], dy: ['0'] } }, book);
-    const rowsAfter2 = report8.getLastRow();
-    const hpAfter = Number(units8.getRange('F3').getValue());
-    normalOk = Boolean(res && res.ok === true && res.action === '攻擊' && hpAfter === 4 && rowsAfter2 >= Math.max(14, rowsBefore2 + 1));
-    normalMsg = normalOk ? '表單攻擊命中敵人，戰報新增至第 ' + rowsAfter2 + ' 列' : '表單攻擊結果不符：' + JSON.stringify(res) + ' / HP=' + hpAfter;
-  } catch (err) {
-    normalMsg = '執行錯誤：' + String(err);
+  const savedE1 = report8.getRange('E1').getValue();
+  const savedG1 = report8.getRange('G1').getValue();
+  const savedLastRow8 = report8.getLastRow();
+  const savedLogs8 = savedLastRow8 >= 14 ? report8.getRange(14, 1, savedLastRow8 - 13, 7).getValues() : [];
+
+  if (savedLastRow8 >= 14) {
+    report8.getRange(14, 1, savedLastRow8 - 13, 7).clearContent();
   }
-  results.push(makeTestResult_('u08-normal', 'normal', '表單攻擊指令命中敵人並寫入戰報', normalOk, normalMsg));
 
-  // hard: 無效行動與撞牆移動不當機、回 ok=false 並寫戰報
-  setupScenario_(book, {
-    obstacles: [{ x: 3, y: 2 }],
-    goal: DEFAULT_GOAL,
-    units: [{ id: 'hero-01', name: '主將', faction: '玩家', x: 2, y: 2 }],
-  });
-  let hardOk = false;
-  let hardMsg = '';
   try {
-    const rowsBefore3 = report8.getLastRow();
-    const rInvalid = onFormSubmit({ namedValues: { 行動: ['撤退'], dx: ['0'], dy: ['0'] } }, book);
-    const rowsMid = report8.getLastRow();
-    const rWall = onFormSubmit({ namedValues: { 行動: ['移動'], dx: ['1'], dy: ['0'] } }, book);
-    const rowsAfter3 = report8.getLastRow();
+    // basic: 表單移動
+    setupScenario_(book, {
+      obstacles: DEFAULT_OBSTACLES,
+      goal: DEFAULT_GOAL,
+      units: [{ id: 'hero-01', name: '主將', faction: '玩家', x: 1, y: 2 }],
+    });
+    const rowsBefore1 = report8.getLastRow();
+    let basicOk = false;
+    let basicMsg = '';
+    try {
+      const res = onFormSubmit({ namedValues: { 行動: ['移動'], dx: ['1'], dy: ['0'] } }, book);
+      const rowsAfter1 = report8.getLastRow();
+      basicOk = Boolean(
+        res &&
+          res.ok === true &&
+          res.action === '移動' &&
+          board8.getRange(2 + BOARD_TOP_ROW, 2 + BOARD_LEFT_COL).getValue() === '主將' &&
+          Number(units8.getRange('D2').getValue()) === 2 &&
+          Number(units8.getRange('E2').getValue()) === 2 &&
+          rowsAfter1 >= Math.max(14, rowsBefore1 + 1)
+      );
+      basicMsg = basicOk ? '表單移動成功並寫入戰報第 ' + rowsAfter1 + ' 列' : '表單移動結果不符：' + JSON.stringify(res);
+    } catch (err) {
+      basicMsg = '執行錯誤：' + String(err);
+    }
+    results.push(makeTestResult_('u08-basic', 'basic', '表單移動指令成功移動主將並寫入戰報', basicOk, basicMsg));
 
-    hardOk = Boolean(
-      rInvalid &&
-        rInvalid.ok === false &&
-        rowsMid >= Math.max(14, rowsBefore3 + 1) &&
-        rWall &&
-        rWall.ok === false &&
-        rowsAfter3 >= rowsMid + 1 &&
-        Number(units8.getRange('D2').getValue()) === 2 &&
-        board8.getRange(2 + BOARD_TOP_ROW, 3 + BOARD_LEFT_COL).getValue() === '#'
-    );
-    hardMsg = hardOk
-      ? '無效行動與撞牆皆安全回傳 false 並寫入戰報'
-      : '防呆不符：invalid=' + JSON.stringify(rInvalid) + ', wall=' + JSON.stringify(rWall);
-  } catch (err) {
-    hardMsg = '無效輸入時發生未捕捉錯誤：' + String(err);
+    // normal: 表單攻擊
+    setupScenario_(book, {
+      obstacles: [],
+      goal: DEFAULT_GOAL,
+      units: [
+        { id: 'hero-01', name: '主將', faction: '玩家', x: 4, y: 2, hp: 20, maxHp: 20, atk: 6 },
+        { id: 'slime-01', name: '黃巾兵', faction: 'NPC', x: 5, y: 2, hp: 10, maxHp: 10, atk: 3, status: '存活' },
+      ],
+    });
+    const rowsBefore2 = report8.getLastRow();
+    let normalOk = false;
+    let normalMsg = '';
+    try {
+      const res = onFormSubmit({ namedValues: { 行動: ['攻擊'], dx: ['0'], dy: ['0'] } }, book);
+      const rowsAfter2 = report8.getLastRow();
+      const hpAfter = Number(units8.getRange('F3').getValue());
+      normalOk = Boolean(res && res.ok === true && res.action === '攻擊' && hpAfter === 4 && rowsAfter2 >= Math.max(14, rowsBefore2 + 1));
+      normalMsg = normalOk ? '表單攻擊命中敵人，戰報新增至第 ' + rowsAfter2 + ' 列' : '表單攻擊結果不符：' + JSON.stringify(res) + ' / HP=' + hpAfter;
+    } catch (err) {
+      normalMsg = '執行錯誤：' + String(err);
+    }
+    results.push(makeTestResult_('u08-normal', 'normal', '表單攻擊指令命中敵人並寫入戰報', normalOk, normalMsg));
+
+    // hard: 無效行動、撞牆移動與非數字位移不當機、回 ok=false 並寫戰報
+    setupScenario_(book, {
+      obstacles: [{ x: 3, y: 2 }],
+      goal: DEFAULT_GOAL,
+      units: [{ id: 'hero-01', name: '主將', faction: '玩家', x: 2, y: 2 }],
+    });
+    let hardOk = false;
+    let hardMsg = '';
+    try {
+      const rowsBefore3 = report8.getLastRow();
+      const rInvalid = onFormSubmit({ namedValues: { 行動: ['撤退'], dx: ['0'], dy: ['0'] } }, book);
+      const rowsMid = report8.getLastRow();
+      const rWall = onFormSubmit({ namedValues: { 行動: ['移動'], dx: ['1'], dy: ['0'] } }, book);
+      const rowsAfterWall = report8.getLastRow();
+      const rNaN = onFormSubmit({ namedValues: { 行動: ['移動'], dx: ['abc'], dy: ['0'] } }, book);
+      const rowsAfterNaN = report8.getLastRow();
+      const nanRowValues = rowsAfterNaN >= 14 ? report8.getRange(rowsAfterNaN, 1, 1, 7).getValues()[0] : [];
+      const nanMessageNonEmpty = String(nanRowValues[4] || '').trim().length > 0;
+      const nanActionNonEmpty = String(nanRowValues[5] || '').trim().length > 0;
+
+      hardOk = Boolean(
+        rInvalid &&
+          rInvalid.ok === false &&
+          rowsMid >= Math.max(14, rowsBefore3 + 1) &&
+          rWall &&
+          rWall.ok === false &&
+          rowsAfterWall >= rowsMid + 1 &&
+          rNaN &&
+          rNaN.ok === false &&
+          rowsAfterNaN >= rowsAfterWall + 1 &&
+          nanMessageNonEmpty &&
+          nanActionNonEmpty &&
+          Number(units8.getRange('D2').getValue()) === 2 &&
+          board8.getRange(2 + BOARD_TOP_ROW, 3 + BOARD_LEFT_COL).getValue() === '#'
+      );
+      hardMsg = hardOk
+        ? '無效行動、撞牆與非數字位移皆安全回傳 false 並寫入戰報'
+        : '防呆不符：invalid=' + JSON.stringify(rInvalid) + ', wall=' + JSON.stringify(rWall) + ', nan=' + JSON.stringify(rNaN);
+    } catch (err) {
+      hardMsg = '無效輸入時發生未捕捉錯誤：' + String(err);
+    }
+    results.push(makeTestResult_('u08-hard', 'hard', '無效行動或撞牆不當機並寫入戰報', hardOk, hardMsg));
+  } finally {
+    const curLastRow8 = report8.getLastRow();
+    if (curLastRow8 >= 14) {
+      report8.getRange(14, 1, curLastRow8 - 13, 7).clearContent();
+    }
+    if (savedLogs8.length > 0) {
+      report8.getRange(14, 1, savedLogs8.length, 7).setValues(savedLogs8);
+    }
+    report8.getRange('E1').setValue(savedE1);
+    report8.getRange('G1').setValue(savedG1);
   }
-  results.push(makeTestResult_('u08-hard', 'hard', '無效行動或撞牆不當機並寫入戰報', hardOk, hardMsg));
 
   syncDefaultBoardState_(board8, units8);
   return results;
@@ -865,13 +928,14 @@ function runUnit09Tests_(book) {
   const board9 = book.getSheetByName(SHEET_NAMES.BOARD);
   const units9 = book.getSheetByName(SHEET_NAMES.UNITS);
   const report9 = ensureSheet_(book, SHEET_NAMES.REPORT);
-  setupScenario_(book, {
-    obstacles: DEFAULT_OBSTACLES,
-    goal: DEFAULT_GOAL,
-    units: [{ id: 'hero-01', name: '主將', faction: '玩家', x: 6, y: 2, hp: 14, maxHp: 20, atk: 6 }],
-  });
-  report9.getRange('E1').setValue(3);
-  report9.getRange('G1').setValue('勝利（抵達目標）');
+  if (report9.getLastRow() < 13) {
+    setupReportSheet_(report9);
+  }
+
+  const savedE1_9 = report9.getRange('E1').getValue();
+  const savedG1_9 = report9.getRange('G1').getValue();
+  const savedLastRow9 = report9.getLastRow();
+  const savedLogs9 = savedLastRow9 >= 14 ? report9.getRange(14, 1, savedLastRow9 - 13, 7).getValues() : [];
 
   const origSendEmail = MailApp.sendEmail;
   const origGetQuota = MailApp.getRemainingDailyQuota;
@@ -887,10 +951,11 @@ function runUnit09Tests_(book) {
         body: recipientOrParams.body || '',
       });
     }
-    return origSendEmail.apply(MailApp, arguments);
+    // 絕對不可呼叫 origSendEmail，避免在真實 GAS 環境真的寄信
   };
 
   let canSpySend = false;
+  let canSpyQuota = false;
   try {
     MailApp.sendEmail = spySend;
     canSpySend = MailApp.sendEmail === spySend;
@@ -899,35 +964,60 @@ function runUnit09Tests_(book) {
   }
 
   try {
+    MailApp.getRemainingDailyQuota = function () {
+      return 0;
+    };
+    canSpyQuota = MailApp.getRemainingDailyQuota() === 0;
+  } catch (_err) {
+    canSpyQuota = false;
+  } finally {
+    try {
+      MailApp.getRemainingDailyQuota = origGetQuota;
+    } catch (_restoreErr) {}
+  }
+
+  const canInterceptSafely = canSpySend && canSpyQuota;
+
+  try {
+    setupScenario_(book, {
+      obstacles: DEFAULT_OBSTACLES,
+      goal: DEFAULT_GOAL,
+      units: [{ id: 'hero-01', name: '主將', faction: '玩家', x: 6, y: 2, hp: 14, maxHp: 20, atk: 6 }],
+    });
+    report9.getRange('E1').setValue(3);
+    report9.getRange('G1').setValue('勝利（抵達目標）');
+
     // basic: 合法 email
     captured.length = 0;
     let basicOk = false;
     let basicMsg = '';
-    try {
-      const res = notifyBattleResult('student01@example.edu', book);
-      const hasSubjectInfo = Boolean(res && typeof res.subject === 'string' && res.subject.indexOf('3') !== -1);
-      if (canSpySend) {
+    if (!canInterceptSafely) {
+      basicOk = false;
+      basicMsg = '此環境無法攔截寄信，為避免真的寄信，請老師手動驗證';
+    } else {
+      try {
+        const res = notifyBattleResult('student01@example.com', book);
+        const hasSubjectInfo = Boolean(res && typeof res.subject === 'string' && res.subject.indexOf('3') !== -1);
         const mail = captured[0];
         basicOk = Boolean(
           res &&
             res.sent === true &&
             hasSubjectInfo &&
             captured.length === 1 &&
-            mail.to === 'student01@example.edu' &&
+            mail &&
+            mail.to === 'student01@example.com' &&
             String(mail.subject).indexOf('3') !== -1 &&
             String(mail.body).indexOf('3') !== -1 &&
             String(mail.body).indexOf('14') !== -1
         );
-      } else {
-        basicOk = Boolean(res && res.sent === true && hasSubjectInfo);
+        basicMsg = basicOk ? '已寄出包含回合與血量資訊的戰報信件' : '寄信回傳或內容不符：' + JSON.stringify(res);
+      } catch (err) {
+        basicMsg = '執行錯誤：' + String(err);
       }
-      basicMsg = basicOk ? '已寄出包含回合與血量資訊的戰報信件' : '寄信回傳或內容不符：' + JSON.stringify(res);
-    } catch (err) {
-      basicMsg = '執行錯誤：' + String(err);
     }
     results.push(makeTestResult_('u09-basic', 'basic', '合法 Email 寄出戰報並回傳 sent=true', basicOk, basicMsg));
 
-    // normal: 空白或無 '@'
+    // normal: 空白或無 '@'（無效 email 不會真的寄信，可安全檢查）
     captured.length = 0;
     let normalOk = false;
     let normalMsg = '';
@@ -953,30 +1043,24 @@ function runUnit09Tests_(book) {
     captured.length = 0;
     let hardOk = false;
     let hardMsg = '';
-    let canSpyQuota = false;
-    try {
-      MailApp.getRemainingDailyQuota = function () {
-        return 0;
-      };
-      canSpyQuota = MailApp.getRemainingDailyQuota() === 0;
-    } catch (_err) {
-      canSpyQuota = false;
-    }
-
-    try {
-      const rQuota = notifyBattleResult('student01@example.edu', book);
-      if (canSpyQuota) {
-        hardOk = Boolean(rQuota && rQuota.sent === false && (!canSpySend || captured.length === 0));
-      } else {
-        hardOk = Boolean(rQuota && typeof rQuota.sent === 'boolean');
-      }
-      hardMsg = hardOk ? '配額為 0 時安全降級且未寄信' : '配額為 0 處理不符：' + JSON.stringify(rQuota);
-    } catch (err) {
-      hardMsg = '配額為 0 時不應拋出錯誤：' + String(err);
-    } finally {
+    if (!canInterceptSafely) {
+      hardOk = false;
+      hardMsg = '此環境無法攔截寄信，為避免真的寄信，請老師手動驗證';
+    } else {
       try {
-        MailApp.getRemainingDailyQuota = origGetQuota;
-      } catch (_restoreErr) {}
+        MailApp.getRemainingDailyQuota = function () {
+          return 0;
+        };
+        const rQuota = notifyBattleResult('student01@example.com', book);
+        hardOk = Boolean(rQuota && rQuota.sent === false && captured.length === 0);
+        hardMsg = hardOk ? '配額為 0 時安全降級且未寄信' : '配額為 0 處理不符：' + JSON.stringify(rQuota);
+      } catch (err) {
+        hardMsg = '配額為 0 時不應拋出錯誤：' + String(err);
+      } finally {
+        try {
+          MailApp.getRemainingDailyQuota = origGetQuota;
+        } catch (_restoreErr) {}
+      }
     }
     results.push(makeTestResult_('u09-hard', 'hard', '寄信配額為 0 時安全降級不寄信', hardOk, hardMsg));
   } finally {
@@ -984,6 +1068,15 @@ function runUnit09Tests_(book) {
       MailApp.sendEmail = origSendEmail;
       MailApp.getRemainingDailyQuota = origGetQuota;
     } catch (_restoreErr) {}
+    const curLastRow9 = report9.getLastRow();
+    if (curLastRow9 >= 14) {
+      report9.getRange(14, 1, curLastRow9 - 13, 7).clearContent();
+    }
+    if (savedLogs9.length > 0) {
+      report9.getRange(14, 1, savedLogs9.length, 7).setValues(savedLogs9);
+    }
+    report9.getRange('E1').setValue(savedE1_9);
+    report9.getRange('G1').setValue(savedG1_9);
   }
 
   syncDefaultBoardState_(board9, units9);
@@ -1074,6 +1167,7 @@ function runUnit10Tests_(book) {
     units: [
       { id: 'hero-01', name: '主將', faction: '玩家', x: 1, y: 2, hp: 20, maxHp: 20, status: '存活' },
       { id: 'xss-01', name: '<script>alert(1)</script>', faction: 'NPC', x: 5, y: 2, hp: 10, maxHp: 10, status: '存活' },
+      { id: 'xss-02', name: 'Tom & "Jerry\'s"', faction: 'NPC', x: 6, y: 2, hp: 10, maxHp: 10, status: '存活' },
     ],
   });
   let hardOk = false;
@@ -1081,8 +1175,13 @@ function runUnit10Tests_(book) {
   try {
     const out = doGet({}, book);
     const html = out && typeof out.getContent === 'function' ? String(out.getContent()) : '';
-    hardOk = html.length > 0 && html.indexOf('<script>') === -1 && html.indexOf('&lt;script&gt;alert(1)&lt;/script&gt;') !== -1;
-    hardMsg = hardOk ? '已安全跳脫惡意 <script> 標籤' : 'XSS 防護失敗：輸出仍含原始 <script> 或未正確跳脫';
+    hardOk =
+      html.length > 0 &&
+      html.indexOf('<script>') === -1 &&
+      html.indexOf('&lt;script&gt;alert(1)&lt;/script&gt;') !== -1 &&
+      html.indexOf('Tom &amp; &quot;Jerry&#39;s&quot;') !== -1 &&
+      html.indexOf('&amp;lt;') === -1;
+    hardMsg = hardOk ? '已安全跳脫惡意 <script> 標籤與特殊字元（無雙重跳脫）' : 'XSS 防護失敗：輸出仍含原始 <script>、特殊字元未跳脫或發生雙重跳脫';
   } catch (err) {
     hardMsg = '執行錯誤：' + String(err);
   }

@@ -487,8 +487,15 @@ function writeTestReport_(ss, unitId, results) {
 
   const nowStr = new Date().toISOString();
   const rows = [];
+  let passedCount = 0;
+  const failedIds = [];
   for (let i = 0; i < results.length; i += 1) {
     const item = results[i];
+    if (item.passed) {
+      passedCount += 1;
+    } else {
+      failedIds.push(item.id);
+    }
     rows.push([
       item.id,
       item.tier,
@@ -499,8 +506,32 @@ function writeTestReport_(ss, unitId, results) {
       '',
     ]);
   }
+
+  if (unitId !== 'all' && results.length <= 7) {
+    if (rows.length > 0) {
+      reportSheet.getRange(4, 1, rows.length, 7).setValues(rows);
+    }
+    return;
+  }
+
+  // runTests('all') 或超過 7 筆測資：摘要寫在第 4 列，完整明細寫入「測資總表」分頁，避免覆寫第 12 列起【戰報紀錄】
+  const summaryDetail =
+    failedIds.length === 0
+      ? '全部通過！完整明細請見「測資總表」分頁'
+      : '未通過：' + failedIds.join(', ') + '（完整明細請見「測資總表」分頁）';
+  reportSheet
+    .getRange(4, 1, 1, 7)
+    .setValues([['ALL', '總結', '全部測資（U1–U10）', passedCount + '/' + results.length + ' 通過', summaryDetail, nowStr, '']]);
+
+  const summarySheet = ensureSheet_(ss, '測資總表');
+  summarySheet.clear();
+  summarySheet
+    .getRange(1, 1, 1, 7)
+    .setValues([['測資編號', '難度', '測資名稱', '結果', '詳細說明', '執行時間', '']])
+    .setBackground('#E2E8F0')
+    .setFontWeight('bold');
   if (rows.length > 0) {
-    reportSheet.getRange(4, 1, rows.length, 7).setValues(rows);
+    summarySheet.getRange(2, 1, rows.length, 7).setValues(rows);
   }
 }
 

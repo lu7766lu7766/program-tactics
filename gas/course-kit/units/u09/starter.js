@@ -2,7 +2,7 @@
  * 單位 9 起始程式碼：MailApp 戰報寄信與配額防呆（notifyBattleResult）
  *
  * 參數說明：
- * - recipient: 收件人 Email 字串（例如 student01@example.edu）
+ * - recipient: 收件人 Email 字串（例如 student01@example.com）
  * - ss: 試算表物件（選填，預設使用目前作用中試算表）
  *
  * 任務目標：

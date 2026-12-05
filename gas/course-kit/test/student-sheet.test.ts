@@ -106,7 +106,7 @@ describe('個人練習表範本（student-sheet）', () => {
     expect(summary.totalCount).toBe(28);
   });
 
-  it('全部 10 個單元標準解一起載入時 runTests("all") 通過全部 28 題測資', () => {
+  it('全部 10 個單元標準解一起載入時 runTests("all") 通過全部 28 題測資，且不蓋掉第 14 列既有戰報', () => {
     const gas = loadGasScripts([
       { name: 'Engine.js', code: engineCode },
       { name: 'Tests.js', code: testsCode },
@@ -123,9 +123,27 @@ describe('個人練習表範本（student-sheet）', () => {
     ]);
     gas.call('initCourseSheets');
 
+    const reportSheet = gas.env.spreadsheet.getSheetByName('測資／戰報')!;
+    const existingLogRow = ['2026-12-05T00:00:00.000Z', 7, '測試戰報', '主將', '既有戰報不可被覆寫', '保留檢查', ''];
+    reportSheet.getRange(14, 1, 1, 7).setValues([existingLogRow]);
+
     const summary = gas.call<TestSummary>('runTests', 'all');
     expect(summary.allPassed).toBe(true);
     expect(summary.passedCount).toBe(28);
     expect(summary.totalCount).toBe(28);
+
+    // 確認第 12 列起的【戰報紀錄】與第 14 列既有戰報未被蓋掉
+    expect(reportSheet.getRange('A12').getValue()).toBe('【戰報紀錄】');
+    expect(reportSheet.getRange('A13').getValue()).toBe('時間');
+    expect(reportSheet.getRange(14, 1, 1, 7).getValues()[0]).toEqual(existingLogRow);
+
+    // 確認「測資總表」分頁存在並包含 1 標題列 + 28 筆測資列 = 29 列
+    const summarySheet = gas.env.spreadsheet.getSheetByName('測資總表');
+    expect(summarySheet).not.toBeNull();
+    const summaryRows = summarySheet!.getDataRange().getValues();
+    expect(summaryRows).toHaveLength(29);
+    expect(summaryRows[0]?.[0]).toBe('測資編號');
+    expect(summaryRows[1]?.[0]).toBe('u01-basic');
+    expect(summaryRows[28]?.[0]).toBe('u10-hard');
   });
 });

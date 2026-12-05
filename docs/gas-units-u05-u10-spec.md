@@ -1,6 +1,6 @@
-# GAS 課 U5–U10 單元規格書（Phase B，待 Claude 重置後由 Opus 複核）
+# GAS 課 U5–U10 單元規格書（Phase B）
 
-狀態：**暫定實作版**（2026-12-04，因 Claude Code 週額度達上限，經使用者授權先由 Neon 擬定規格、Hydrogen 實作於整合分支待驗，待 12/5 21:00 Claude 重置後送 Opus 主驗與合併 `main`）。
+狀態：**Opus 初驗退回修正中（待複驗定案）**（以本規格書與 `gas/course-kit/README.md` 的 U1–U10 編號為準，已同步對齊 `Preflight.js`）。
 依據：`gas/course-kit/README.md`、`gas/course-kit/student-sheet/Engine.js`、`gas/course-kit/test/units.test.ts`、`gas/course-kit/test/anti-leak.test.ts`。
 
 ## 1. 共通規範
@@ -24,7 +24,7 @@
 | **U5** | `safeMoveHero(dx, dy, ss)` | 讀主將 `(x, y)` 算 `(nextX, nextY)`：超出 `0..7` / `0..5`、或目標格為 `'#'`、或目標格非空且非 `'★'`（被其他單位佔據）→ 不改棋盤與座標，回傳 `false`。合法才清空原格、寫入 `'主將'`、更新 `D2/E2` 並回傳 `true`。 | `u05-basic`：合法空地移動回傳 `true` 且座標更新；`u05-normal`：撞障礙 `'#'` 回傳 `false` 且原格與座標不變；`u05-hard`：越界（如 `x < 0` 或 `y >= 6`）與撞敵人 `'黃巾兵'` 皆回傳 `false` 且不覆蓋棋盤。 |
 | **U6** | `attackAdjacent(ss)` | 讀主將（Row 2）與目標敵人（Row 3）：若敵人狀態為 `'倒下'` 或曼哈頓距離 `!== 1` → 不扣血，回傳 `{ hit: false, damage: 0, defeated: false }`。若距離 `=== 1` 且存活 → 扣主將 `atk`（最低 0），寫回 `F3`；若歸零設 `J3 = '倒下'` 並清空敵人棋盤格；回傳 `{ hit: true, damage: heroAtk, defeated: newHp === 0 }`。 | `u06-basic`：距離 1 攻擊存活黃巾兵，扣血且 `hit: true, defeated: false`；`u06-normal`：距離 > 1 揮空，`hit: false`、敵血不變；`u06-hard`：最後一擊歸零（不負）、`J3='倒下'` 且清空棋盤格，且再攻已倒下目標回 `hit: false`。 |
 | **U7** | `resolveAreaAttack(ss)` | 用 `getValues()` 讀 `單位資料` 第 2 列至末列，以 `for` 走訪所有 NPC：條件為 `faction === 'NPC' && status === '存活' && 曼哈頓距離 <= 2`，扣主將 `atk`（最低 0），歸零設 `'倒下'` 並清空棋盤格；最後用 `setValues()` 一次寫回單位資料，回傳命中敵人數。 | `u07-basic`：射程內 1 敵命中、射程外 1 敵無傷，回傳 `1`；`u07-normal`：射程內 2 敵同時受創（其中 1 敵倒下、棋盤清空），回傳 `2`；`u07-hard`：已倒下敵人不重複計算；射程內全空回傳 `0`。 |
-| **U8** | `onFormSubmit(e, ss)` | 解析表單事件 `e.namedValues`（`行動`：`'移動'` 或 `'攻擊'`、`dx`、`dy` 轉數字）：獨立執行對應的移動防呆或相鄰攻擊結算（不依賴 U5/U6 函式存在），並寫入一筆紀錄到 `測資／戰報` 分頁（第 14 列起追加），回傳 `{ ok, action, message }`；無效行動或無效位移不丟例外、回傳 `{ ok: false, ... }` 並寫紀錄。 | `u08-basic`：表單送 `'移動'`（`dx='1', dy='0'`）成功移動主將、寫入戰報並回 `ok: true`；`u08-normal`：表單送 `'攻擊'` 命中相鄰黃巾兵、扣血並寫入戰報；`u08-hard`：送無效行動（如 `'撤退'`）或撞牆移動不當機，回 `ok: false` 並寫戰報。 |
+| **U8** | `onFormSubmit(e, ss)` | 解析表單事件 `e.namedValues`（`行動`：`'移動'` 或 `'攻擊'`、`dx`、`dy` 轉數字）：標準解須獨立運作不依賴 U5/U6，但學生在練習表實作時允許呼叫前面單元的函式重用；並寫入一筆紀錄到 `測資／戰報` 分頁（第 14 列起追加），回傳 `{ ok, action, message }`；無效行動或無效位移不丟例外、回傳 `{ ok: false, ... }` 並寫紀錄。 | `u08-basic`：表單送 `'移動'`（`dx='1', dy='0'`）成功移動主將、寫入戰報並回 `ok: true`；`u08-normal`：表單送 `'攻擊'` 命中相鄰黃巾兵、扣血並寫入戰報；`u08-hard`：送無效行動（如 `'撤退'`）、撞牆移動或非數字位移不當機，回 `ok: false` 並寫戰報。 |
 | **U9** | `notifyBattleResult(recipient, ss)` | 讀 `測資／戰報` 回合（`E1`）、勝敗狀態（`G1`）與 `單位資料` 主將血量（`F2`/`G2`）；檢查 `recipient`（非空字串且含 `'@'`）與 `MailApp.getRemainingDailyQuota() > 0`；不符則不寄信、回 `{ sent: false, reason }`；符合則組中文主旨與內文（含回合、血量、狀態）呼叫 `MailApp.sendEmail(recipient, subject, body)` 並回 `{ sent: true, subject }`。 | `u09-basic`：合法 email 寄出 1 封信（`MailApp` 紀錄 1 封、主旨與內文含回合與血量）回 `sent: true`；`u09-normal`：空白或無 `@` 的 email 不寄信回 `sent: false`；`u09-hard`：配額為 0（`mailDailyQuota: 0`）時安全不丟錯、不寄信回 `sent: false`。 |
 | **U10** | `doGet(e, ss)` | 讀 `單位資料` 所有單位，依「狀態 `'存活'` 優先 → `hp` 由高到低 → `name` 字典序」排序，組裝含標題與 `<table>` 的中文排行榜 HTML；所有動態文字必經 HTML 跳脫（`& < > " '`）防 XSS；回傳 `HtmlService.createHtmlOutput(html).setTitle('戰棋程式課排行榜')`。 | `u10-basic`：回傳 `HtmlOutput`，title 含「排行榜」、內容含 `<table>` 與各單位名稱／血量；`u10-normal`：排序正確（存活高血 > 存活低血 > 倒下）；`u10-hard`：單位名稱含 `<script>alert(1)</script>` 時已跳脫（輸出不含原始 `<script>` 標籤）。 |
 

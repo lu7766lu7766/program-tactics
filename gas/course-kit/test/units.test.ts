@@ -290,6 +290,31 @@ describe.each(UNITS)('單位 $unitId 教材與測資驗證', (unit) => {
 });
 
 describe('單位 9 MailApp 配額情境補充驗證', () => {
+  it('runTests("u09") 透過攔截驗證通過且絕不實際寄信（sentEmails.length === 0）', () => {
+    const gas = loadGasScripts([
+      { name: 'Engine.js', code: engineCode },
+      { name: 'Tests.js', code: testsCode },
+      { name: 'u09/solution.js', code: u09Solution },
+    ]);
+    gas.call('initCourseSheets');
+
+    const summary = gas.call<{ passedCount: number; totalCount: number; allPassed: boolean }>('runTests', 'u09');
+    expect(summary.allPassed).toBe(true);
+    expect(summary.passedCount).toBe(3);
+    expect(summary.totalCount).toBe(3);
+    expect(gas.env.sentEmails.length).toBe(0);
+
+    // 單獨直接呼叫 notifyBattleResult 時才會實際透過 MailApp 寄出 1 封信
+    const directRes = gas.call<{ sent: boolean }>(
+      'notifyBattleResult',
+      'student01@example.com',
+      gas.env.spreadsheet,
+    );
+    expect(directRes.sent).toBe(true);
+    expect(gas.env.sentEmails.length).toBe(1);
+    expect(gas.env.sentEmails[0]?.to).toBe('student01@example.com');
+  });
+
   it('使用 fake-gas mailDailyQuota: 0 時安全降級不寄信，預設配額則正常寄出 1 封', () => {
     const zeroQuotaGas = loadGasScripts(
       [
@@ -303,7 +328,7 @@ describe('單位 9 MailApp 配額情境補充驗證', () => {
 
     const zeroRes = zeroQuotaGas.call<{ sent: boolean; reason?: string }>(
       'notifyBattleResult',
-      'student01@example.edu',
+      'student01@example.com',
     );
     expect(zeroRes.sent).toBe(false);
     expect(zeroRes.reason).toBeTruthy();
@@ -319,11 +344,11 @@ describe('單位 9 MailApp 配額情境補充驗證', () => {
 
     const normalRes = normalGas.call<{ sent: boolean; subject?: string }>(
       'notifyBattleResult',
-      'student01@example.edu',
+      'student01@example.com',
     );
     expect(normalRes.sent).toBe(true);
     expect(normalGas.env.sentEmails).toHaveLength(1);
-    expect(normalGas.env.sentEmails[0]?.to).toBe('student01@example.edu');
+    expect(normalGas.env.sentEmails[0]?.to).toBe('student01@example.com');
     expect(normalGas.env.sentEmails[0]?.subject).toContain('5');
     expect(normalGas.env.sentEmails[0]?.body).toContain('20');
   });
