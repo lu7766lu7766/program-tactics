@@ -1,0 +1,3086 @@
+{
+  "schemaVersion": 2,
+  "id": "js-s2-u01",
+  "course": "js",
+  "semester": 2,
+  "unit": 1,
+  "title": "陣列整軍",
+  "concept": "陣列篩選 filter 與箭頭函式：從一整隊敵人裡，挑出還活著、而且在指定距離內的那些",
+  "teacherNotes": [
+    "本關新工具只有兩個：箭頭函式 (參數) => 結果（syntax-arrow）與 陣列.filter（method-filter）；其餘語法（&&、distance、.alive、return）都是上學期教過的複習",
+    "任務函式 filterTargets(me, enemies, maxDist)：回傳「還活著，而且 distance(me, e) <= maxDist」的敵人陣列，保持原本順序；沒有就回傳空陣列 []（filter 自己會給空陣列，不需要特別處理）",
+    "挑戰題陷阱：①陣亡的敵人就算在範圍內也不能選（漏掉 e.alive）②陣亡的敵人剛好在邊界 ③空陣列 ④全部太遠 ⑤範圍內的敵人要保持原本先後順序，不能偷偷依距離排序",
+    "基本題一定包含「距離剛好等於 maxDist」的邊界，所以把 <= 寫成 < 的學生基本題就會錯（這就是範例錯誤的設計），天真解（漏掉 e.alive）基本題全過、卡在挑戰題 h1、h2",
+    "預寫好的 onTurn 會用 filterTargets 兩次：射程內的敵人（maxDist = me.range）拿來攻擊、全場活著的敵人（maxDist = 99）拿來決定往哪走；任務函式寫錯，騎兵就會揮空或站著不動，重播看得出來",
+    "戰場：一般戰場是 4 個黃巾兵的多敵清場，1 AP 一回合只能走或打其中一件，會被圍毆到殘血；3 AP 輕鬆清場。困難戰場敵人更硬，1 AP 一定輸",
+    "每位學生的 maxDist 與敵人座標都不同（題組 vN），舉手時請他們指給你看測資面板右上角的「題組 vN」"
+  ],
+  "starterCode": "// 任務：從敵人陣列裡，挑出「還活著、而且距離我不超過 maxDist」的敵人，回傳成一個新陣列。\n// 規則：\n//   1. enemies 是陣列，每個元素是一個敵人 { id, x, y, hp, alive }；me 是我自己\n//   2. 要同時滿足兩件事：敵人還活著（alive 是 true），而且 distance(me, 敵人) <= maxDist\n//   3. 距離剛好等於 maxDist 也算在範圍內；回傳的敵人要保持原本的先後順序\n//   4. 一個都沒有，就回傳空陣列 []\n// 範例（maxDist 是 {{maxD}}，三個敵人都還活著）：\n//   敵人甲 距離 {{dA}}、敵人乙 距離 {{dB}}、敵人丙 距離 {{dC}}\n//   → 回傳 [甲, 丙]（乙太遠，不在範圍內）\n// 新工具（可查右邊「兵書」分頁）：\n//   陣列.filter(條件函式)、箭頭函式 (參數) => 結果、&&、.alive、distance(a, b)\nfunction filterTargets(me, enemies, maxDist) {\n  // 在這裡用 enemies.filter(...) 挑出符合條件的敵人，再把結果 return 出去\n  return enemies;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const inReach = filterTargets(me, enemies, me.range);\n  log(\"射程內的敵人數\", inReach.length);\n  if (inReach.length > 0) {\n    attack(inReach[0]);\n  } else {\n    // 99 = 全場都算範圍內，也就是「所有還活著的敵人」\n    const alive = filterTargets(me, enemies, 99);\n    if (alive.length > 0) {\n      moveTo(alive[0].x, alive[0].y);\n    }\n  }\n}\n",
+  "params": {
+    "maxD": 3,
+    "dA": 1,
+    "dB": 5,
+    "dC": 3
+  },
+  "toolbox": {
+    "new": [
+      "syntax-arrow",
+      "method-filter"
+    ],
+    "review": [
+      "fn-attack",
+      "fn-distance",
+      "fn-getEnemies",
+      "fn-getSelf",
+      "fn-log",
+      "fn-moveTo",
+      "op-and",
+      "op-assign",
+      "op-gt",
+      "op-lte",
+      "prop-alive",
+      "prop-length",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "syntax-array-index",
+      "syntax-comment",
+      "syntax-const",
+      "syntax-dot",
+      "syntax-else",
+      "syntax-function",
+      "syntax-if",
+      "syntax-onturn",
+      "syntax-parameter",
+      "syntax-return",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "filterTargets",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "我在 (8, 7)，maxDist = 3：slime-01 距離 1、slime-02 距離 4、slime-03 距離 3、slime-04 距離 6 → 回傳 [slime-01, slime-03]",
+        "args": [
+          {
+            "x": 8,
+            "y": 7
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 8,
+              "y": 8,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 11,
+              "y": 6,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 9,
+              "y": 5,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "x": 12,
+              "y": 9,
+              "hp": 3,
+              "alive": true
+            }
+          ],
+          3
+        ],
+        "expected": [
+          {
+            "id": "slime-01",
+            "x": 8,
+            "y": 8,
+            "hp": 9,
+            "alive": true
+          },
+          {
+            "id": "slime-03",
+            "x": 9,
+            "y": 5,
+            "hp": 9,
+            "alive": true
+          }
+        ],
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "我在 (8, 7)，maxDist = 4：slime-01 距離 4、slime-02 距離 7、slime-03 距離 2、slime-04 距離 2、slime-05 距離 8 → 回傳 [slime-01, slime-03, slime-04]",
+        "args": [
+          {
+            "x": 8,
+            "y": 7
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 12,
+              "y": 7,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 5,
+              "y": 3,
+              "hp": 4,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 7,
+              "y": 6,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "x": 8,
+              "y": 5,
+              "hp": 5,
+              "alive": true
+            },
+            {
+              "id": "slime-05",
+              "x": 8,
+              "y": 15,
+              "hp": 6,
+              "alive": true
+            }
+          ],
+          4
+        ],
+        "expected": [
+          {
+            "id": "slime-01",
+            "x": 12,
+            "y": 7,
+            "hp": 8,
+            "alive": true
+          },
+          {
+            "id": "slime-03",
+            "x": 7,
+            "y": 6,
+            "hp": 9,
+            "alive": true
+          },
+          {
+            "id": "slime-04",
+            "x": 8,
+            "y": 5,
+            "hp": 5,
+            "alive": true
+          }
+        ],
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "我在 (8, 7)，maxDist = 2：slime-01 距離 5、slime-02 距離 2、slime-03 距離 2 → 回傳 [slime-02, slime-03]",
+        "args": [
+          {
+            "x": 8,
+            "y": 7
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 12,
+              "y": 8,
+              "hp": 4,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 7,
+              "y": 6,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 9,
+              "y": 6,
+              "hp": 3,
+              "alive": true
+            }
+          ],
+          2
+        ],
+        "expected": [
+          {
+            "id": "slime-02",
+            "x": 7,
+            "y": 6,
+            "hp": 9,
+            "alive": true
+          },
+          {
+            "id": "slime-03",
+            "x": 9,
+            "y": 6,
+            "hp": 3,
+            "alive": true
+          }
+        ],
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "陣亡的敵人就算在範圍內也不能選：slime-01 距離 2（已陣亡）、slime-02 距離 1、slime-03 距離 2（已陣亡）、slime-04 距離 4 → 回傳 [slime-02]",
+        "args": [
+          {
+            "x": 8,
+            "y": 7
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 8,
+              "y": 5,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "slime-02",
+              "x": 7,
+              "y": 7,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 10,
+              "y": 7,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "slime-04",
+              "x": 8,
+              "y": 3,
+              "hp": 5,
+              "alive": true
+            }
+          ],
+          3
+        ],
+        "expected": [
+          {
+            "id": "slime-02",
+            "x": 7,
+            "y": 7,
+            "hp": 6,
+            "alive": true
+          }
+        ],
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "距離剛好等於 maxDist 但已陣亡的不能選，活著的要選：slime-01 距離 3（已陣亡）、slime-02 距離 4、slime-03 距離 3、slime-04 距離 3（已陣亡） → 回傳 [slime-03]",
+        "args": [
+          {
+            "x": 8,
+            "y": 7
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 5,
+              "y": 7,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "slime-02",
+              "x": 9,
+              "y": 4,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 10,
+              "y": 6,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "x": 7,
+              "y": 5,
+              "hp": 0,
+              "alive": false
+            }
+          ],
+          3
+        ],
+        "expected": [
+          {
+            "id": "slime-03",
+            "x": 10,
+            "y": 6,
+            "hp": 3,
+            "alive": true
+          }
+        ],
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "沒有任何敵人（空陣列）→ 回傳空陣列 []",
+        "args": [
+          {
+            "x": 8,
+            "y": 7
+          },
+          [],
+          3
+        ],
+        "expected": [],
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "活著的敵人全都太遠 → 回傳空陣列 []（slime-01 距離 4、slime-02 距離 7、slime-03 距離 7（已陣亡））",
+        "args": [
+          {
+            "x": 8,
+            "y": 7
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 5,
+              "y": 6,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 1,
+              "y": 7,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 6,
+              "y": 2,
+              "hp": 0,
+              "alive": false
+            }
+          ],
+          3
+        ],
+        "expected": [],
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "範圍內的敵人要照原本的先後順序回傳，不是照距離排序：slime-01 距離 3、slime-02 距離 2、slime-03 距離 1、slime-04 距離 5 → 回傳 [slime-01, slime-02, slime-03]",
+        "args": [
+          {
+            "x": 8,
+            "y": 7
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 6,
+              "y": 6,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 7,
+              "y": 8,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 8,
+              "y": 8,
+              "hp": 8,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "x": 12,
+              "y": 6,
+              "hp": 6,
+              "alive": true
+            }
+          ],
+          3
+        ],
+        "expected": [
+          {
+            "id": "slime-01",
+            "x": 6,
+            "y": 6,
+            "hp": 6,
+            "alive": true
+          },
+          {
+            "id": "slime-02",
+            "x": 7,
+            "y": 8,
+            "hp": 8,
+            "alive": true
+          },
+          {
+            "id": "slime-03",
+            "x": 8,
+            "y": 8,
+            "hp": 8,
+            "alive": true
+          }
+        ],
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "maxD": 2,
+          "dA": 1,
+          "dB": 4,
+          "dC": 2
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (6, 6)，maxDist = 2：archer-01 距離 2、archer-02 距離 1、archer-03 距離 6、archer-04 距離 3 → 回傳 [archer-01, archer-02]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 12,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 8,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [
+              {
+                "id": "archer-01",
+                "x": 6,
+                "y": 4,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "id": "archer-02",
+                "x": 6,
+                "y": 5,
+                "hp": 3,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (6, 6)，maxDist = 3：archer-01 距離 5、archer-02 距離 7、archer-03 距離 3、archer-04 距離 3、archer-05 距離 3 → 回傳 [archer-03, archer-04, archer-05]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 7,
+                  "y": 2,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 7,
+                  "y": 12,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-05",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              3
+            ],
+            "expected": [
+              {
+                "id": "archer-03",
+                "x": 9,
+                "y": 6,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "id": "archer-04",
+                "x": 9,
+                "y": 6,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "id": "archer-05",
+                "x": 4,
+                "y": 7,
+                "hp": 3,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (6, 6)，maxDist = 1：archer-01 距離 2、archer-02 距離 1、archer-03 距離 1 → 回傳 [archer-02, archer-03]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 5,
+                  "y": 7,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              1
+            ],
+            "expected": [
+              {
+                "id": "archer-02",
+                "x": 6,
+                "y": 7,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "id": "archer-03",
+                "x": 6,
+                "y": 5,
+                "hp": 9,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人就算在範圍內也不能選：archer-01 距離 4、archer-02 距離 2（已陣亡）、archer-03 距離 1（已陣亡）、archer-04 距離 2 → 回傳 [archer-04]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-04",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [
+              {
+                "id": "archer-04",
+                "x": 6,
+                "y": 4,
+                "hp": 9,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "距離剛好等於 maxDist 但已陣亡的不能選，活著的要選：archer-01 距離 2（已陣亡）、archer-02 距離 1（已陣亡）、archer-03 距離 3、archer-04 距離 2 → 回傳 [archer-04]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [
+              {
+                "id": "archer-04",
+                "x": 4,
+                "y": 6,
+                "hp": 6,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列）→ 回傳空陣列 []",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [],
+              2
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "活著的敵人全都太遠 → 回傳空陣列 []（archer-01 距離 8（已陣亡）、archer-02 距離 6、archer-03 距離 3）",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 12,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "x": 8,
+                  "y": 2,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "範圍內的敵人要照原本的先後順序回傳，不是照距離排序：archer-01 距離 2、archer-02 距離 1、archer-03 距離 1、archer-04 距離 4 → 回傳 [archer-01, archer-02, archer-03]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 3,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [
+              {
+                "id": "archer-01",
+                "x": 8,
+                "y": 6,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "id": "archer-02",
+                "x": 7,
+                "y": 6,
+                "hp": 6,
+                "alive": true
+              },
+              {
+                "id": "archer-03",
+                "x": 6,
+                "y": 5,
+                "hp": 8,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "maxD": 4,
+          "dA": 2,
+          "dB": 6,
+          "dC": 4
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (8, 8)，maxDist = 4：knight-01 距離 4、knight-02 距離 8、knight-03 距離 5、knight-04 距離 1 → 回傳 [knight-01, knight-04]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 8,
+                  "y": 12,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 8,
+                  "y": 0,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 13,
+                  "y": 8,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 8,
+                  "y": 7,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "knight-01",
+                "x": 8,
+                "y": 12,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "id": "knight-04",
+                "x": 8,
+                "y": 7,
+                "hp": 7,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (8, 8)，maxDist = 5：knight-01 距離 4、knight-02 距離 7、knight-03 距離 5、knight-04 距離 5、knight-05 距離 6 → 回傳 [knight-01, knight-03, knight-04]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 12,
+                  "y": 8,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 7,
+                  "y": 2,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 8,
+                  "y": 13,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 8,
+                  "y": 13,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "knight-05",
+                  "x": 12,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              5
+            ],
+            "expected": [
+              {
+                "id": "knight-01",
+                "x": 12,
+                "y": 8,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "id": "knight-03",
+                "x": 8,
+                "y": 13,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "id": "knight-04",
+                "x": 8,
+                "y": 13,
+                "hp": 4,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (8, 8)，maxDist = 3：knight-01 距離 4、knight-02 距離 1、knight-03 距離 1 → 回傳 [knight-02, knight-03]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 8,
+                  "y": 7,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              3
+            ],
+            "expected": [
+              {
+                "id": "knight-02",
+                "x": 7,
+                "y": 8,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "id": "knight-03",
+                "x": 8,
+                "y": 7,
+                "hp": 9,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人就算在範圍內也不能選：knight-01 距離 5、knight-02 距離 4（已陣亡）、knight-03 距離 4、knight-04 距離 3（已陣亡） → 回傳 [knight-03]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 3,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 8,
+                  "y": 12,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-03",
+                  "x": 4,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 7,
+                  "y": 10,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "knight-03",
+                "x": 4,
+                "y": 8,
+                "hp": 6,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "距離剛好等於 maxDist 但已陣亡的不能選，活著的要選：knight-01 距離 5、knight-02 距離 4（已陣亡）、knight-03 距離 4、knight-04 距離 3（已陣亡） → 回傳 [knight-03]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 7,
+                  "y": 12,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-03",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 6,
+                  "y": 9,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "knight-03",
+                "x": 8,
+                "y": 4,
+                "hp": 5,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列）→ 回傳空陣列 []",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [],
+              4
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "活著的敵人全都太遠 → 回傳空陣列 []（knight-01 距離 8（已陣亡）、knight-02 距離 8、knight-03 距離 5）",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 14,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-02",
+                  "x": 1,
+                  "y": 9,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 12,
+                  "y": 9,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              4
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "範圍內的敵人要照原本的先後順序回傳，不是照距離排序：knight-01 距離 4、knight-02 距離 3、knight-03 距離 1、knight-04 距離 6 → 回傳 [knight-01, knight-02, knight-03]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 6,
+                  "y": 10,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 8,
+                  "y": 11,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 9,
+                  "y": 8,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 12,
+                  "y": 10,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "knight-01",
+                "x": 6,
+                "y": 10,
+                "hp": 5,
+                "alive": true
+              },
+              {
+                "id": "knight-02",
+                "x": 8,
+                "y": 11,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "id": "knight-03",
+                "x": 9,
+                "y": 8,
+                "hp": 9,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "maxD": 3,
+          "dA": 2,
+          "dB": 6,
+          "dC": 3
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (8, 8)，maxDist = 3：slime-01 距離 1、slime-02 距離 7、slime-03 距離 3、slime-04 距離 5 → 回傳 [slime-01, slime-03]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 7,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 9,
+                  "y": 2,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 13,
+                  "y": 8,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              3
+            ],
+            "expected": [
+              {
+                "id": "slime-01",
+                "x": 8,
+                "y": 7,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "id": "slime-03",
+                "x": 5,
+                "y": 8,
+                "hp": 6,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (8, 8)，maxDist = 4：slime-01 距離 5、slime-02 距離 2、slime-03 距離 4、slime-04 距離 8、slime-05 距離 3 → 回傳 [slime-02, slime-03, slime-05]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 7,
+                  "y": 12,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 10,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 4,
+                  "y": 8,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 3,
+                  "y": 11,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "x": 9,
+                  "y": 10,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "slime-02",
+                "x": 10,
+                "y": 8,
+                "hp": 6,
+                "alive": true
+              },
+              {
+                "id": "slime-03",
+                "x": 4,
+                "y": 8,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "id": "slime-05",
+                "x": 9,
+                "y": 10,
+                "hp": 7,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (8, 8)，maxDist = 2：slime-01 距離 3、slime-02 距離 1、slime-03 距離 1 → 回傳 [slime-02, slime-03]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 9,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 9,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [
+              {
+                "id": "slime-02",
+                "x": 8,
+                "y": 9,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "id": "slime-03",
+                "x": 9,
+                "y": 8,
+                "hp": 6,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人就算在範圍內也不能選：slime-01 距離 1（已陣亡）、slime-02 距離 6、slime-03 距離 2（已陣亡）、slime-04 距離 2 → 回傳 [slime-04]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "x": 13,
+                  "y": 9,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-04",
+                  "x": 10,
+                  "y": 8,
+                  "hp": 8,
+                  "alive": true
+                }
+              ],
+              3
+            ],
+            "expected": [
+              {
+                "id": "slime-04",
+                "x": 10,
+                "y": 8,
+                "hp": 8,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "距離剛好等於 maxDist 但已陣亡的不能選，活著的要選：slime-01 距離 3、slime-02 距離 4、slime-03 距離 3（已陣亡）、slime-04 距離 3（已陣亡） → 回傳 [slime-01]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 7,
+                  "y": 10,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 12,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 11,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-04",
+                  "x": 5,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              3
+            ],
+            "expected": [
+              {
+                "id": "slime-01",
+                "x": 7,
+                "y": 10,
+                "hp": 7,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列）→ 回傳空陣列 []",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [],
+              3
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "活著的敵人全都太遠 → 回傳空陣列 []（slime-01 距離 5、slime-02 距離 5、slime-03 距離 9（已陣亡））",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 13,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 13,
+                  "y": 8,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 17,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              3
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "範圍內的敵人要照原本的先後順序回傳，不是照距離排序：slime-01 距離 3、slime-02 距離 2、slime-03 距離 1、slime-04 距離 5 → 回傳 [slime-01, slime-02, slime-03]",
+            "args": [
+              {
+                "x": 8,
+                "y": 8
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 4,
+                  "y": 7,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              3
+            ],
+            "expected": [
+              {
+                "id": "slime-01",
+                "x": 7,
+                "y": 6,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "id": "slime-02",
+                "x": 7,
+                "y": 7,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "id": "slime-03",
+                "x": 7,
+                "y": 8,
+                "hp": 4,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "maxD": 5,
+          "dA": 3,
+          "dB": 7,
+          "dC": 5
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (8, 6)，maxDist = 5：archer-01 距離 7、archer-02 距離 8、archer-03 距離 5、archer-04 距離 4 → 回傳 [archer-03, archer-04]",
+            "args": [
+              {
+                "x": 8,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 8,
+                  "y": 13,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 14,
+                  "y": 8,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 9,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 8,
+                  "y": 10,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              5
+            ],
+            "expected": [
+              {
+                "id": "archer-03",
+                "x": 6,
+                "y": 9,
+                "hp": 6,
+                "alive": true
+              },
+              {
+                "id": "archer-04",
+                "x": 8,
+                "y": 10,
+                "hp": 3,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (8, 6)，maxDist = 6：archer-01 距離 10、archer-02 距離 9、archer-03 距離 5、archer-04 距離 6、archer-05 距離 2 → 回傳 [archer-03, archer-04, archer-05]",
+            "args": [
+              {
+                "x": 8,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 15,
+                  "y": 3,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 8,
+                  "y": 15,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 8,
+                  "y": 11,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 8,
+                  "y": 0,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-05",
+                  "x": 8,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              6
+            ],
+            "expected": [
+              {
+                "id": "archer-03",
+                "x": 8,
+                "y": 11,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "id": "archer-04",
+                "x": 8,
+                "y": 0,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "id": "archer-05",
+                "x": 8,
+                "y": 8,
+                "hp": 6,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (8, 6)，maxDist = 4：archer-01 距離 1、archer-02 距離 4、archer-03 距離 6 → 回傳 [archer-01, archer-02]",
+            "args": [
+              {
+                "x": 8,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 7,
+                  "y": 11,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "archer-01",
+                "x": 7,
+                "y": 6,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "id": "archer-02",
+                "x": 6,
+                "y": 4,
+                "hp": 9,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人就算在範圍內也不能選：archer-01 距離 6、archer-02 距離 2、archer-03 距離 1（已陣亡）、archer-04 距離 1（已陣亡） → 回傳 [archer-02]",
+            "args": [
+              {
+                "x": 8,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 2,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 10,
+                  "y": 6,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-04",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              5
+            ],
+            "expected": [
+              {
+                "id": "archer-02",
+                "x": 10,
+                "y": 6,
+                "hp": 5,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "距離剛好等於 maxDist 但已陣亡的不能選，活著的要選：archer-01 距離 6、archer-02 距離 5、archer-03 距離 5（已陣亡）、archer-04 距離 5（已陣亡） → 回傳 [archer-02]",
+            "args": [
+              {
+                "x": 8,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 11,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 3,
+                  "y": 6,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-04",
+                  "x": 7,
+                  "y": 10,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              5
+            ],
+            "expected": [
+              {
+                "id": "archer-02",
+                "x": 3,
+                "y": 6,
+                "hp": 8,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列）→ 回傳空陣列 []",
+            "args": [
+              {
+                "x": 8,
+                "y": 6
+              },
+              [],
+              5
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "活著的敵人全都太遠 → 回傳空陣列 []（archer-01 距離 9、archer-02 距離 10（已陣亡）、archer-03 距離 7）",
+            "args": [
+              {
+                "x": 8,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 1,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 1,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "x": 11,
+                  "y": 2,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              5
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "範圍內的敵人要照原本的先後順序回傳，不是照距離排序：archer-01 距離 5、archer-02 距離 4、archer-03 距離 1、archer-04 距離 7 → 回傳 [archer-01, archer-02, archer-03]",
+            "args": [
+              {
+                "x": 8,
+                "y": 6
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 11,
+                  "y": 4,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 8,
+                  "y": 7,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 8,
+                  "y": 13,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              5
+            ],
+            "expected": [
+              {
+                "id": "archer-01",
+                "x": 11,
+                "y": 4,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "id": "archer-02",
+                "x": 6,
+                "y": 8,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "id": "archer-03",
+                "x": 8,
+                "y": 7,
+                "hp": 8,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "maxD": 2,
+          "dA": 2,
+          "dB": 5,
+          "dC": 2
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (6, 6)，maxDist = 2：knight-01 距離 4、knight-02 距離 2、knight-03 距離 4、knight-04 距離 1 → 回傳 [knight-02, knight-04]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 10,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 9,
+                  "y": 7,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [
+              {
+                "id": "knight-02",
+                "x": 6,
+                "y": 8,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "id": "knight-04",
+                "x": 5,
+                "y": 6,
+                "hp": 9,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (6, 6)，maxDist = 3：knight-01 距離 1、knight-02 距離 1、knight-03 距離 7、knight-04 距離 3、knight-05 距離 4 → 回傳 [knight-01, knight-02, knight-04]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 8,
+                  "y": 1,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "knight-05",
+                  "x": 4,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              3
+            ],
+            "expected": [
+              {
+                "id": "knight-01",
+                "x": 7,
+                "y": 6,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "id": "knight-02",
+                "x": 5,
+                "y": 6,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "id": "knight-04",
+                "x": 6,
+                "y": 3,
+                "hp": 8,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (6, 6)，maxDist = 1：knight-01 距離 1、knight-02 距離 1、knight-03 距離 2 → 回傳 [knight-01, knight-02]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              1
+            ],
+            "expected": [
+              {
+                "id": "knight-01",
+                "x": 5,
+                "y": 6,
+                "hp": 6,
+                "alive": true
+              },
+              {
+                "id": "knight-02",
+                "x": 7,
+                "y": 6,
+                "hp": 6,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人就算在範圍內也不能選：knight-01 距離 2、knight-02 距離 1（已陣亡）、knight-03 距離 1（已陣亡）、knight-04 距離 4 → 回傳 [knight-01]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-03",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-04",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 5,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [
+              {
+                "id": "knight-01",
+                "x": 6,
+                "y": 8,
+                "hp": 7,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "距離剛好等於 maxDist 但已陣亡的不能選，活著的要選：knight-01 距離 2（已陣亡）、knight-02 距離 1（已陣亡）、knight-03 距離 2、knight-04 距離 3 → 回傳 [knight-03]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-02",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-03",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 3,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [
+              {
+                "id": "knight-03",
+                "x": 6,
+                "y": 8,
+                "hp": 9,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列）→ 回傳空陣列 []",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [],
+              2
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "活著的敵人全都太遠 → 回傳空陣列 []（knight-01 距離 4、knight-02 距離 4、knight-03 距離 8（已陣亡））",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 6,
+                  "y": 10,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 6,
+                  "y": 10,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 12,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              2
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "範圍內的敵人要照原本的先後順序回傳，不是照距離排序：knight-01 距離 2、knight-02 距離 1、knight-03 距離 1、knight-04 距離 4 → 回傳 [knight-01, knight-02, knight-03]",
+            "args": [
+              {
+                "x": 6,
+                "y": 6
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 10,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              2
+            ],
+            "expected": [
+              {
+                "id": "knight-01",
+                "x": 8,
+                "y": 6,
+                "hp": 6,
+                "alive": true
+              },
+              {
+                "id": "knight-02",
+                "x": 5,
+                "y": 6,
+                "hp": 9,
+                "alive": true
+              },
+              {
+                "id": "knight-03",
+                "x": 6,
+                "y": 7,
+                "hp": 6,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "maxD": 4,
+          "dA": 1,
+          "dB": 7,
+          "dC": 4
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我在 (9, 5)，maxDist = 4：slime-01 距離 5、slime-02 距離 4、slime-03 距離 6、slime-04 距離 1 → 回傳 [slime-02, slime-04]",
+            "args": [
+              {
+                "x": 9,
+                "y": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 10,
+                  "y": 9,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 10,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "slime-02",
+                "x": 10,
+                "y": 2,
+                "hp": 4,
+                "alive": true
+              },
+              {
+                "id": "slime-04",
+                "x": 8,
+                "y": 5,
+                "hp": 4,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我在 (9, 5)，maxDist = 5：slime-01 距離 5、slime-02 距離 4、slime-03 距離 9、slime-04 距離 1、slime-05 距離 6 → 回傳 [slime-01, slime-02, slime-04]",
+            "args": [
+              {
+                "x": 9,
+                "y": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 0,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-05",
+                  "x": 15,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              5
+            ],
+            "expected": [
+              {
+                "id": "slime-01",
+                "x": 4,
+                "y": 5,
+                "hp": 3,
+                "alive": true
+              },
+              {
+                "id": "slime-02",
+                "x": 8,
+                "y": 8,
+                "hp": 6,
+                "alive": true
+              },
+              {
+                "id": "slime-04",
+                "x": 9,
+                "y": 6,
+                "hp": 7,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我在 (9, 5)，maxDist = 3：slime-01 距離 3、slime-02 距離 1、slime-03 距離 6 → 回傳 [slime-01, slime-02]",
+            "args": [
+              {
+                "x": 9,
+                "y": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 10,
+                  "y": 7,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 13,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              3
+            ],
+            "expected": [
+              {
+                "id": "slime-01",
+                "x": 10,
+                "y": 7,
+                "hp": 7,
+                "alive": true
+              },
+              {
+                "id": "slime-02",
+                "x": 9,
+                "y": 6,
+                "hp": 4,
+                "alive": true
+              }
+            ],
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "陣亡的敵人就算在範圍內也不能選：slime-01 距離 4（已陣亡）、slime-02 距離 7、slime-03 距離 2、slime-04 距離 4（已陣亡） → 回傳 [slime-03]",
+            "args": [
+              {
+                "x": 9,
+                "y": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 10,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "x": 12,
+                  "y": 1,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 11,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 8,
+                  "y": 2,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "slime-03",
+                "x": 11,
+                "y": 5,
+                "hp": 4,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "距離剛好等於 maxDist 但已陣亡的不能選，活著的要選：slime-01 距離 5、slime-02 距離 4、slime-03 距離 4（已陣亡）、slime-04 距離 3（已陣亡） → 回傳 [slime-02]",
+            "args": [
+              {
+                "x": 9,
+                "y": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 11,
+                  "y": 2,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-04",
+                  "x": 10,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "slime-02",
+                "x": 7,
+                "y": 7,
+                "hp": 8,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "沒有任何敵人（空陣列）→ 回傳空陣列 []",
+            "args": [
+              {
+                "x": 9,
+                "y": 5
+              },
+              [],
+              4
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "活著的敵人全都太遠 → 回傳空陣列 []（slime-01 距離 6、slime-02 距離 8、slime-03 距離 7（已陣亡））",
+            "args": [
+              {
+                "x": 9,
+                "y": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 3,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 5,
+                  "y": 9,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 6,
+                  "y": 9,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              4
+            ],
+            "expected": [],
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "範圍內的敵人要照原本的先後順序回傳，不是照距離排序：slime-01 距離 4、slime-02 距離 3、slime-03 距離 1、slime-04 距離 6 → 回傳 [slime-01, slime-02, slime-03]",
+            "args": [
+              {
+                "x": 9,
+                "y": 5
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 9,
+                  "y": 9,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 10,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 8,
+                  "y": 10,
+                  "hp": 5,
+                  "alive": true
+                }
+              ],
+              4
+            ],
+            "expected": [
+              {
+                "id": "slime-01",
+                "x": 9,
+                "y": 9,
+                "hp": 5,
+                "alive": true
+              },
+              {
+                "id": "slime-02",
+                "x": 6,
+                "y": 5,
+                "hp": 8,
+                "alive": true
+              },
+              {
+                "id": "slime-03",
+                "x": 10,
+                "y": 5,
+                "hp": 8,
+                "alive": true
+              }
+            ],
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "「篩選」就像把購物籃裡符合條件的東西挑出來。陣列有個方法叫 filter：你交給它一個「判斷函式」，它會把每個元素都問一遍，答案是 true 的留下來，湊成一個新陣列（原本的陣列不會被改動）。\n判斷函式可以用箭頭寫成 (item) => 條件：箭頭左邊是「每個元素的名字」，右邊就是判斷的結果。\n語法示範（購物籃，不是這題的完整寫法）：basket.filter((item) => item.price <= 30)——留下價錢不超過 30 的商品。\n這題要「同時」滿足兩個條件，想想看「而且」在 JS 怎麼寫（查兵書的 && 條目）。\n範例：maxDist 是 {{maxD}}，甲距離 {{dA}}、乙距離 {{dB}}、丙距離 {{dC}}，都活著 → 回傳 [甲, 丙]。",
+    "pseudo": "1. 對 enemies 這個陣列呼叫 filter，替每個敵人 e 寫一個判斷\n2. 判斷要同時成立兩件事：\n   - e 還活著（e.alive）\n   - 我跟 e 的距離不超過 maxDist（距離剛好等於也算）\n3. 把 filter 回傳的新陣列直接 return 出去（沒有符合的人，filter 會自己給你空陣列）",
+    "fillIn": "return enemies.filter((e) => e.alive && distance(me, e) <= ____);"
+  },
+  "skeleton": {
+    "code": "function filterTargets(me, enemies, maxDist) {\n  return enemies.filter((e) => e.alive && distance(me, e) <= /*__*/);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const inReach = filterTargets(me, enemies, me.range);\n  log(\"射程內的敵人數\", inReach.length);\n  if (inReach.length > 0) {\n    attack(inReach[0]);\n  } else {\n    // 99 = 全場都算範圍內，也就是「所有還活著的敵人」\n    const alive = filterTargets(me, enemies, 99);\n    if (alive.length > 0) {\n      moveTo(alive[0].x, alive[0].y);\n    }\n  }\n}\n",
+    "actionPoints": 1,
+    "blankLine": 2
+  },
+  "sampleBug": {
+    "code": "function filterTargets(me, enemies, maxDist) {\n  return enemies.filter((e) => e.alive && distance(me, e) < maxDist);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const inReach = filterTargets(me, enemies, me.range);\n  log(\"射程內的敵人數\", inReach.length);\n  if (inReach.length > 0) {\n    attack(inReach[0]);\n  } else {\n    // 99 = 全場都算範圍內，也就是「所有還活著的敵人」\n    const alive = filterTargets(me, enemies, 99);\n    if (alive.length > 0) {\n      moveTo(alive[0].x, alive[0].y);\n    }\n  }\n}\n",
+    "seed": 2101,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 2,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 14,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-03",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        },
+        {
+          "id": "slime-04",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 4,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 16
+    },
+    "hard": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 14,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 1
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 5,
+          "y": 0
+        },
+        {
+          "id": "slime-03",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 2
+        },
+        {
+          "id": "slime-04",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 18
+    }
+  },
+  "solution": "function filterTargets(me, enemies, maxDist) {\n  return enemies.filter((e) => e.alive && distance(me, e) <= maxDist);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  const inReach = filterTargets(me, enemies, me.range);\n  log(\"射程內的敵人數\", inReach.length);\n  if (inReach.length > 0) {\n    attack(inReach[0]);\n  } else {\n    // 99 = 全場都算範圍內，也就是「所有還活著的敵人」\n    const alive = filterTargets(me, enemies, 99);\n    if (alive.length > 0) {\n      moveTo(alive[0].x, alive[0].y);\n    }\n  }\n}\n"
+}

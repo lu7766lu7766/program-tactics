@@ -1,0 +1,2735 @@
+{
+  "schemaVersion": 2,
+  "id": "js-s2-u04",
+  "course": "js",
+  "semester": 2,
+  "unit": 4,
+  "title": "負傷反擊",
+  "concept": "onDamaged 生命週期回呼與 find：被打到時記下是誰出手，健康就鎖定攻擊者反擊，低血改打最近的敵人（期中幽靈對戰關）",
+  "teacherNotes": [
+    "本關新工具兩個：syntax-onDamaged（被打到時電腦自動呼叫，不能在裡面行動，只能記資料到頂層變數）與 method-find（找第一個符合的元素，找不到是 undefined）。onDamaged 已預寫在起始碼，學生只需要完成 pickRetaliateTarget",
+    "任務函式 pickRetaliateTarget(me, enemies, lastAttackerId, lowHpPercent)：me.hp * 100 >= me.maxHp * lowHpPercent（整數乘法，剛好等於也算健康）且 lastAttackerId 指到的敵人還活著 → 回傳他；否則回傳離我最近的活敵人（距離相同取陣列較前面的）；全陣亡或空陣列回傳 null。全程整數百分比，不用小數",
+    "挑戰題陷阱：①攻擊者已陣亡（find 條件漏了 e.alive 會回傳死人）②血量剛好等於門檻（要用 >=）③全部陣亡 ④空陣列 ⑤兩個敵人一樣近（取陣列前面的）且攻擊者 id 根本不在陣列裡。天真解（find 沒檢查 e.alive）基本題全過、卡在 h1、h3（兩題的攻擊者都已陣亡）",
+    "範例錯誤把血量判斷寫反（<= 而不是 >=）：健康時不反擊、低血時反而去追攻擊者，測資 t1、t2 會錯；戰場上槍兵在遠處出手，正確版會回頭反擊槍兵，錯誤版去打近處的黃巾兵，重播看得出騎兵走向不同",
+    "每位學生的血量門檻、敵人位置與攻擊者都不同，而且每版基本題的正解 id 與它在陣列中的位置都互異（題組 vN），舉手時請他們指給你看測資面板右上角的「題組 vN」",
+    "本關是期中幽靈關：基本題全過後可提交 AI 參戰。困難戰場是 1 對 1 點對稱鏡像競技場（雙方同樣的騎兵），1 AP 一定輸、2 AP 以上才贏；學生的 onDamaged 與 pickRetaliateTarget 在 1 對 1 時結果與單純打最近敵人相同，鏡像對戰靠 AP 與走位決勝",
+    "生命週期回呼（onDamaged）一律用 function 宣告，不要寫成箭頭函式或變數；兩個事件互斥：目標被這一擊打倒時不會觸發 onDamaged（此關不教 onEnemyDefeated）"
+  ],
+  "starterCode": "// 任務：決定這一回合要反擊（或鎖定）哪一個敵人，回傳那個敵人；沒有目標就回傳 null。\n// 規則：\n//   1. me 是我自己、enemies 是敵人陣列（每個元素 { id, x, y, hp, alive }）、lastAttackerId 是「最近攻擊我的敵人 id」（還沒被打過是 null）\n//   2. lowHpPercent 是整數百分比（例如 {{pct}} 代表 {{pct}}%）。血量夠健康的條件：me.hp * 100 >= me.maxHp * lowHpPercent\n//      （剛好等於也算健康；全程用整數，不要寫小數）\n//   3. 健康，而且最近攻擊我的敵人還活著 → 優先回傳他（反擊！）\n//   4. 否則（血太低、沒人打過我、或那個敵人已經陣亡）→ 回傳離我最近的活敵人；距離一樣近就回傳陣列裡比較前面的\n//   5. 敵人全部陣亡或陣列是空的 → 回傳 null\n// 範例：最大血量 {{mx}}、lowHpPercent {{pct}} → 血量 {{need}} 以上算健康，{{need}} 以下一格（少 1 點）就算低血\n// 新工具（可查右邊「兵書」分頁）：\n//   onDamaged(info)（已經幫你寫好在下面）、陣列.find(條件函式)\nfunction pickRetaliateTarget(me, enemies, lastAttackerId, lowHpPercent) {\n  // 在這裡決定要回傳哪個敵人（或 null）\n  return null;\n}\n\nlet lastAttackerId = null;\n\nfunction onDamaged(info) {\n  // 被打到（還沒倒下）時，電腦會自動呼叫：這裡不能行動，只能把「是誰打我」記到外面的變數\n  lastAttackerId = info.attacker.id;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const target = pickRetaliateTarget(me, getEnemies(), lastAttackerId, 40);\n  if (target === null) {\n    return;\n  }\n  log(\"反擊目標\", target.id);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+  "params": {
+    "pct": 40,
+    "mx": 20,
+    "need": 8
+  },
+  "toolbox": {
+    "new": [
+      "syntax-onDamaged",
+      "method-find"
+    ],
+    "review": [
+      "fn-attack",
+      "fn-distance",
+      "fn-getEnemies",
+      "fn-getSelf",
+      "fn-log",
+      "fn-moveTo",
+      "op-and",
+      "op-assign",
+      "op-eq",
+      "op-gte",
+      "op-increment",
+      "op-lt",
+      "op-lte",
+      "op-mul",
+      "op-or",
+      "prop-alive",
+      "prop-hp",
+      "prop-id",
+      "prop-length",
+      "prop-maxHp",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "syntax-array-index",
+      "syntax-arrow",
+      "syntax-comment",
+      "syntax-const",
+      "syntax-dot",
+      "syntax-else",
+      "syntax-for",
+      "syntax-function",
+      "syntax-if",
+      "syntax-let",
+      "syntax-onturn",
+      "syntax-parameter",
+      "syntax-return",
+      "value-null",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "pickRetaliateTarget",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "我 HP 14／20（門檻 40% = 8），攻擊我的是 slime-03；slime-01 距離 4、slime-02 距離 8、slime-03 距離 7、slime-04 距離 3 → 健康，反擊 slime-03",
+        "args": [
+          {
+            "x": 9,
+            "y": 5,
+            "hp": 14,
+            "maxHp": 20,
+            "range": 2
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 11,
+              "y": 7,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 1,
+              "y": 5,
+              "hp": 5,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 2,
+              "y": 5,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "x": 6,
+              "y": 5,
+              "hp": 9,
+              "alive": true
+            }
+          ],
+          "slime-03",
+          40
+        ],
+        "expected": {
+          "id": "slime-03",
+          "x": 2,
+          "y": 5,
+          "hp": 3,
+          "alive": true
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "我 HP 2／20（門檻 40% = 8），血太低不反擊（攻擊我的是 slime-03）；slime-01 距離 2、slime-02 距離 7、slime-03 距離 8、slime-04 距離 6 → 改打最近的 slime-01",
+        "args": [
+          {
+            "x": 9,
+            "y": 5,
+            "hp": 2,
+            "maxHp": 20,
+            "range": 2
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 7,
+              "y": 5,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 14,
+              "y": 3,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 3,
+              "y": 7,
+              "hp": 7,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "x": 14,
+              "y": 4,
+              "hp": 4,
+              "alive": true
+            }
+          ],
+          "slime-03",
+          40
+        ],
+        "expected": {
+          "id": "slime-01",
+          "x": 7,
+          "y": 5,
+          "hp": 9,
+          "alive": true
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "我 HP 13／20（門檻 40% = 8），還沒有人打過我（null）；slime-01 距離 6、slime-02 距離 3、slime-03 距離 2、slime-04 距離 1 → 打最近的 slime-04",
+        "args": [
+          {
+            "x": 9,
+            "y": 5,
+            "hp": 13,
+            "maxHp": 20,
+            "range": 1
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 4,
+              "y": 4,
+              "hp": 5,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 9,
+              "y": 8,
+              "hp": 6,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 9,
+              "y": 7,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-04",
+              "x": 9,
+              "y": 4,
+              "hp": 6,
+              "alive": true
+            }
+          ],
+          null,
+          40
+        ],
+        "expected": {
+          "id": "slime-04",
+          "x": 9,
+          "y": 4,
+          "hp": 6,
+          "alive": true
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "我 HP 11／20（門檻 40% = 8），攻擊我的 slime-01 已經陣亡；slime-01 距離 1（已陣亡）、slime-02 距離 3、slime-03 距離 4 → 改打最近的活敵人 slime-02",
+        "args": [
+          {
+            "x": 9,
+            "y": 5,
+            "hp": 11,
+            "maxHp": 20,
+            "range": 1
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 8,
+              "y": 5,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "slime-02",
+              "x": 9,
+              "y": 2,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 9,
+              "y": 9,
+              "hp": 3,
+              "alive": true
+            }
+          ],
+          "slime-01",
+          40
+        ],
+        "expected": {
+          "id": "slime-02",
+          "x": 9,
+          "y": 2,
+          "hp": 9,
+          "alive": true
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "我 HP 8／20（門檻 40% = 8） 剛好等於門檻，攻擊我的是 slime-03；slime-01 距離 3、slime-02 距離 1、slime-03 距離 8 → 算健康，反擊 slime-03",
+        "args": [
+          {
+            "x": 9,
+            "y": 5,
+            "hp": 8,
+            "maxHp": 20,
+            "range": 1
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 11,
+              "y": 6,
+              "hp": 9,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 8,
+              "y": 5,
+              "hp": 4,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 4,
+              "y": 8,
+              "hp": 6,
+              "alive": true
+            }
+          ],
+          "slime-03",
+          40
+        ],
+        "expected": {
+          "id": "slime-03",
+          "x": 4,
+          "y": 8,
+          "hp": 6,
+          "alive": true
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "敵人全部陣亡 → 回傳 null（slime-01 距離 1（已陣亡）、slime-02 距離 8（已陣亡）、slime-03 距離 2（已陣亡））",
+        "args": [
+          {
+            "x": 9,
+            "y": 5,
+            "hp": 11,
+            "maxHp": 20,
+            "range": 1
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 8,
+              "y": 5,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "slime-02",
+              "x": 9,
+              "y": 13,
+              "hp": 0,
+              "alive": false
+            },
+            {
+              "id": "slime-03",
+              "x": 10,
+              "y": 6,
+              "hp": 0,
+              "alive": false
+            }
+          ],
+          "slime-02",
+          40
+        ],
+        "expected": null,
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "敵人陣列是空的 → 回傳 null",
+        "args": [
+          {
+            "x": 9,
+            "y": 5,
+            "hp": 10,
+            "maxHp": 20,
+            "range": 2
+          },
+          [],
+          null,
+          40
+        ],
+        "expected": null,
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "我 HP 13／20（門檻 40% = 8），攻擊我的 ghost-99 不在陣列裡；slime-01 距離 3、slime-02 距離 2、slime-03 距離 2（兩個活敵人一樣近）→ 陣列較前面的 slime-02",
+        "args": [
+          {
+            "x": 9,
+            "y": 5,
+            "hp": 13,
+            "maxHp": 20,
+            "range": 1
+          },
+          [
+            {
+              "id": "slime-01",
+              "x": 8,
+              "y": 3,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-02",
+              "x": 10,
+              "y": 4,
+              "hp": 3,
+              "alive": true
+            },
+            {
+              "id": "slime-03",
+              "x": 9,
+              "y": 3,
+              "hp": 7,
+              "alive": true
+            }
+          ],
+          "ghost-99",
+          40
+        ],
+        "expected": {
+          "id": "slime-02",
+          "x": 10,
+          "y": 4,
+          "hp": 3,
+          "alive": true
+        },
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "pct": 50,
+          "mx": 30,
+          "need": 15
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 18／30（門檻 50% = 15），攻擊我的是 archer-02；archer-01 距離 7、archer-02 距離 5、archer-03 距離 3、archer-04 距離 6 → 健康，反擊 archer-02",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 18,
+                "maxHp": 30,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 10,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 3,
+                  "y": 3,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 4,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 7,
+                  "y": 10,
+                  "hp": 8,
+                  "alive": true
+                }
+              ],
+              "archer-02",
+              50
+            ],
+            "expected": {
+              "id": "archer-02",
+              "x": 3,
+              "y": 3,
+              "hp": 4,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 5／30（門檻 50% = 15），血太低不反擊（攻擊我的是 archer-02）；archer-01 距離 9、archer-02 距離 7、archer-03 距離 8、archer-04 距離 2 → 改打最近的 archer-04",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 5,
+                "maxHp": 30,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 4,
+                  "y": 12,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 12,
+                  "y": 4,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 11,
+                  "y": 8,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 5,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              "archer-02",
+              50
+            ],
+            "expected": {
+              "id": "archer-04",
+              "x": 5,
+              "y": 6,
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 20／30（門檻 50% = 15），還沒有人打過我（null）；archer-01 距離 3、archer-02 距離 6、archer-03 距離 7、archer-04 距離 8 → 打最近的 archer-01",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 20,
+                "maxHp": 30,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 5,
+                  "y": 3,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 8,
+                  "y": 1,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 3,
+                  "y": 9,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 6,
+                  "y": 13,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              null,
+              50
+            ],
+            "expected": {
+              "id": "archer-01",
+              "x": 5,
+              "y": 3,
+              "hp": 9,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 17／30（門檻 50% = 15），攻擊我的 archer-01 已經陣亡；archer-01 距離 1（已陣亡）、archer-02 距離 7、archer-03 距離 2 → 改打最近的活敵人 archer-03",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 17,
+                "maxHp": 30,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "x": 13,
+                  "y": 5,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              "archer-01",
+              50
+            ],
+            "expected": {
+              "id": "archer-03",
+              "x": 7,
+              "y": 6,
+              "hp": 4,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 15／30（門檻 50% = 15） 剛好等於門檻，攻擊我的是 archer-01；archer-01 距離 4、archer-02 距離 1、archer-03 距離 2 → 算健康，反擊 archer-01",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 15,
+                "maxHp": 30,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 9,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              "archer-01",
+              50
+            ],
+            "expected": {
+              "id": "archer-01",
+              "x": 6,
+              "y": 9,
+              "hp": 4,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人全部陣亡 → 回傳 null（archer-01 距離 3（已陣亡）、archer-02 距離 6（已陣亡）、archer-03 距離 9（已陣亡））",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 21,
+                "maxHp": 30,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 9,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "x": 3,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "x": 7,
+                  "y": 13,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              "archer-02",
+              50
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人陣列是空的 → 回傳 null",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 17,
+                "maxHp": 30,
+                "range": 2
+              },
+              [],
+              null,
+              50
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 21／30（門檻 50% = 15），攻擊我的 ghost-99 不在陣列裡；archer-01 距離 6、archer-02 距離 2、archer-03 距離 2（兩個活敵人一樣近）→ 陣列較前面的 archer-02",
+            "args": [
+              {
+                "x": 6,
+                "y": 5,
+                "hp": 21,
+                "maxHp": 30,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 2,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              "ghost-99",
+              50
+            ],
+            "expected": {
+              "id": "archer-02",
+              "x": 7,
+              "y": 4,
+              "hp": 9,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "pct": 25,
+          "mx": 40,
+          "need": 10
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 13／40（門檻 25% = 10），攻擊我的是 knight-04；knight-01 距離 3、knight-02 距離 6、knight-03 距離 10、knight-04 距離 7 → 健康，反擊 knight-04",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 13,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 1,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 13,
+                  "y": 1,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 0,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              "knight-04",
+              25
+            ],
+            "expected": {
+              "id": "knight-04",
+              "x": 0,
+              "y": 5,
+              "hp": 9,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 9／40（門檻 25% = 10），血太低不反擊（攻擊我的是 knight-04）；knight-01 距離 7、knight-02 距離 2、knight-03 距離 6、knight-04 距離 5 → 改打最近的 knight-02",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 9,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 14,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 13,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 2,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              "knight-04",
+              25
+            ],
+            "expected": {
+              "id": "knight-02",
+              "x": 8,
+              "y": 6,
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 16／40（門檻 25% = 10），還沒有人打過我（null）；knight-01 距離 5、knight-02 距離 2、knight-03 距離 1、knight-04 距離 4 → 打最近的 knight-03",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 16,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 10,
+                  "y": 3,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 7,
+                  "y": 1,
+                  "hp": 8,
+                  "alive": true
+                }
+              ],
+              null,
+              25
+            ],
+            "expected": {
+              "id": "knight-03",
+              "x": 8,
+              "y": 5,
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 16／40（門檻 25% = 10），攻擊我的 knight-01 已經陣亡；knight-01 距離 2（已陣亡）、knight-02 距離 4、knight-03 距離 8 → 改打最近的活敵人 knight-02",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 16,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 9,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-02",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 1,
+                  "y": 7,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              "knight-01",
+              25
+            ],
+            "expected": {
+              "id": "knight-02",
+              "x": 6,
+              "y": 2,
+              "hp": 5,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 10／40（門檻 25% = 10） 剛好等於門檻，攻擊我的是 knight-03；knight-01 距離 8、knight-02 距離 1、knight-03 距離 4 → 算健康，反擊 knight-03",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 10,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 15,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 7,
+                  "y": 9,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              "knight-03",
+              25
+            ],
+            "expected": {
+              "id": "knight-03",
+              "x": 7,
+              "y": 9,
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人全部陣亡 → 回傳 null（knight-01 距離 1（已陣亡）、knight-02 距離 6（已陣亡）、knight-03 距離 5（已陣亡））",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 14,
+                "maxHp": 40,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 7,
+                  "y": 4,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-02",
+                  "x": 13,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-03",
+                  "x": 9,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              "knight-02",
+              25
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人陣列是空的 → 回傳 null",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 16,
+                "maxHp": 40,
+                "range": 2
+              },
+              [],
+              null,
+              25
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 12／40（門檻 25% = 10），攻擊我的 ghost-99 不在陣列裡；knight-01 距離 8、knight-02 距離 2、knight-03 距離 2（兩個活敵人一樣近）→ 陣列較前面的 knight-02",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 12,
+                "maxHp": 40,
+                "range": 1
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 14,
+                  "y": 6,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 9,
+                  "y": 5,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              "ghost-99",
+              25
+            ],
+            "expected": {
+              "id": "knight-02",
+              "x": 8,
+              "y": 4,
+              "hp": 5,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "pct": 30,
+          "mx": 20,
+          "need": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 8／20（門檻 30% = 6），攻擊我的是 slime-01；slime-01 距離 4、slime-02 距離 1、slime-03 距離 6、slime-04 距離 2 → 健康，反擊 slime-01",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 8,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 11,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              "slime-01",
+              30
+            ],
+            "expected": {
+              "id": "slime-01",
+              "x": 6,
+              "y": 2,
+              "hp": 9,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 5／20（門檻 30% = 6），血太低不反擊（攻擊我的是 slime-01）；slime-01 距離 2、slime-02 距離 6、slime-03 距離 1、slime-04 距離 8 → 改打最近的 slime-03",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 5,
+                "maxHp": 20,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 5,
+                  "y": 1,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 7,
+                  "y": 13,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              "slime-01",
+              30
+            ],
+            "expected": {
+              "id": "slime-03",
+              "x": 8,
+              "y": 5,
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 10／20（門檻 30% = 6），還沒有人打過我（null）；slime-01 距離 3、slime-02 距離 1、slime-03 距離 2、slime-04 距離 4 → 打最近的 slime-02",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 10,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 6,
+                  "y": 5,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 6,
+                  "y": 4,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              null,
+              30
+            ],
+            "expected": {
+              "id": "slime-02",
+              "x": 6,
+              "y": 5,
+              "hp": 5,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 9／20（門檻 30% = 6），攻擊我的 slime-01 已經陣亡；slime-01 距離 3（已陣亡）、slime-02 距離 7、slime-03 距離 5 → 改打最近的活敵人 slime-03",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 9,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "x": 0,
+                  "y": 5,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 9,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              "slime-01",
+              30
+            ],
+            "expected": {
+              "id": "slime-03",
+              "x": 8,
+              "y": 9,
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 6／20（門檻 30% = 6） 剛好等於門檻，攻擊我的是 slime-01；slime-01 距離 4、slime-02 距離 2、slime-03 距離 3 → 算健康，反擊 slime-01",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 6,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 2,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 6,
+                  "y": 3,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              "slime-01",
+              30
+            ],
+            "expected": {
+              "id": "slime-01",
+              "x": 8,
+              "y": 2,
+              "hp": 8,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人全部陣亡 → 回傳 null（slime-01 距離 2（已陣亡）、slime-02 距離 8（已陣亡）、slime-03 距離 9（已陣亡））",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 9,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 9,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "x": 7,
+                  "y": 13,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "x": 10,
+                  "y": 11,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              "slime-02",
+              30
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人陣列是空的 → 回傳 null",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 11,
+                "maxHp": 20,
+                "range": 1
+              },
+              [],
+              null,
+              30
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 11／20（門檻 30% = 6），攻擊我的 ghost-99 不在陣列裡；slime-01 距離 5、slime-02 距離 3、slime-03 距離 3（兩個活敵人一樣近）→ 陣列較前面的 slime-02",
+            "args": [
+              {
+                "x": 7,
+                "y": 5,
+                "hp": 11,
+                "maxHp": 20,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 2,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 5,
+                  "y": 4,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              "ghost-99",
+              30
+            ],
+            "expected": {
+              "id": "slime-02",
+              "x": 4,
+              "y": 5,
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "pct": 40,
+          "mx": 25,
+          "need": 10
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 15／25（門檻 40% = 10），攻擊我的是 archer-03；archer-01 距離 7、archer-02 距離 9、archer-03 距離 3、archer-04 距離 2 → 健康，反擊 archer-03",
+            "args": [
+              {
+                "x": 8,
+                "y": 7,
+                "hp": 15,
+                "maxHp": 25,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 8,
+                  "y": 14,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 4,
+                  "y": 12,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 9,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              "archer-03",
+              40
+            ],
+            "expected": {
+              "id": "archer-03",
+              "x": 9,
+              "y": 5,
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 4／25（門檻 40% = 10），血太低不反擊（攻擊我的是 archer-02）；archer-01 距離 8、archer-02 距離 3、archer-03 距離 5、archer-04 距離 1 → 改打最近的 archer-04",
+            "args": [
+              {
+                "x": 8,
+                "y": 7,
+                "hp": 4,
+                "maxHp": 25,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 6,
+                  "y": 13,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 8,
+                  "y": 12,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 8,
+                  "y": 6,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              "archer-02",
+              40
+            ],
+            "expected": {
+              "id": "archer-04",
+              "x": 8,
+              "y": 6,
+              "hp": 9,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 16／25（門檻 40% = 10），還沒有人打過我（null）；archer-01 距離 10、archer-02 距離 3、archer-03 距離 7、archer-04 距離 4 → 打最近的 archer-02",
+            "args": [
+              {
+                "x": 8,
+                "y": 7,
+                "hp": 16,
+                "maxHp": 25,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 17,
+                  "y": 6,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 9,
+                  "y": 9,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 8,
+                  "y": 14,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-04",
+                  "x": 8,
+                  "y": 11,
+                  "hp": 8,
+                  "alive": true
+                }
+              ],
+              null,
+              40
+            ],
+            "expected": {
+              "id": "archer-02",
+              "x": 9,
+              "y": 9,
+              "hp": 5,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 14／25（門檻 40% = 10），攻擊我的 archer-01 已經陣亡；archer-01 距離 3（已陣亡）、archer-02 距離 4、archer-03 距離 5 → 改打最近的活敵人 archer-02",
+            "args": [
+              {
+                "x": 8,
+                "y": 7,
+                "hp": 14,
+                "maxHp": 25,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 11,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "x": 9,
+                  "y": 4,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 11,
+                  "y": 9,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              "archer-01",
+              40
+            ],
+            "expected": {
+              "id": "archer-02",
+              "x": 9,
+              "y": 4,
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 10／25（門檻 40% = 10） 剛好等於門檻，攻擊我的是 archer-03；archer-01 距離 7、archer-02 距離 2、archer-03 距離 3 → 算健康，反擊 archer-03",
+            "args": [
+              {
+                "x": 8,
+                "y": 7,
+                "hp": 10,
+                "maxHp": 25,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 13,
+                  "y": 9,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 7,
+                  "y": 6,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 9,
+                  "y": 5,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              "archer-03",
+              40
+            ],
+            "expected": {
+              "id": "archer-03",
+              "x": 9,
+              "y": 5,
+              "hp": 4,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人全部陣亡 → 回傳 null（archer-01 距離 2（已陣亡）、archer-02 距離 9（已陣亡）、archer-03 距離 5（已陣亡））",
+            "args": [
+              {
+                "x": 8,
+                "y": 7,
+                "hp": 16,
+                "maxHp": 25,
+                "range": 2
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-02",
+                  "x": 6,
+                  "y": 0,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "archer-03",
+                  "x": 13,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              "archer-02",
+              40
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人陣列是空的 → 回傳 null",
+            "args": [
+              {
+                "x": 8,
+                "y": 7,
+                "hp": 13,
+                "maxHp": 25,
+                "range": 1
+              },
+              [],
+              null,
+              40
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 13／25（門檻 40% = 10），攻擊我的 ghost-99 不在陣列裡；archer-01 距離 6、archer-02 距離 1、archer-03 距離 1（兩個活敵人一樣近）→ 陣列較前面的 archer-02",
+            "args": [
+              {
+                "x": 8,
+                "y": 7,
+                "hp": 13,
+                "maxHp": 25,
+                "range": 1
+              },
+              [
+                {
+                  "id": "archer-01",
+                  "x": 8,
+                  "y": 1,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "archer-02",
+                  "x": 8,
+                  "y": 8,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "archer-03",
+                  "x": 9,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              "ghost-99",
+              40
+            ],
+            "expected": {
+              "id": "archer-02",
+              "x": 8,
+              "y": 8,
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "pct": 30,
+          "mx": 50,
+          "need": 15
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 17／50（門檻 30% = 15），攻擊我的是 knight-02；knight-01 距離 5、knight-02 距離 3、knight-03 距離 1、knight-04 距離 4 → 健康，反擊 knight-02",
+            "args": [
+              {
+                "x": 9,
+                "y": 8,
+                "hp": 17,
+                "maxHp": 50,
+                "range": 1
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 11,
+                  "y": 5,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 9,
+                  "y": 9,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 6,
+                  "y": 9,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              "knight-02",
+              30
+            ],
+            "expected": {
+              "id": "knight-02",
+              "x": 7,
+              "y": 7,
+              "hp": 6,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 9／50（門檻 30% = 15），血太低不反擊（攻擊我的是 knight-03）；knight-01 距離 2、knight-02 距離 6、knight-03 距離 3、knight-04 距離 7 → 改打最近的 knight-01",
+            "args": [
+              {
+                "x": 9,
+                "y": 8,
+                "hp": 9,
+                "maxHp": 50,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 10,
+                  "y": 3,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 8,
+                  "y": 10,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 2,
+                  "y": 8,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              "knight-03",
+              30
+            ],
+            "expected": {
+              "id": "knight-01",
+              "x": 9,
+              "y": 6,
+              "hp": 8,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 19／50（門檻 30% = 15），還沒有人打過我（null）；knight-01 距離 4、knight-02 距離 5、knight-03 距離 3、knight-04 距離 7 → 打最近的 knight-03",
+            "args": [
+              {
+                "x": 9,
+                "y": 8,
+                "hp": 19,
+                "maxHp": 50,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 9,
+                  "y": 12,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 9,
+                  "y": 13,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 8,
+                  "y": 10,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-04",
+                  "x": 5,
+                  "y": 5,
+                  "hp": 6,
+                  "alive": true
+                }
+              ],
+              null,
+              30
+            ],
+            "expected": {
+              "id": "knight-03",
+              "x": 8,
+              "y": 10,
+              "hp": 6,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 19／50（門檻 30% = 15），攻擊我的 knight-01 已經陣亡；knight-01 距離 2（已陣亡）、knight-02 距離 9、knight-03 距離 4 → 改打最近的活敵人 knight-03",
+            "args": [
+              {
+                "x": 9,
+                "y": 8,
+                "hp": 19,
+                "maxHp": 50,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-02",
+                  "x": 15,
+                  "y": 11,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 6,
+                  "y": 7,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              "knight-01",
+              30
+            ],
+            "expected": {
+              "id": "knight-03",
+              "x": 6,
+              "y": 7,
+              "hp": 4,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 15／50（門檻 30% = 15） 剛好等於門檻，攻擊我的是 knight-01；knight-01 距離 5、knight-02 距離 2、knight-03 距離 9 → 算健康，反擊 knight-01",
+            "args": [
+              {
+                "x": 9,
+                "y": 8,
+                "hp": 15,
+                "maxHp": 50,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 9,
+                  "y": 6,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 6,
+                  "y": 2,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              "knight-01",
+              30
+            ],
+            "expected": {
+              "id": "knight-01",
+              "x": 8,
+              "y": 4,
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人全部陣亡 → 回傳 null（knight-01 距離 1（已陣亡）、knight-02 距離 4（已陣亡）、knight-03 距離 8（已陣亡））",
+            "args": [
+              {
+                "x": 9,
+                "y": 8,
+                "hp": 17,
+                "maxHp": 50,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 9,
+                  "y": 7,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-02",
+                  "x": 9,
+                  "y": 12,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "knight-03",
+                  "x": 4,
+                  "y": 5,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              "knight-02",
+              30
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人陣列是空的 → 回傳 null",
+            "args": [
+              {
+                "x": 9,
+                "y": 8,
+                "hp": 18,
+                "maxHp": 50,
+                "range": 2
+              },
+              [],
+              null,
+              30
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 19／50（門檻 30% = 15），攻擊我的 ghost-99 不在陣列裡；knight-01 距離 7、knight-02 距離 1、knight-03 距離 1（兩個活敵人一樣近）→ 陣列較前面的 knight-02",
+            "args": [
+              {
+                "x": 9,
+                "y": 8,
+                "hp": 19,
+                "maxHp": 50,
+                "range": 2
+              },
+              [
+                {
+                  "id": "knight-01",
+                  "x": 11,
+                  "y": 13,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "knight-02",
+                  "x": 9,
+                  "y": 7,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "knight-03",
+                  "x": 8,
+                  "y": 8,
+                  "hp": 7,
+                  "alive": true
+                }
+              ],
+              "ghost-99",
+              30
+            ],
+            "expected": {
+              "id": "knight-02",
+              "x": 9,
+              "y": 7,
+              "hp": 9,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "pct": 25,
+          "mx": 24,
+          "need": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "我 HP 11／24（門檻 25% = 6），攻擊我的是 slime-04；slime-01 距離 1、slime-02 距離 4、slime-03 距離 2、slime-04 距離 3 → 健康，反擊 slime-04",
+            "args": [
+              {
+                "x": 8,
+                "y": 8,
+                "hp": 11,
+                "maxHp": 24,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 9,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 5,
+                  "y": 7,
+                  "hp": 9,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 10,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 10,
+                  "y": 9,
+                  "hp": 4,
+                  "alive": true
+                }
+              ],
+              "slime-04",
+              25
+            ],
+            "expected": {
+              "id": "slime-04",
+              "x": 10,
+              "y": 9,
+              "hp": 4,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "我 HP 1／24（門檻 25% = 6），血太低不反擊（攻擊我的是 slime-01）；slime-01 距離 8、slime-02 距離 9、slime-03 距離 2、slime-04 距離 4 → 改打最近的 slime-03",
+            "args": [
+              {
+                "x": 8,
+                "y": 8,
+                "hp": 1,
+                "maxHp": 24,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 16,
+                  "y": 8,
+                  "hp": 4,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 17,
+                  "y": 8,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 9,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 7,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              "slime-01",
+              25
+            ],
+            "expected": {
+              "id": "slime-03",
+              "x": 7,
+              "y": 9,
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "我 HP 9／24（門檻 25% = 6），還沒有人打過我（null）；slime-01 距離 1、slime-02 距離 4、slime-03 距離 3、slime-04 距離 8 → 打最近的 slime-01",
+            "args": [
+              {
+                "x": 8,
+                "y": 8,
+                "hp": 9,
+                "maxHp": 24,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 7,
+                  "y": 8,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 12,
+                  "hp": 8,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 11,
+                  "y": 8,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-04",
+                  "x": 7,
+                  "y": 15,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              null,
+              25
+            ],
+            "expected": {
+              "id": "slime-01",
+              "x": 7,
+              "y": 8,
+              "hp": 7,
+              "alive": true
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "我 HP 9／24（門檻 25% = 6），攻擊我的 slime-01 已經陣亡；slime-01 距離 2（已陣亡）、slime-02 距離 7、slime-03 距離 5 → 改打最近的活敵人 slime-03",
+            "args": [
+              {
+                "x": 8,
+                "y": 8,
+                "hp": 9,
+                "maxHp": 24,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 6,
+                  "y": 8,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 15,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 13,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              "slime-01",
+              25
+            ],
+            "expected": {
+              "id": "slime-03",
+              "x": 8,
+              "y": 13,
+              "hp": 3,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "我 HP 6／24（門檻 25% = 6） 剛好等於門檻，攻擊我的是 slime-03；slime-01 距離 4、slime-02 距離 2、slime-03 距離 3 → 算健康，反擊 slime-03",
+            "args": [
+              {
+                "x": 8,
+                "y": 8,
+                "hp": 6,
+                "maxHp": 24,
+                "range": 2
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 8,
+                  "y": 4,
+                  "hp": 7,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 10,
+                  "hp": 6,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 5,
+                  "hp": 9,
+                  "alive": true
+                }
+              ],
+              "slime-03",
+              25
+            ],
+            "expected": {
+              "id": "slime-03",
+              "x": 8,
+              "y": 5,
+              "hp": 9,
+              "alive": true
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "敵人全部陣亡 → 回傳 null（slime-01 距離 2（已陣亡）、slime-02 距離 7（已陣亡）、slime-03 距離 5（已陣亡））",
+            "args": [
+              {
+                "x": 8,
+                "y": 8,
+                "hp": 9,
+                "maxHp": 24,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 9,
+                  "y": 9,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-02",
+                  "x": 4,
+                  "y": 11,
+                  "hp": 0,
+                  "alive": false
+                },
+                {
+                  "id": "slime-03",
+                  "x": 8,
+                  "y": 3,
+                  "hp": 0,
+                  "alive": false
+                }
+              ],
+              "slime-02",
+              25
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "敵人陣列是空的 → 回傳 null",
+            "args": [
+              {
+                "x": 8,
+                "y": 8,
+                "hp": 10,
+                "maxHp": 24,
+                "range": 2
+              },
+              [],
+              null,
+              25
+            ],
+            "expected": null,
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "我 HP 9／24（門檻 25% = 6），攻擊我的 ghost-99 不在陣列裡；slime-01 距離 7、slime-02 距離 2、slime-03 距離 2（兩個活敵人一樣近）→ 陣列較前面的 slime-02",
+            "args": [
+              {
+                "x": 8,
+                "y": 8,
+                "hp": 9,
+                "maxHp": 24,
+                "range": 1
+              },
+              [
+                {
+                  "id": "slime-01",
+                  "x": 14,
+                  "y": 9,
+                  "hp": 3,
+                  "alive": true
+                },
+                {
+                  "id": "slime-02",
+                  "x": 8,
+                  "y": 10,
+                  "hp": 5,
+                  "alive": true
+                },
+                {
+                  "id": "slime-03",
+                  "x": 7,
+                  "y": 7,
+                  "hp": 3,
+                  "alive": true
+                }
+              ],
+              "ghost-99",
+              25
+            ],
+            "expected": {
+              "id": "slime-02",
+              "x": 8,
+              "y": 10,
+              "hp": 5,
+              "alive": true
+            },
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "被敵人打到時，電腦會自動呼叫一個叫 onDamaged(info) 的函式（它已經幫你寫在下面了）。info 裡有 attacker（攻擊者）、damage（傷害）等資料。這個函式裡不能移動或攻擊，只能把資訊記在函式外面的變數，留給 onTurn 使用。\n語法示範（累計傷害，不是這題的寫法）：let totalHurt = 0; function onDamaged(info) { totalHurt = totalHurt + info.damage; }\n陣列有個方法叫 find：交給它一個判斷函式，它會回傳「第一個符合條件的元素」；一個都沒有就得到 undefined（在 if 裡當作「沒有」）。範例（裝備欄，不是這題的寫法）：gear.find((g) => g.name === wanted)。\n這題的重點是「先判斷血量夠不夠健康」：血量比例的比較要用整數乘法，不要用小數除法。\n範例：最大血量 {{mx}}、lowHpPercent {{pct}} → 血量 {{need}} 以上算健康；健康而且攻擊我的敵人還活著，就反擊他。",
+    "pseudo": "1. 先檢查血量夠不夠健康：me.hp * 100 >= me.maxHp * lowHpPercent\n2. 如果健康：用 enemies.find 找出「id 等於 lastAttackerId 而且還活著」的敵人\n   - 找得到（結果有東西）→ return 這個敵人（反擊）\n3. 否則：用 for 走訪 enemies，找出離我最近的活敵人（盒子 nearest 一開始是 null；距離一樣近時不要換，才會留下陣列較前面的）\n4. return nearest（全陣亡或空陣列時，nearest 還是 null）",
+    "fillIn": "if (me.hp * 100 >= ____) {\n  const attacker = enemies.find((e) => e.id === lastAttackerId && e.alive);\n  if (attacker) {\n    return attacker;\n  }\n}"
+  },
+  "skeleton": {
+    "code": "function pickRetaliateTarget(me, enemies, lastAttackerId, lowHpPercent) {\n  if (me.hp * 100 >= /*__*/) {\n    const attacker = enemies.find((e) => e.id === lastAttackerId && e.alive);\n    if (attacker) {\n      return attacker;\n    }\n  }\n  let nearest = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (nearest === null || distance(me, e) < distance(me, nearest)) {\n        nearest = e;\n      }\n    }\n  }\n  return nearest;\n}\n\nlet lastAttackerId = null;\n\nfunction onDamaged(info) {\n  // 被打到（還沒倒下）時，電腦會自動呼叫：這裡不能行動，只能把「是誰打我」記到外面的變數\n  lastAttackerId = info.attacker.id;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const target = pickRetaliateTarget(me, getEnemies(), lastAttackerId, 40);\n  if (target === null) {\n    return;\n  }\n  log(\"反擊目標\", target.id);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "actionPoints": 1,
+    "blankLine": 2
+  },
+  "sampleBug": {
+    "code": "function pickRetaliateTarget(me, enemies, lastAttackerId, lowHpPercent) {\n  if (me.hp * 100 <= me.maxHp * lowHpPercent) {\n    const attacker = enemies.find((e) => e.id === lastAttackerId && e.alive);\n    if (attacker) {\n      return attacker;\n    }\n  }\n  let nearest = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (nearest === null || distance(me, e) < distance(me, nearest)) {\n        nearest = e;\n      }\n    }\n  }\n  return nearest;\n}\n\nlet lastAttackerId = null;\n\nfunction onDamaged(info) {\n  // 被打到（還沒倒下）時，電腦會自動呼叫：這裡不能行動，只能把「是誰打我」記到外面的變數\n  lastAttackerId = info.attacker.id;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const target = pickRetaliateTarget(me, getEnemies(), lastAttackerId, 40);\n  if (target === null) {\n    return;\n  }\n  log(\"反擊目標\", target.id);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "seed": 2401,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 2,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 14,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 6,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 3,
+          "y": 2
+        },
+        {
+          "id": "spear-01",
+          "name": "黃巾槍兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 3,
+          "range": 2,
+          "move": 1,
+          "x": 4,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 18
+    },
+    "hard": {
+      "board": {
+        "width": 7,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 20,
+          "atk": 4,
+          "range": 1,
+          "move": 1,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "knight-02",
+          "name": "敵軍騎兵",
+          "team": "enemy",
+          "hp": 20,
+          "atk": 4,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 1
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 2,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 24
+    }
+  },
+  "solution": "function pickRetaliateTarget(me, enemies, lastAttackerId, lowHpPercent) {\n  if (me.hp * 100 >= me.maxHp * lowHpPercent) {\n    const attacker = enemies.find((e) => e.id === lastAttackerId && e.alive);\n    if (attacker) {\n      return attacker;\n    }\n  }\n  let nearest = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (nearest === null || distance(me, e) < distance(me, nearest)) {\n        nearest = e;\n      }\n    }\n  }\n  return nearest;\n}\n\nlet lastAttackerId = null;\n\nfunction onDamaged(info) {\n  // 被打到（還沒倒下）時，電腦會自動呼叫：這裡不能行動，只能把「是誰打我」記到外面的變數\n  lastAttackerId = info.attacker.id;\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const target = pickRetaliateTarget(me, getEnemies(), lastAttackerId, 40);\n  if (target === null) {\n    return;\n  }\n  log(\"反擊目標\", target.id);\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else {\n    moveTo(target.x, target.y);\n  }\n}\n"
+}

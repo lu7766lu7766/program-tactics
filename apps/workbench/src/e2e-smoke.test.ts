@@ -18,8 +18,11 @@ const levels = listLevelEntries({ all: true }).map((e) => [e.id, getLevel(e.id) 
 const info = (level: Level, code: string) => ({ classId: 'c101', levelId: level.id, difficulty: 'normal' as const, code, pasteEvents: 0 });
 
 describe('關卡來源', () => {
-  it('index.json 裡 JS 上學期的每一關都在', () => {
-    const wanted = indexedLevels.filter((l) => l.course === 'js' && l.semester === 1).sort((a, b) => a.unit - b.unit).map((l) => l.id);
+  it('index.json 裡 JS 上、下學期的每一關都在', () => {
+    const wanted = indexedLevels
+      .filter((l) => l.course === 'js' && (l.semester === 1 || l.semester === 2))
+      .sort((a, b) => a.semester - b.semester || a.unit - b.unit)
+      .map((l) => l.id);
     expect(wanted.length).toBeGreaterThan(0);
     expect(levels.map(([id]) => id)).toEqual(wanted);
   });

@@ -1,0 +1,1186 @@
+{
+  "schemaVersion": 2,
+  "id": "js-s2-u03",
+  "course": "js",
+  "semester": 2,
+  "unit": 3,
+  "title": "軍書密令",
+  "concept": "try／catch 與 JSON.parse：安全解析軍書裡的 JSON 戰術文字，壞資料退回預設值；並用 onBattleStart() 在開戰前載入戰術",
+  "teacherNotes": [
+    "本關新工具三個：syntax-try-catch、fn-json-parse、syntax-onBattleStart。重點是「外來的文字資料不可信」：JSON.parse 遇到壞格式會丟錯誤，要用 try / catch 接住，再檢查結果對不對",
+    "任務函式 parseTactic(rawJson, fallback)：解析失敗、結果不是物件（null、數字、陣列…）、或欄位缺少／不是整數，都退回 fallback 的對應整數；回傳物件固定只有 focusHp、retreatHp 兩個欄位。整數判斷用 Math.ceil(v) === v（上學期教過的 Math.ceil；\"5\"、5.5、null、true、[5] 都不等於自己的 ceil）",
+    "標準解把兩個欄位各自檢查，所以「陣列、數字、{}」這類合法 JSON 讀 .focusHp 得到 undefined 就自然退回預設；只有 null 讀屬性會當機，必須先擋（if (data !== null)）",
+    "挑戰題陷阱：①null ②合法 JSON 卻不是物件（陣列、數字、字串、true、{}）③欄位型別不對（文字 \"5\"、小數 5.5、null、陣列）④多餘欄位要丟掉 ⑤空字串或只有空白。天真解（沒擋 null）基本題全過、卡在 h1",
+    "範例錯誤只檢查 focusHp，retreatHp 直接照單全收（沒有檢查整數、也沒有退回預設）：測資會錯；戰場上預寫好的軍書故意只寫了 focusHp，漏掉的 retreatHp 變成 undefined，記錄行會印出 undefined，騎兵也因為 me.hp > undefined 永遠是 false 而完全不前進",
+    "onBattleStart() 不能移動或攻擊，只能載入設定；onTurn() 每回合依 tactic 行動：血量 <= focusHp 的殘兵優先集火，我方血量 <= retreatHp 時不再主動前進。生命週期回呼一律用 function 宣告",
+    "每位學生的 JSON 內容、預設值與壞資料種類都不同（題組 vN），舉手時請他們指給你看測資面板右上角的「題組 vN」",
+    "補充：Math.ceil(v) === v 在課堂的 JSON 數值範圍內可以辨識整數；極端溢位（例如 1e999 會變成 Infinity）不在課堂測資範圍內，日後實務上可改用 Number.isInteger。"
+  ],
+  "starterCode": "// 任務：把「軍書」裡的 JSON 戰術文字，安全地變成戰術物件 { focusHp, retreatHp }（兩個欄位都必須是整數）。\n// 規則：\n//   1. rawJson 是一段文字，正常長得像 {\"focusHp\": {{exF}}, \"retreatHp\": {{exR}}}；fallback 是預設戰術，例如 { focusHp: {{fbF}}, retreatHp: {{fbR}} }\n//   2. 文字格式壞掉（JSON.parse 會當機）→ 整份退回 fallback 的數字\n//   3. 解析出來不是物件（例如 null、數字、陣列）→ 也退回 fallback 的數字\n//   4. focusHp 或 retreatHp 缺少、或不是整數（例如 \"5\" 文字、5.5 小數）→ 只有那一個欄位退回 fallback 的數字，另一個照用\n//   5. 回傳的物件只能有 focusHp、retreatHp 這兩個欄位，且都是整數\n// 範例：\n//   rawJson = '{\"focusHp\": {{exF}}, \"retreatHp\": {{exR}}}' → { focusHp: {{exF}}, retreatHp: {{exR}} }\n//   rawJson = '{focusHp: {{exF}}'（格式壞了）→ 退回 fallback → { focusHp: {{fbF}}, retreatHp: {{fbR}} }\n// 新工具（可查右邊「兵書」分頁）：\n//   try { … } catch (err) { … }、JSON.parse(文字)、onBattleStart()、Math.ceil（判斷整數）\nfunction parseTactic(rawJson, fallback) {\n  // 在這裡用 try / catch 包住 JSON.parse，再把結果整理成戰術物件 return 出去\n  return { focusHp: 0, retreatHp: 0 };\n}\n\n// 軍書：用 JSON 文字寫成的戰術（這裡故意漏寫 retreatHp，要靠 fallback 補上）\nconst RAW_TACTIC = '{\"focusHp\": 6}';\nlet tactic = { focusHp: 0, retreatHp: 0 };\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：載入戰術，之後 onTurn 每回合都照它行動\n  tactic = parseTactic(RAW_TACTIC, { focusHp: 5, retreatHp: 4 });\n  log(\"載入戰術\", tactic.focusHp, tactic.retreatHp);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  // target：預設打第一個活敵人；focus：血量 <= focusHp 的殘兵，優先集火\n  let target = null;\n  let focus = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (target === null) {\n        target = e;\n      }\n      if (focus === null && e.hp <= tactic.focusHp) {\n        focus = e;\n      }\n    }\n  }\n  if (focus !== null) {\n    target = focus;\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else if (me.hp > tactic.retreatHp) {\n    // 血量剩 retreatHp 以下就不再主動前進，站穩等敵人過來\n    moveTo(target.x, target.y);\n  }\n}\n",
+  "params": {
+    "exF": 6,
+    "exR": 3,
+    "fbF": 5,
+    "fbR": 4
+  },
+  "toolbox": {
+    "new": [
+      "syntax-try-catch",
+      "fn-json-parse",
+      "syntax-onBattleStart"
+    ],
+    "review": [
+      "fn-attack",
+      "fn-distance",
+      "fn-getEnemies",
+      "fn-getSelf",
+      "fn-log",
+      "fn-math-ceil",
+      "fn-moveTo",
+      "op-and",
+      "op-assign",
+      "op-eq",
+      "op-gt",
+      "op-increment",
+      "op-lt",
+      "op-lte",
+      "op-neq",
+      "prop-alive",
+      "prop-hp",
+      "prop-length",
+      "prop-range",
+      "prop-x",
+      "prop-y",
+      "syntax-array-index",
+      "syntax-comment",
+      "syntax-const",
+      "syntax-dot",
+      "syntax-else-if",
+      "syntax-for",
+      "syntax-function",
+      "syntax-if",
+      "syntax-let",
+      "syntax-object-literal",
+      "syntax-onturn",
+      "syntax-parameter",
+      "syntax-return",
+      "value-null",
+      "value-number",
+      "value-string"
+    ]
+  },
+  "task": {
+    "functionName": "parseTactic",
+    "tests": [
+      {
+        "id": "t1",
+        "label": "軍書 {\"focusHp\": 3, \"retreatHp\": 2} 格式完整 → { focusHp: 3, retreatHp: 2 }",
+        "args": [
+          "{\"focusHp\": 3, \"retreatHp\": 2}",
+          {
+            "focusHp": 5,
+            "retreatHp": 1
+          }
+        ],
+        "expected": {
+          "focusHp": 3,
+          "retreatHp": 2
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t2",
+        "label": "軍書 {focusHp: 9} 格式壞掉，整份退回預設 → { focusHp: 8, retreatHp: 6 }",
+        "args": [
+          "{focusHp: 9}",
+          {
+            "focusHp": 8,
+            "retreatHp": 6
+          }
+        ],
+        "expected": {
+          "focusHp": 8,
+          "retreatHp": 6
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "t3",
+        "label": "軍書 {\"focusHp\": 9} 缺了一個欄位，只有那一欄退回預設 → { focusHp: 9, retreatHp: 1 }",
+        "args": [
+          "{\"focusHp\": 9}",
+          {
+            "focusHp": 8,
+            "retreatHp": 1
+          }
+        ],
+        "expected": {
+          "focusHp": 9,
+          "retreatHp": 1
+        },
+        "tier": "basic"
+      },
+      {
+        "id": "h1",
+        "label": "軍書是 null（JSON 合法，但不是物件）→ 退回預設 { focusHp: 7, retreatHp: 1 }",
+        "args": [
+          "null",
+          {
+            "focusHp": 7,
+            "retreatHp": 1
+          }
+        ],
+        "expected": {
+          "focusHp": 7,
+          "retreatHp": 1
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h2",
+        "label": "軍書 [9, 7] 合法但不是戰術物件 → 退回預設 { focusHp: 7, retreatHp: 1 }",
+        "args": [
+          "[9, 7]",
+          {
+            "focusHp": 7,
+            "retreatHp": 1
+          }
+        ],
+        "expected": {
+          "focusHp": 7,
+          "retreatHp": 1
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h3",
+        "label": "欄位型別不對（不是整數）：{\"focusHp\": \"9\", \"retreatHp\": 7} → 只有壞掉的欄位退回預設 { focusHp: 4, retreatHp: 7 }",
+        "args": [
+          "{\"focusHp\": \"9\", \"retreatHp\": 7}",
+          {
+            "focusHp": 4,
+            "retreatHp": 1
+          }
+        ],
+        "expected": {
+          "focusHp": 4,
+          "retreatHp": 7
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h4",
+        "label": "多餘的欄位要丟掉，只回傳兩個欄位：{\"focusHp\": 3, \"retreatHp\": 2, \"banner\": 71, \"ally\": true} → { focusHp: 3, retreatHp: 2 }",
+        "args": [
+          "{\"focusHp\": 3, \"retreatHp\": 2, \"banner\": 71, \"ally\": true}",
+          {
+            "focusHp": 7,
+            "retreatHp": 1
+          }
+        ],
+        "expected": {
+          "focusHp": 3,
+          "retreatHp": 2
+        },
+        "tier": "hard"
+      },
+      {
+        "id": "h5",
+        "label": "軍書是空字串（JSON.parse 會當機）→ 退回預設 { focusHp: 1, retreatHp: 4 }",
+        "args": [
+          "",
+          {
+            "focusHp": 1,
+            "retreatHp": 4
+          }
+        ],
+        "expected": {
+          "focusHp": 1,
+          "retreatHp": 4
+        },
+        "tier": "hard"
+      }
+    ],
+    "variants": [
+      {
+        "id": "v1",
+        "params": {
+          "exF": 8,
+          "exR": 2,
+          "fbF": 4,
+          "fbR": 6
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "軍書 {\"retreatHp\": 8, \"focusHp\": 7} 格式完整 → { focusHp: 7, retreatHp: 8 }",
+            "args": [
+              "{\"retreatHp\": 8, \"focusHp\": 7}",
+              {
+                "focusHp": 3,
+                "retreatHp": 1
+              }
+            ],
+            "expected": {
+              "focusHp": 7,
+              "retreatHp": 8
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "軍書 {'focusHp': 4} 格式壞掉，整份退回預設 → { focusHp: 5, retreatHp: 5 }",
+            "args": [
+              "{'focusHp': 4}",
+              {
+                "focusHp": 5,
+                "retreatHp": 5
+              }
+            ],
+            "expected": {
+              "focusHp": 5,
+              "retreatHp": 5
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "軍書 {\"retreatHp\": 5} 缺了一個欄位，只有那一欄退回預設 → { focusHp: 8, retreatHp: 5 }",
+            "args": [
+              "{\"retreatHp\": 5}",
+              {
+                "focusHp": 8,
+                "retreatHp": 9
+              }
+            ],
+            "expected": {
+              "focusHp": 8,
+              "retreatHp": 5
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "軍書是 null（JSON 合法，但不是物件）→ 退回預設 { focusHp: 9, retreatHp: 9 }",
+            "args": [
+              "null",
+              {
+                "focusHp": 9,
+                "retreatHp": 9
+              }
+            ],
+            "expected": {
+              "focusHp": 9,
+              "retreatHp": 9
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "軍書 4 合法但不是戰術物件 → 退回預設 { focusHp: 6, retreatHp: 4 }",
+            "args": [
+              "4",
+              {
+                "focusHp": 6,
+                "retreatHp": 4
+              }
+            ],
+            "expected": {
+              "focusHp": 6,
+              "retreatHp": 4
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "欄位型別不對（不是整數）：{\"focusHp\": 4, \"retreatHp\": 5.5} → 只有壞掉的欄位退回預設 { focusHp: 4, retreatHp: 9 }",
+            "args": [
+              "{\"focusHp\": 4, \"retreatHp\": 5.5}",
+              {
+                "focusHp": 2,
+                "retreatHp": 9
+              }
+            ],
+            "expected": {
+              "focusHp": 4,
+              "retreatHp": 9
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "多餘的欄位要丟掉，只回傳兩個欄位：{\"focusHp\": 7, \"retreatHp\": 8, \"banner\": 62, \"ally\": true} → { focusHp: 7, retreatHp: 8 }",
+            "args": [
+              "{\"focusHp\": 7, \"retreatHp\": 8, \"banner\": 62, \"ally\": true}",
+              {
+                "focusHp": 9,
+                "retreatHp": 5
+              }
+            ],
+            "expected": {
+              "focusHp": 7,
+              "retreatHp": 8
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "軍書是只有空白（JSON.parse 會當機）→ 退回預設 { focusHp: 2, retreatHp: 5 }",
+            "args": [
+              "   ",
+              {
+                "focusHp": 2,
+                "retreatHp": 5
+              }
+            ],
+            "expected": {
+              "focusHp": 2,
+              "retreatHp": 5
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v2",
+        "params": {
+          "exF": 5,
+          "exR": 7,
+          "fbF": 9,
+          "fbR": 3
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "軍書 {\"focusHp\": 10, \"retreatHp\": 9} 格式完整 → { focusHp: 10, retreatHp: 9 }",
+            "args": [
+              "{\"focusHp\": 10, \"retreatHp\": 9}",
+              {
+                "focusHp": 7,
+                "retreatHp": 8
+              }
+            ],
+            "expected": {
+              "focusHp": 10,
+              "retreatHp": 9
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "軍書 {\"focusHp\": 6,} 格式壞掉，整份退回預設 → { focusHp: 1, retreatHp: 7 }",
+            "args": [
+              "{\"focusHp\": 6,}",
+              {
+                "focusHp": 1,
+                "retreatHp": 7
+              }
+            ],
+            "expected": {
+              "focusHp": 1,
+              "retreatHp": 7
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "軍書 {\"focusHp\": 6} 缺了一個欄位，只有那一欄退回預設 → { focusHp: 6, retreatHp: 4 }",
+            "args": [
+              "{\"focusHp\": 6}",
+              {
+                "focusHp": 8,
+                "retreatHp": 4
+              }
+            ],
+            "expected": {
+              "focusHp": 6,
+              "retreatHp": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "軍書是 null（JSON 合法，但不是物件）→ 退回預設 { focusHp: 8, retreatHp: 3 }",
+            "args": [
+              "null",
+              {
+                "focusHp": 8,
+                "retreatHp": 3
+              }
+            ],
+            "expected": {
+              "focusHp": 8,
+              "retreatHp": 3
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "軍書 \"focusHp\" 合法但不是戰術物件 → 退回預設 { focusHp: 8, retreatHp: 5 }",
+            "args": [
+              "\"focusHp\"",
+              {
+                "focusHp": 8,
+                "retreatHp": 5
+              }
+            ],
+            "expected": {
+              "focusHp": 8,
+              "retreatHp": 5
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "欄位型別不對（不是整數）：{\"focusHp\": null, \"retreatHp\": 7} → 只有壞掉的欄位退回預設 { focusHp: 5, retreatHp: 7 }",
+            "args": [
+              "{\"focusHp\": null, \"retreatHp\": 7}",
+              {
+                "focusHp": 5,
+                "retreatHp": 8
+              }
+            ],
+            "expected": {
+              "focusHp": 5,
+              "retreatHp": 7
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "多餘的欄位要丟掉，只回傳兩個欄位：{\"focusHp\": 10, \"retreatHp\": 9, \"banner\": 65, \"ally\": true} → { focusHp: 10, retreatHp: 9 }",
+            "args": [
+              "{\"focusHp\": 10, \"retreatHp\": 9, \"banner\": 65, \"ally\": true}",
+              {
+                "focusHp": 8,
+                "retreatHp": 8
+              }
+            ],
+            "expected": {
+              "focusHp": 10,
+              "retreatHp": 9
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "軍書是空字串（JSON.parse 會當機）→ 退回預設 { focusHp: 6, retreatHp: 2 }",
+            "args": [
+              "",
+              {
+                "focusHp": 6,
+                "retreatHp": 2
+              }
+            ],
+            "expected": {
+              "focusHp": 6,
+              "retreatHp": 2
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v3",
+        "params": {
+          "exF": 10,
+          "exR": 4,
+          "fbF": 3,
+          "fbR": 5
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "軍書 {\"retreatHp\": 8, \"focusHp\": 9} 格式完整 → { focusHp: 9, retreatHp: 8 }",
+            "args": [
+              "{\"retreatHp\": 8, \"focusHp\": 9}",
+              {
+                "focusHp": 3,
+                "retreatHp": 6
+              }
+            ],
+            "expected": {
+              "focusHp": 9,
+              "retreatHp": 8
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "軍書 {\"focusHp\": 8 格式壞掉，整份退回預設 → { focusHp: 6, retreatHp: 2 }",
+            "args": [
+              "{\"focusHp\": 8",
+              {
+                "focusHp": 6,
+                "retreatHp": 2
+              }
+            ],
+            "expected": {
+              "focusHp": 6,
+              "retreatHp": 2
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "軍書 {\"retreatHp\": 6} 缺了一個欄位，只有那一欄退回預設 → { focusHp: 3, retreatHp: 6 }",
+            "args": [
+              "{\"retreatHp\": 6}",
+              {
+                "focusHp": 3,
+                "retreatHp": 4
+              }
+            ],
+            "expected": {
+              "focusHp": 3,
+              "retreatHp": 6
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "軍書是 null（JSON 合法，但不是物件）→ 退回預設 { focusHp: 8, retreatHp: 1 }",
+            "args": [
+              "null",
+              {
+                "focusHp": 8,
+                "retreatHp": 1
+              }
+            ],
+            "expected": {
+              "focusHp": 8,
+              "retreatHp": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "軍書 true 合法但不是戰術物件 → 退回預設 { focusHp: 7, retreatHp: 2 }",
+            "args": [
+              "true",
+              {
+                "focusHp": 7,
+                "retreatHp": 2
+              }
+            ],
+            "expected": {
+              "focusHp": 7,
+              "retreatHp": 2
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "欄位型別不對（不是整數）：{\"focusHp\": 8, \"retreatHp\": [6]} → 只有壞掉的欄位退回預設 { focusHp: 8, retreatHp: 5 }",
+            "args": [
+              "{\"focusHp\": 8, \"retreatHp\": [6]}",
+              {
+                "focusHp": 2,
+                "retreatHp": 5
+              }
+            ],
+            "expected": {
+              "focusHp": 8,
+              "retreatHp": 5
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "多餘的欄位要丟掉，只回傳兩個欄位：{\"focusHp\": 9, \"retreatHp\": 8, \"banner\": 62, \"ally\": true} → { focusHp: 9, retreatHp: 8 }",
+            "args": [
+              "{\"focusHp\": 9, \"retreatHp\": 8, \"banner\": 62, \"ally\": true}",
+              {
+                "focusHp": 2,
+                "retreatHp": 1
+              }
+            ],
+            "expected": {
+              "focusHp": 9,
+              "retreatHp": 8
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "軍書是只有空白（JSON.parse 會當機）→ 退回預設 { focusHp: 5, retreatHp: 6 }",
+            "args": [
+              "   ",
+              {
+                "focusHp": 5,
+                "retreatHp": 6
+              }
+            ],
+            "expected": {
+              "focusHp": 5,
+              "retreatHp": 6
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v4",
+        "params": {
+          "exF": 4,
+          "exR": 9,
+          "fbF": 7,
+          "fbR": 2
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "軍書 {\"focusHp\": 4, \"retreatHp\": 8} 格式完整 → { focusHp: 4, retreatHp: 8 }",
+            "args": [
+              "{\"focusHp\": 4, \"retreatHp\": 8}",
+              {
+                "focusHp": 3,
+                "retreatHp": 3
+              }
+            ],
+            "expected": {
+              "focusHp": 4,
+              "retreatHp": 8
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "軍書 focusHp=7 格式壞掉，整份退回預設 → { focusHp: 3, retreatHp: 9 }",
+            "args": [
+              "focusHp=7",
+              {
+                "focusHp": 3,
+                "retreatHp": 9
+              }
+            ],
+            "expected": {
+              "focusHp": 3,
+              "retreatHp": 9
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "軍書 {\"focusHp\": 7} 缺了一個欄位，只有那一欄退回預設 → { focusHp: 7, retreatHp: 3 }",
+            "args": [
+              "{\"focusHp\": 7}",
+              {
+                "focusHp": 5,
+                "retreatHp": 3
+              }
+            ],
+            "expected": {
+              "focusHp": 7,
+              "retreatHp": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "軍書是 null（JSON 合法，但不是物件）→ 退回預設 { focusHp: 2, retreatHp: 9 }",
+            "args": [
+              "null",
+              {
+                "focusHp": 2,
+                "retreatHp": 9
+              }
+            ],
+            "expected": {
+              "focusHp": 2,
+              "retreatHp": 9
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "軍書 [] 合法但不是戰術物件 → 退回預設 { focusHp: 6, retreatHp: 2 }",
+            "args": [
+              "[]",
+              {
+                "focusHp": 6,
+                "retreatHp": 2
+              }
+            ],
+            "expected": {
+              "focusHp": 6,
+              "retreatHp": 2
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "欄位型別不對（不是整數）：{\"focusHp\": true, \"retreatHp\": 2} → 只有壞掉的欄位退回預設 { focusHp: 3, retreatHp: 2 }",
+            "args": [
+              "{\"focusHp\": true, \"retreatHp\": 2}",
+              {
+                "focusHp": 3,
+                "retreatHp": 6
+              }
+            ],
+            "expected": {
+              "focusHp": 3,
+              "retreatHp": 2
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "多餘的欄位要丟掉，只回傳兩個欄位：{\"focusHp\": 4, \"retreatHp\": 8, \"banner\": 86, \"ally\": true} → { focusHp: 4, retreatHp: 8 }",
+            "args": [
+              "{\"focusHp\": 4, \"retreatHp\": 8, \"banner\": 86, \"ally\": true}",
+              {
+                "focusHp": 3,
+                "retreatHp": 9
+              }
+            ],
+            "expected": {
+              "focusHp": 4,
+              "retreatHp": 8
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "軍書是空字串（JSON.parse 會當機）→ 退回預設 { focusHp: 7, retreatHp: 3 }",
+            "args": [
+              "",
+              {
+                "focusHp": 7,
+                "retreatHp": 3
+              }
+            ],
+            "expected": {
+              "focusHp": 7,
+              "retreatHp": 3
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v5",
+        "params": {
+          "exF": 7,
+          "exR": 5,
+          "fbF": 2,
+          "fbR": 8
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "軍書 {\"retreatHp\": 5, \"focusHp\": 9} 格式完整 → { focusHp: 9, retreatHp: 5 }",
+            "args": [
+              "{\"retreatHp\": 5, \"focusHp\": 9}",
+              {
+                "focusHp": 8,
+                "retreatHp": 3
+              }
+            ],
+            "expected": {
+              "focusHp": 9,
+              "retreatHp": 5
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "軍書 {\"focusHp\" 12, \"retreatHp\": 6} 格式壞掉，整份退回預設 → { focusHp: 5, retreatHp: 3 }",
+            "args": [
+              "{\"focusHp\" 12, \"retreatHp\": 6}",
+              {
+                "focusHp": 5,
+                "retreatHp": 3
+              }
+            ],
+            "expected": {
+              "focusHp": 5,
+              "retreatHp": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "軍書 {\"retreatHp\": 6} 缺了一個欄位，只有那一欄退回預設 → { focusHp: 8, retreatHp: 6 }",
+            "args": [
+              "{\"retreatHp\": 6}",
+              {
+                "focusHp": 8,
+                "retreatHp": 4
+              }
+            ],
+            "expected": {
+              "focusHp": 8,
+              "retreatHp": 6
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "軍書是 null（JSON 合法，但不是物件）→ 退回預設 { focusHp: 1, retreatHp: 6 }",
+            "args": [
+              "null",
+              {
+                "focusHp": 1,
+                "retreatHp": 6
+              }
+            ],
+            "expected": {
+              "focusHp": 1,
+              "retreatHp": 6
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "軍書 {} 合法但不是戰術物件 → 退回預設 { focusHp: 4, retreatHp: 4 }",
+            "args": [
+              "{}",
+              {
+                "focusHp": 4,
+                "retreatHp": 4
+              }
+            ],
+            "expected": {
+              "focusHp": 4,
+              "retreatHp": 4
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "欄位型別不對（不是整數）：{\"focusHp\": \"12\", \"retreatHp\": \"6\"} → 只有壞掉的欄位退回預設 { focusHp: 2, retreatHp: 2 }",
+            "args": [
+              "{\"focusHp\": \"12\", \"retreatHp\": \"6\"}",
+              {
+                "focusHp": 2,
+                "retreatHp": 2
+              }
+            ],
+            "expected": {
+              "focusHp": 2,
+              "retreatHp": 2
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "多餘的欄位要丟掉，只回傳兩個欄位：{\"focusHp\": 9, \"retreatHp\": 5, \"banner\": 27, \"ally\": true} → { focusHp: 9, retreatHp: 5 }",
+            "args": [
+              "{\"focusHp\": 9, \"retreatHp\": 5, \"banner\": 27, \"ally\": true}",
+              {
+                "focusHp": 6,
+                "retreatHp": 8
+              }
+            ],
+            "expected": {
+              "focusHp": 9,
+              "retreatHp": 5
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "軍書是只有空白（JSON.parse 會當機）→ 退回預設 { focusHp: 6, retreatHp: 9 }",
+            "args": [
+              "   ",
+              {
+                "focusHp": 6,
+                "retreatHp": 9
+              }
+            ],
+            "expected": {
+              "focusHp": 6,
+              "retreatHp": 9
+            },
+            "tier": "hard"
+          }
+        ]
+      },
+      {
+        "id": "v6",
+        "params": {
+          "exF": 9,
+          "exR": 6,
+          "fbF": 6,
+          "fbR": 1
+        },
+        "tests": [
+          {
+            "id": "t1",
+            "label": "軍書 {\"focusHp\": 12, \"retreatHp\": 4} 格式完整 → { focusHp: 12, retreatHp: 4 }",
+            "args": [
+              "{\"focusHp\": 12, \"retreatHp\": 4}",
+              {
+                "focusHp": 4,
+                "retreatHp": 7
+              }
+            ],
+            "expected": {
+              "focusHp": 12,
+              "retreatHp": 4
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t2",
+            "label": "軍書 {\"focusHp\": 7, \"retreatHp\": } 格式壞掉，整份退回預設 → { focusHp: 9, retreatHp: 2 }",
+            "args": [
+              "{\"focusHp\": 7, \"retreatHp\": }",
+              {
+                "focusHp": 9,
+                "retreatHp": 2
+              }
+            ],
+            "expected": {
+              "focusHp": 9,
+              "retreatHp": 2
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "t3",
+            "label": "軍書 {\"focusHp\": 7} 缺了一個欄位，只有那一欄退回預設 → { focusHp: 7, retreatHp: 3 }",
+            "args": [
+              "{\"focusHp\": 7}",
+              {
+                "focusHp": 2,
+                "retreatHp": 3
+              }
+            ],
+            "expected": {
+              "focusHp": 7,
+              "retreatHp": 3
+            },
+            "tier": "basic"
+          },
+          {
+            "id": "h1",
+            "label": "軍書是 null（JSON 合法，但不是物件）→ 退回預設 { focusHp: 4, retreatHp: 8 }",
+            "args": [
+              "null",
+              {
+                "focusHp": 4,
+                "retreatHp": 8
+              }
+            ],
+            "expected": {
+              "focusHp": 4,
+              "retreatHp": 8
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h2",
+            "label": "軍書 \"8\" 合法但不是戰術物件 → 退回預設 { focusHp: 6, retreatHp: 1 }",
+            "args": [
+              "\"8\"",
+              {
+                "focusHp": 6,
+                "retreatHp": 1
+              }
+            ],
+            "expected": {
+              "focusHp": 6,
+              "retreatHp": 1
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h3",
+            "label": "欄位型別不對（不是整數）：{\"focusHp\": 7.5, \"retreatHp\": 8} → 只有壞掉的欄位退回預設 { focusHp: 2, retreatHp: 8 }",
+            "args": [
+              "{\"focusHp\": 7.5, \"retreatHp\": 8}",
+              {
+                "focusHp": 2,
+                "retreatHp": 5
+              }
+            ],
+            "expected": {
+              "focusHp": 2,
+              "retreatHp": 8
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h4",
+            "label": "多餘的欄位要丟掉，只回傳兩個欄位：{\"focusHp\": 12, \"retreatHp\": 4, \"banner\": 15, \"ally\": true} → { focusHp: 12, retreatHp: 4 }",
+            "args": [
+              "{\"focusHp\": 12, \"retreatHp\": 4, \"banner\": 15, \"ally\": true}",
+              {
+                "focusHp": 8,
+                "retreatHp": 2
+              }
+            ],
+            "expected": {
+              "focusHp": 12,
+              "retreatHp": 4
+            },
+            "tier": "hard"
+          },
+          {
+            "id": "h5",
+            "label": "軍書是空字串（JSON.parse 會當機）→ 退回預設 { focusHp: 5, retreatHp: 1 }",
+            "args": [
+              "",
+              {
+                "focusHp": 5,
+                "retreatHp": 1
+              }
+            ],
+            "expected": {
+              "focusHp": 5,
+              "retreatHp": 1
+            },
+            "tier": "hard"
+          }
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "concept": "軍書傳來的是一段「文字」，不是真正的物件。JSON.parse(文字) 能把格式正確的 JSON 文字變成物件，但格式只要錯一點（少個引號、多個逗號）它就會當機（丟出錯誤）。\n要讓程式不當機，就把可能出錯的那一行包進 try { … }，萬一真的出錯，電腦會跳到 catch (err) { … } 讓你改用備案，而不是整個程式停掉。\n語法示範（點數卡，不是這題的完整寫法）：\ntry {\n  const card = JSON.parse(text);\n  log(card.points);\n} catch (err) {\n  log(\"卡片資料壞掉了\");\n}\n另外：能解析成功，不代表資料「對」。可能是 null、數字、陣列，欄位也可能缺少或不是整數；要判斷一個值是不是整數，可以看 Math.ceil 進位取整之後是不是還等於自己。\n範例：{\"focusHp\": {{exF}}, \"retreatHp\": {{exR}}} → { focusHp: {{exF}}, retreatHp: {{exR}} }；格式壞掉就退回 fallback { focusHp: {{fbF}}, retreatHp: {{fbR}} }。",
+    "pseudo": "1. 準備盒子 data，先放一個空物件 {}\n2. try：data = JSON.parse(rawJson)；catch：data = {}（解析失敗，當作沒有資料）\n3. 準備兩個盒子 focusHp、retreatHp，先放 fallback 裡的預設值\n4. 如果 data 不是 null：\n   - Math.ceil(data.focusHp) === data.focusHp（是整數）→ focusHp = data.focusHp\n   - retreatHp 一樣的檢查，是整數才換掉預設值\n5. 回傳 { focusHp: focusHp, retreatHp: retreatHp }（只有這兩個欄位）",
+    "fillIn": "if (data !== null) {\n  if (Math.ceil(data.focusHp) === data.focusHp) {\n    focusHp = data.focusHp;\n  }\n  if (Math.ceil(data.retreatHp) === ____) {\n    retreatHp = data.retreatHp;\n  }\n}"
+  },
+  "skeleton": {
+    "code": "function parseTactic(rawJson, fallback) {\n  let data = {};\n  try {\n    data = JSON.parse(rawJson);\n  } catch (err) {\n    data = {};\n  }\n  let focusHp = fallback.focusHp;\n  let retreatHp = fallback.retreatHp;\n  if (data !== null) {\n    if (Math.ceil(data.focusHp) === data.focusHp) {\n      focusHp = data.focusHp;\n    }\n    if (Math.ceil(data.retreatHp) === /*__*/) {\n      retreatHp = data.retreatHp;\n    }\n  }\n  return { focusHp: focusHp, retreatHp: retreatHp };\n}\n\n// 軍書：用 JSON 文字寫成的戰術（這裡故意漏寫 retreatHp，要靠 fallback 補上）\nconst RAW_TACTIC = '{\"focusHp\": 6}';\nlet tactic = { focusHp: 0, retreatHp: 0 };\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：載入戰術，之後 onTurn 每回合都照它行動\n  tactic = parseTactic(RAW_TACTIC, { focusHp: 5, retreatHp: 4 });\n  log(\"載入戰術\", tactic.focusHp, tactic.retreatHp);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  // target：預設打第一個活敵人；focus：血量 <= focusHp 的殘兵，優先集火\n  let target = null;\n  let focus = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (target === null) {\n        target = e;\n      }\n      if (focus === null && e.hp <= tactic.focusHp) {\n        focus = e;\n      }\n    }\n  }\n  if (focus !== null) {\n    target = focus;\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else if (me.hp > tactic.retreatHp) {\n    // 血量剩 retreatHp 以下就不再主動前進，站穩等敵人過來\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "actionPoints": 1,
+    "blankLine": 14
+  },
+  "sampleBug": {
+    "code": "function parseTactic(rawJson, fallback) {\n  let data = {};\n  try {\n    data = JSON.parse(rawJson);\n  } catch (err) {\n    data = {};\n  }\n  let focusHp = fallback.focusHp;\n  let retreatHp = fallback.retreatHp;\n  if (data !== null) {\n    if (Math.ceil(data.focusHp) === data.focusHp) {\n      focusHp = data.focusHp;\n    }\n    retreatHp = data.retreatHp;\n  }\n  return { focusHp: focusHp, retreatHp: retreatHp };\n}\n\n// 軍書：用 JSON 文字寫成的戰術（這裡故意漏寫 retreatHp，要靠 fallback 補上）\nconst RAW_TACTIC = '{\"focusHp\": 6}';\nlet tactic = { focusHp: 0, retreatHp: 0 };\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：載入戰術，之後 onTurn 每回合都照它行動\n  tactic = parseTactic(RAW_TACTIC, { focusHp: 5, retreatHp: 4 });\n  log(\"載入戰術\", tactic.focusHp, tactic.retreatHp);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  // target：預設打第一個活敵人；focus：血量 <= focusHp 的殘兵，優先集火\n  let target = null;\n  let focus = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (target === null) {\n        target = e;\n      }\n      if (focus === null && e.hp <= tactic.focusHp) {\n        focus = e;\n      }\n    }\n  }\n  if (focus !== null) {\n    target = focus;\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else if (me.hp > tactic.retreatHp) {\n    // 血量剩 retreatHp 以下就不再主動前進，站穩等敵人過來\n    moveTo(target.x, target.y);\n  }\n}\n",
+    "seed": 2301,
+    "difficulty": "normal",
+    "actionPointsPerTurn": 3,
+    "bugLine": 14,
+    "expectedReason": "condition"
+  },
+  "battles": {
+    "normal": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 16,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 3,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 1
+        },
+        {
+          "id": "slime-03",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 8,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 18
+    },
+    "hard": {
+      "board": {
+        "width": 8,
+        "height": 3,
+        "obstacles": []
+      },
+      "units": [
+        {
+          "id": "knight-01",
+          "name": "騎兵",
+          "team": "player",
+          "hp": 16,
+          "atk": 4,
+          "range": 1,
+          "move": 2,
+          "x": 0,
+          "y": 1,
+          "controlledByStudent": true
+        },
+        {
+          "id": "slime-01",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 4,
+          "y": 0
+        },
+        {
+          "id": "slime-02",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 6,
+          "y": 1
+        },
+        {
+          "id": "slime-03",
+          "name": "黃巾兵",
+          "team": "enemy",
+          "hp": 10,
+          "atk": 2,
+          "range": 1,
+          "move": 1,
+          "x": 7,
+          "y": 2
+        }
+      ],
+      "enemyAI": {
+        "builtin": "chaser"
+      },
+      "enemyActionPointsPerTurn": 1,
+      "winCondition": {
+        "type": "eliminate"
+      },
+      "maxTurns": 20
+    }
+  },
+  "solution": "function parseTactic(rawJson, fallback) {\n  let data = {};\n  try {\n    data = JSON.parse(rawJson);\n  } catch (err) {\n    data = {};\n  }\n  let focusHp = fallback.focusHp;\n  let retreatHp = fallback.retreatHp;\n  if (data !== null) {\n    if (Math.ceil(data.focusHp) === data.focusHp) {\n      focusHp = data.focusHp;\n    }\n    if (Math.ceil(data.retreatHp) === data.retreatHp) {\n      retreatHp = data.retreatHp;\n    }\n  }\n  return { focusHp: focusHp, retreatHp: retreatHp };\n}\n\n// 軍書：用 JSON 文字寫成的戰術（這裡故意漏寫 retreatHp，要靠 fallback 補上）\nconst RAW_TACTIC = '{\"focusHp\": 6}';\nlet tactic = { focusHp: 0, retreatHp: 0 };\n\nfunction onBattleStart() {\n  // 開戰前自動執行一次：載入戰術，之後 onTurn 每回合都照它行動\n  tactic = parseTactic(RAW_TACTIC, { focusHp: 5, retreatHp: 4 });\n  log(\"載入戰術\", tactic.focusHp, tactic.retreatHp);\n}\n\nfunction onTurn() {\n  const me = getSelf();\n  const enemies = getEnemies();\n  // target：預設打第一個活敵人；focus：血量 <= focusHp 的殘兵，優先集火\n  let target = null;\n  let focus = null;\n  for (let i = 0; i < enemies.length; i++) {\n    const e = enemies[i];\n    if (e.alive) {\n      if (target === null) {\n        target = e;\n      }\n      if (focus === null && e.hp <= tactic.focusHp) {\n        focus = e;\n      }\n    }\n  }\n  if (focus !== null) {\n    target = focus;\n  }\n  if (target === null) {\n    return;\n  }\n  if (distance(me, target) <= me.range) {\n    attack(target);\n  } else if (me.hp > tactic.retreatHp) {\n    // 血量剩 retreatHp 以下就不再主動前進，站穩等敵人過來\n    moveTo(target.x, target.y);\n  }\n}\n"
+}
